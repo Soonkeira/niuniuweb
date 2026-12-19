@@ -2618,15 +2618,34 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           person, total: v.total, correct: v.correct,
           accuracy: Math.round(v.correct / v.total * 100)
         })).sort((a,b) => b.accuracy - a.accuracy);
-        const personality = perfect ? '牛牛宇宙活体百科' :
-          score >= 80 ? '切片考古员' : score >= 50 ? '名场面潜力股' :
-          score >= 30 ? '弹幕路过型选手' : '迷路的宇宙游客';
+        const rankedStats = [...stats].sort((a, b) => b.accuracy - a.accuracy || b.total - a.total);
+        const strongest = rankedStats[0] || null;
+        const weakest = rankedStats.length > 1 ? rankedStats[rankedStats.length - 1] : null;
+        const accuracySpread = strongest && weakest ? strongest.accuracy - weakest.accuracy : 0;
+        let personality = '牛牛宇宙新居民';
+        let personalityCopy = '这次答题先帮你建立了第一份牛牛宇宙熟悉度档案。继续积累不同人物的名场面，画像会更准确。';
+        if (perfect) {
+          personality = '牛牛宇宙活体百科';
+          personalityCopy = '本场全题答对，三条人物主线都没有漏网之鱼。你展现出极强的名场面辨识表现，属于本场的满分考古型居民。';
+        } else if (score >= 80 && stats.length >= 2 && accuracySpread <= 15) {
+          personality = '全域巡游型居民';
+          personalityCopy = '你对不同人物的熟悉度比较均衡，没有明显偏科，属于能在牛牛宇宙多条主线之间自由穿梭的全域巡游型。';
+        } else if (score >= 80 && strongest && strongest.total >= 3) {
+          personality = (strongest.person || '主线') + '专线考古员';
+          personalityCopy = '本场你在「' + strongest.person + '」相关题目上表现最突出（' + strongest.accuracy + '%）。你更熟悉这条人物主线，适合继续向其他人物的名场面扩展。';
+        } else if (score >= 50) {
+          personality = '名场面潜力股';
+          personalityCopy = '你已经掌握了不少名场面，但不同人物之间的熟悉度还有提升空间。建议从本场错题对应的人物主线开始补档。';
+        } else if (score >= 30) {
+          personality = '弹幕路过型选手';
+          personalityCopy = '你对部分梗有印象，但细节还没完全串起来。多回顾错题里的事件和人物，再来挑战会更稳。';
+        }
         const nowMs = Date.now();
         const resultPayload = {
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, passed, perfect,
-          feedback, personality, person_stats: stats, review, completed_at: nowMs
+          feedback, personality, personality_copy: personalityCopy, person_stats: stats, review, completed_at: nowMs
         };
         if (reward > 0) {
           await tx.qRun(
