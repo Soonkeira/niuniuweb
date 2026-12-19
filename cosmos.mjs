@@ -2345,6 +2345,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     try {
     // ===== 牛币排行榜：只展示主动选择公开/匿名展示的会员 =====
     if (pathname === '/api/member/coin-leaderboard' && req.method === 'GET') {
+      if (!checkRateLimit(ip, 'coin_leaderboard', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '排行榜请求过于频繁，请稍后再试' }); return true;
+      }
       const limit = Math.max(5, Math.min(50, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
       const rows = await db.qAll(`
         SELECT w.balance, w.total_earned, u.username, u.display_name, u.leaderboard_visibility
@@ -3579,9 +3582,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         await tx.qRun('INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING', memberId, nowMs);
         const wallet = await tx.qGet('SELECT balance FROM member_wallets WHERE member_id = ? FOR UPDATE', memberId);
         // 先锁会员钱包再查幂等键，避免并发重复请求同时通过预检查。
-        const duplicate = await tx.qGet('SELECT id, balance_after FROM member_wallet_transactions WHERE member_id = ? AND reference_key = ?', memberId, ref);
-        if (duplicate) return { duplicate: true, balance: Number(duplicate.balance_after) || 0 };
+        const duplicate = await tx.qGet('SELECT id FROM member_wallet_transactions WHERE member_id = ? AND reference_key = ?', memberId, ref);
         const before = Number(wallet && wallet.balance) || 0;
+        if (duplicate) return { duplicate: true, balance: before };
         const after = before + delta;
         if (after < 0) return { error: '扣除失败：会员牛币余额不足', status: 400, balance: before };
         await tx.qRun(`
