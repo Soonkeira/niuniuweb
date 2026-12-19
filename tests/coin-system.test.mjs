@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 
 const [cosmos, schema, walletPage, adminPage, adminScript] = await Promise.all([
   readFile(new URL('../cosmos.mjs', import.meta.url), 'utf8'),
@@ -40,4 +41,13 @@ test('member wallet and store pages expose the new leaderboard and admin workflo
   assert.match(adminPage, /id="adjustBtn"/);
   assert.match(adminScript, /crypto\.randomUUID\(\)/);
   assert.match(adminScript, /\/api\/admin\/coins\/adjust/);
+});
+
+test('server and coin frontend scripts pass Node syntax checks', () => {
+  const files = [
+    new URL('../cosmos.mjs', import.meta.url).pathname,
+    new URL('../public/assets/wallet.js', import.meta.url).pathname,
+    new URL('../public/assets/admin-coins.js', import.meta.url).pathname,
+  ];
+  for (const file of files) execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
 });
