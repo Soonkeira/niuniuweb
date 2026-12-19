@@ -415,6 +415,26 @@ export async function initPgSchema(db, opts = {}) {
       created_at BIGINT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS member_wallets (
+      member_id BIGINT PRIMARY KEY REFERENCES member_users(id) ON DELETE CASCADE,
+      balance BIGINT NOT NULL DEFAULT 0 CHECK (balance >= 0),
+      total_earned BIGINT NOT NULL DEFAULT 0 CHECK (total_earned >= 0),
+      total_spent BIGINT NOT NULL DEFAULT 0 CHECK (total_spent >= 0),
+      updated_at BIGINT NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS member_wallet_transactions (
+      id BIGSERIAL PRIMARY KEY,
+      member_id BIGINT NOT NULL REFERENCES member_users(id) ON DELETE CASCADE,
+      delta BIGINT NOT NULL,
+      balance_after BIGINT NOT NULL CHECK (balance_after >= 0),
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      reference_key TEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      UNIQUE (member_id, reference_key)
+    );
+
     ALTER TABLE memes ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
     ALTER TABLE clips ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
     ALTER TABLE gallery_items ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
