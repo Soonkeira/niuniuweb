@@ -2343,6 +2343,74 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const ip = getClientIp(req);
 
     try {
+    // ===== 牛币钱包：余额、收支流水与每日签到 =====
+    if (pathname === '/api/member/wallet' && req.method === 'GET') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      await db.qRun(
+        'INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING',
+        member.id, Date.now()
+      );
+      const [wallet, transactions] = await Promise.all([
+        db.qGet('SELECT balance, total_earned, total_spent, updated_at FROM member_wallets WHERE member_id = ?', member.id),
+        db.qAll('SELECT id, delta, balance_after, kind, title, created_at FROM member_wallet_transactions WHERE member_id = ? ORDER BY id DESC LIMIT 50', member.id),
+      ]);
+      sendJson(res, 200, {
+        wallet: {
+          balance: Number(wallet && wallet.balance) || 0,
+          total_earned: Number(wallet && wallet.total_earned) || 0,
+          total_spent: Number(wallet && wallet.total_spent) || 0,
+          updated_at: Number(wallet && wallet.updated_at) || 0,
+        },
+        transactions,
+        daily_checkin_reward: 5,
+      });
+      return true;
+    }
+
+    if (pathname === '/api/member/wallet/checkin' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'wallet_checkin', 5, 60 * 1000)) {
+        sendJson(res, 429, { error: '操作过于频繁，请稍后再试' });
+        return true;
+      }
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      const part = (key) => parts.find((x) => x.type === key)?.value || '';
+      const dayKey = part('year') + '-' + part('month') + '-' + part('day');
+      const referenceKey = 'daily-checkin:' + dayKey;
+      const nowMs = Date.now();
+      const result = await db.withTx(async (tx) => {
+        await tx.qRun(
+          'INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING',
+          member.id, nowMs
+        );
+        const wallet = await tx.qGet('SELECT balance FROM member_wallets WHERE member_id = ? FOR UPDATE', member.id);
+        const prior = await tx.qGet(
+          'SELECT id FROM member_wallet_transactions WHERE member_id = ? AND reference_key = ?',
+          member.id, referenceKey
+        );
+        if (prior) return { claimed: false, balance: Number(wallet.balance) || 0 };
+        const reward = 5;
+        const balance = (Number(wallet.balance) || 0) + reward;
+        await tx.qRun(
+          'UPDATE member_wallets SET balance = ?, total_earned = total_earned + ?, updated_at = ? WHERE member_id = ?',
+          balance, reward, nowMs, member.id
+        );
+        await tx.qRun(
+          'INSERT INTO member_wallet_transactions (member_id, delta, balance_after, kind, title, reference_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          member.id, reward, balance, 'checkin', '每日签到奖励', referenceKey, nowMs
+        );
+        return { claimed: true, reward, balance };
+      });
+      sendJson(res, 200, result.claimed
+        ? { ok: true, ...result, message: '签到成功，获得 5 牛币' }
+        : { ok: true, ...result, message: '今天已经签到过啦，明天再来' });
+      return true;
+    }
+
     // ===== 独立水友账号接口（/api/member/*） =====
     if (pathname === '/api/member/captcha' && req.method === 'GET') {
       if (!checkRateLimit(ip, 'member_captcha', 30, 60 * 1000)) {
