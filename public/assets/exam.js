@@ -34,6 +34,7 @@ $('submitExam').disabled=true;$('submitExam').textContent='正在判卷…';
 api('/api/member/exam/submit','POST',{attempt_id:attempt.id,answers:answers}).then(function(d){if(d.result){try{sessionStorage.removeItem(storageKey())}catch(e){}renderResult(d.result);refreshAccount();loadHistory()}}).catch(function(e){notify(e.message)}).finally(function(){$('submitExam').disabled=false;$('submitExam').textContent='提交试卷'})}
 function renderResult(r){
 show('result');$('resultScore').innerHTML=Number(r.score)+'<span>%</span>';$('resultFeedback').textContent=r.feedback;$('resultSub').textContent=r.passed?'认证通过 · '+r.level_label:'本次未通过认证，再接再厉';$('resultPersonality').textContent=r.personality;
+$('personalityCopy').textContent=r.personality_copy||'本画像根据本场答题总分及不同人物题目的正确率生成，仅代表本次考试表现。';
 $('resultCertificate').textContent=r.certificate||'暂未获得证件';$('resultCorrect').textContent=r.correct_count;$('resultWrong').textContent=r.wrong_count;$('resultReward').textContent='+'+r.reward;
 $('resultMedal').textContent=r.passed?'证':'牛';$('resultHero').classList.toggle('perfect',!!r.perfect);
 var copy=r.perfect?'满分通关！这已经不是简单的看过切片，你把名场面记进了 DNA。':r.score>=80?'恭喜通过认证！你对牛牛宇宙的名场面已经相当熟悉。':r.score>=50?'已经掌握了一部分名场面，再回顾错题，下一次就能冲击认证。':r.score>=30?'弹幕里见过不少梗，但细节还需要补课。多看看切片，再来挑战吧。':'这次像是第一次误入牛牛宇宙，别急，名场面还等着你考古。';
