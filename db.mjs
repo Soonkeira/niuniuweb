@@ -435,6 +435,17 @@ export async function initPgSchema(db, opts = {}) {
       UNIQUE (member_id, reference_key)
     );
 
+    CREATE TABLE IF NOT EXISTS member_cosmetics (
+      id BIGSERIAL PRIMARY KEY,
+      member_id BIGINT NOT NULL REFERENCES member_users(id) ON DELETE CASCADE,
+      item_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      equipped INTEGER NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      UNIQUE (member_id, item_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_member_cosmetics_member_category ON member_cosmetics(member_id, category, equipped);
+
     CREATE TABLE IF NOT EXISTS member_exam_attempts (
       id TEXT PRIMARY KEY,
       member_id BIGINT NOT NULL REFERENCES member_users(id) ON DELETE CASCADE,
