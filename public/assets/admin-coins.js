@@ -10,6 +10,14 @@ var s=d.summary||{};$('walletCount').textContent=fmt(s.wallet_count);$('totalBal
 $('topRows').innerHTML=(d.top||[]).map(function(x,i){return '<tr><td>#'+(i+1)+'</td><td>'+esc(x.display_name||x.username)+' <small>#'+x.member_id+'</small></td><td><b>'+fmt(x.balance)+'</b></td><td>'+fmt(x.total_earned)+'</td><td>'+fmt(x.total_spent)+'</td></tr>'}).join('')||'<tr><td colspan="5" class="empty">暂无数据</td></tr>';
 $('recentRows').innerHTML=(d.recent||[]).map(function(x){var n=Number(x.delta)||0;return '<tr><td>'+date(x.created_at)+'</td><td>'+esc(x.display_name||x.username)+' #'+x.member_id+'</td><td>'+esc(x.kind)+'</td><td>'+esc(x.title)+'</td><td class="'+(n>=0?'positive':'negative')+'">'+(n>0?'+':'')+fmt(n)+'</td><td>'+fmt(x.balance_after)+'</td></tr>'}).join('')||'<tr><td colspan="6" class="empty">暂无流水</td></tr>';
 }
+$('searchMemberBtn').addEventListener('click',async function(){
+var q=$('memberSearch').value.trim();if(!q){$('memberSearchResults').textContent='请输入会员用户名、昵称或虎牙 UID。';return}
+$('memberSearchResults').textContent='搜索中…';
+try{var d=await api('/api/admin/members?q='+encodeURIComponent(q)+'&page=1');var rows=d.items||[];
+$('memberSearchResults').innerHTML=rows.length?rows.map(function(x){return '<button type="button" data-member-choice="'+x.id+'" style="display:block;width:100%;text-align:left;margin:5px 0;padding:8px;border:1px solid #e9e5dd;border-radius:8px;background:#fff;color:#253246;cursor:pointer">'+esc(x.display_name||x.username)+'（@'+esc(x.username)+'） · ID '+x.id+'</button>'}).join(''):'没有找到匹配会员。';
+}catch(e){$('memberSearchResults').textContent=e.message}
+});
+$('memberSearchResults').addEventListener('click',function(e){var b=e.target.closest('[data-member-choice]');if(!b)return;$('memberId').value=b.getAttribute('data-member-choice');$('memberSearchResults').textContent='已选择会员 ID '+b.getAttribute('data-member-choice')+'。';});
 async function refresh(){try{render(await api('/api/admin/coins/overview'))}catch(e){$('notice').textContent=e.message;if(/登录|权限/.test(e.message))$('notice').textContent=e.message+'；请先在总管理后台登录总站长账号。'}}
 $('adjustBtn').addEventListener('click',async function(){
 var member=Number($('memberId').value),delta=Number($('delta').value),reason=$('reason').value.trim();
