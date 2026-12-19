@@ -28,7 +28,7 @@ test('admin coin operations are super-admin only and bounded', () => {
 test('admin coin adjustment serializes wallet and checks idempotency before writing', () => {
   const lockAt = cosmos.indexOf("SELECT balance FROM member_wallets WHERE member_id = ? FOR UPDATE", cosmos.indexOf("admin-adjust:"));
   const duplicateAt = cosmos.indexOf("SELECT id, balance_after FROM member_wallet_transactions", cosmos.indexOf("admin-adjust:"));
-  assert.ok(lockAt > 0 && duplicateAt > lockAt);
+  assert.ok(lockAt > 0 && duplicateAt > lockAt);\n  assert.match(cosmos, /const before = Number\\(wallet && wallet\\.balance\\) \\|\\| 0;[\\s\\S]{0,120}if \\(duplicate\\) return \\{ duplicate: true, balance: before \\}/);
   assert.match(schema, /UNIQUE \(member_id, reference_key\)/);
 });
 
