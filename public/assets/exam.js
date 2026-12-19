@@ -38,7 +38,7 @@ $('personalityCopy').textContent=r.personality_copy||'本画像根据本场答�
 $('resultCertificate').textContent=r.certificate||'暂未获得证件';$('resultCorrect').textContent=r.correct_count;$('resultWrong').textContent=r.wrong_count;$('resultReward').textContent='+'+r.reward;
 $('resultMedal').textContent=r.passed?'证':'牛';$('resultHero').classList.toggle('perfect',!!r.perfect);
 var copy=r.perfect?'满分通关！这已经不是简单的看过切片，你把名场面记进了 DNA。':r.score>=80?'恭喜通过认证！你对牛牛宇宙的名场面已经相当熟悉。':r.score>=50?'已经掌握了一部分名场面，再回顾错题，下一次就能冲击认证。':r.score>=30?'弹幕里见过不少梗，但细节还需要补课。多看看切片，再来挑战吧。':'这次像是第一次误入牛牛宇宙，别急，名场面还等着你考古。';
-$('personalityCopy').textContent=copy;
+$('personalityCopy').textContent=r.personality_copy||copy;
 $('personStats').innerHTML=(r.person_stats||[]).map(function(p){return '<div class="person-stat"><strong>'+esc(p.person)+'</strong><small>答对 '+p.correct+'/'+p.total+' · 正确率 '+p.accuracy+'%</small></div>'}).join('');
 $('reviewCount').textContent=(r.review||[]).length+' 题';
 $('reviewList').innerHTML=(r.review||[]).map(function(q,i){var ok=q.is_correct;return '<details class="review-item"><summary><span class="review-status '+(ok?'':'wrong')+'">'+(ok?'答对':'答错')+'</span><span class="review-q">'+(i+1)+'. '+esc(q.question)+'</span></summary><div class="review-detail"><div>你的选择：<b>'+esc(q.user_answer?(q.user_answer+' · '+q.options[q.user_answer]):'未作答')+'</b></div><div class="correct-line">正确答案：<b>'+esc(q.correct_answer+' · '+q.correct_text)+'</b></div></div></details>'}).join('');
