@@ -2343,6 +2343,29 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const ip = getClientIp(req);
 
     try {
+    // ===== 牛币排行榜：只展示主动选择公开/匿名展示的会员 =====
+    if (pathname === '/api/member/coin-leaderboard' && req.method === 'GET') {
+      const limit = Math.max(5, Math.min(50, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
+      const rows = await db.qAll(`
+        SELECT w.balance, w.total_earned, u.username, u.display_name, u.leaderboard_visibility
+        FROM member_wallets w
+        JOIN member_users u ON u.id = w.member_id
+        WHERE u.disabled = 0 AND u.leaderboard_visibility IN ('public', 'masked')
+        ORDER BY w.balance DESC, w.total_earned DESC, w.updated_at ASC
+        LIMIT ?
+      `, limit);
+      sendJson(res, 200, { items: rows.map((r, i) => ({
+        rank: i + 1,
+        name: r.leaderboard_visibility === 'public'
+          ? String(r.display_name || r.username)
+          : (String(r.username || '居民').slice(0, 1) + '***'),
+        balance: Number(r.balance) || 0,
+        total_earned: Number(r.total_earned) || 0,
+        visibility: r.leaderboard_visibility,
+      })) });
+      return true;
+    }
+
     // ===== 牛币钱包：余额、收支流水与每日签到 =====
     if (pathname === '/api/member/wallet' && req.method === 'GET') {
       const member = await getMemberFromReq(req);
@@ -3493,6 +3516,89 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const admin = await getAdminFromReq(req);
     if (!admin) {
       sendJson(res, 401, { error: '请先登录管理员账号' });
+      return true;
+    }
+
+    // ===== 牛币运营后台：仅总站长可查看与调整，所有调整必须带幂等请求号 =====
+    if (pathname === '/api/admin/coins/overview' && req.method === 'GET') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可管理牛币账本' }); return true; }
+      const [summary, top, recent] = await Promise.all([
+        db.qGet(`
+          SELECT COUNT(*) AS wallet_count, COALESCE(SUM(balance),0) AS total_balance,
+                 COALESCE(SUM(total_earned),0) AS total_earned,
+                 COALESCE(SUM(total_spent),0) AS total_spent
+          FROM member_wallets
+        `),
+        db.qAll(`
+          SELECT u.id, u.username, u.display_name, w.balance, w.total_earned, w.total_spent
+          FROM member_wallets w JOIN member_users u ON u.id = w.member_id
+          WHERE u.disabled = 0 ORDER BY w.balance DESC, w.total_earned DESC LIMIT 10
+        `),
+        db.qAll(`
+          SELECT t.id, t.member_id, u.username, u.display_name, t.delta, t.balance_after,
+                 t.kind, t.title, t.created_at
+          FROM member_wallet_transactions t JOIN member_users u ON u.id = t.member_id
+          ORDER BY t.id DESC LIMIT 20
+        `),
+      ]);
+      sendJson(res, 200, {
+        summary: {
+          wallet_count: Number(summary && summary.wallet_count) || 0,
+          total_balance: Number(summary && summary.total_balance) || 0,
+          total_earned: Number(summary && summary.total_earned) || 0,
+          total_spent: Number(summary && summary.total_spent) || 0,
+        },
+        top: top.map(r => ({ member_id: Number(r.id), username: r.username, display_name: r.display_name,
+          balance: Number(r.balance) || 0, total_earned: Number(r.total_earned) || 0, total_spent: Number(r.total_spent) || 0 })),
+        recent: recent.map(r => ({ ...r, member_id: Number(r.member_id), delta: Number(r.delta),
+          balance_after: Number(r.balance_after), created_at: Number(r.created_at) })),
+      });
+      return true;
+    }
+
+    if (pathname === '/api/admin/coins/adjust' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可调整牛币' }); return true; }
+      if (!checkRateLimit('admin:' + admin.id, 'coin_adjust', 30, 60 * 60 * 1000)) {
+        sendJson(res, 429, { error: '牛币调整操作过于频繁，请稍后再试' }); return true;
+      }
+      const body = await readJsonBody(req, 8 * 1024);
+      const memberId = Number(body.member_id);
+      const delta = Number(body.delta);
+      const reason = safeStr(body.reason, 80);
+      const requestId = String(body.request_id || '').trim();
+      if (!Number.isSafeInteger(memberId) || memberId <= 0 ||
+          !Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 100000 ||
+          !reason || !/^[a-zA-Z0-9_-]{12,80}$/.test(requestId)) {
+        sendJson(res, 400, { error: '请填写有效会员、非零整数牛币数量（最多 100000）、原因和唯一请求编号' }); return true;
+      }
+      const target = await db.qGet('SELECT id, username FROM member_users WHERE id = ? AND disabled = 0', memberId);
+      if (!target) { sendJson(res, 404, { error: '会员不存在或已停用' }); return true; }
+      const nowMs = Date.now();
+      const result = await db.withTx(async tx => {
+        const ref = 'admin-adjust:' + requestId;
+        const duplicate = await tx.qGet('SELECT id, balance_after FROM member_wallet_transactions WHERE member_id = ? AND reference_key = ?', memberId, ref);
+        if (duplicate) return { duplicate: true, balance: Number(duplicate.balance_after) || 0 };
+        await tx.qRun('INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING', memberId, nowMs);
+        const wallet = await tx.qGet('SELECT balance FROM member_wallets WHERE member_id = ? FOR UPDATE', memberId);
+        const before = Number(wallet && wallet.balance) || 0;
+        const after = before + delta;
+        if (after < 0) return { error: '扣除失败：会员牛币余额不足', status: 400, balance: before };
+        await tx.qRun(`
+          UPDATE member_wallets SET balance = ?, total_earned = total_earned + ?,
+            total_spent = total_spent + ?, updated_at = ? WHERE member_id = ?
+        `, after, Math.max(delta, 0), Math.max(-delta, 0), nowMs, memberId);
+        await tx.qRun(`
+          INSERT INTO member_wallet_transactions
+            (member_id, delta, balance_after, kind, title, reference_key, created_at)
+          VALUES (?, ?, ?, 'admin_adjust', ?, ?, ?)
+        `, memberId, delta, after, '管理员调整：' + reason, ref, nowMs);
+        return { balance: after, previous_balance: before };
+      });
+      if (result.error) { sendJson(res, result.status || 400, result); return true; }
+      await addAudit(admin, 'adjust_member_coins', 'member_user', memberId,
+        target.username + ': delta=' + delta + ', reason=' + reason + ', request=' + requestId);
+      sendJson(res, 200, { ok: true, duplicate: Boolean(result.duplicate), member_id: memberId,
+        delta: result.duplicate ? 0 : delta, balance: result.balance, message: result.duplicate ? '该请求已处理，未重复记账' : '牛币调整成功' });
       return true;
     }
 
