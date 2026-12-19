@@ -2412,7 +2412,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // ===== 牛币商城：服务端扣款、库存与装扮管理 =====
-    const shopCatalog = [{"id":"title-niuniu-veteran","category":"title","name":"牛牛老住户","subtitle":"在牛牛宇宙留下足迹","description":"专属会员称号，展示你的老住户身份。","price":60,"rarity":"普通","icon":"✦"},{"id":"title-meme-scholar","category":"title","name":"名场面研究员","subtitle":"梗点捕捉能力认证","description":"献给认真补课、熟悉名场面的水友。","price":120,"rarity":"稀有","icon":"⌘"},{"id":"title-cosmos-legend","category":"title","name":"牛牛宇宙传说","subtitle":"星际级收藏称号","description":"高阶收藏称号，彰显你的宇宙资历。","price":300,"rarity":"典藏","icon":"♛"},{"id":"frame-golden-orbit","category":"frame","name":"鎏金轨道","subtitle":"暖金星环头像框","description":"金色星环环绕头像，低调闪耀。","price":80,"rarity":"普通","icon":"◎"},{"id":"frame-nebula","category":"frame","name":"星云漫游","subtitle":"紫蓝星云头像框","description":"带有星云层次感的专属头像框。","price":150,"rarity":"稀有","icon":"✧"},{"id":"frame-supernova","category":"frame","name":"超新星","subtitle":"高亮爆发头像框","description":"为你的头像加上一圈耀眼星芒。","price":280,"rarity":"典藏","icon":"✹"},{"id":"badge-first-light","category":"badge","name":"初见星光","subtitle":"牛牛宇宙启程纪念","description":"记录你成为牛牛宇宙水友的第一枚勋章。","price":40,"rarity":"普通","icon":"★"},{"id":"badge-exam-master","category":"badge","name":"名场面通关者","subtitle":"考试中心纪念勋章","description":"纪念你在名场面考试中心留下的成绩。","price":100,"rarity":"稀有","icon":"◆"},{"id":"badge-double-core","category":"badge","name":"双核见证者","subtitle":"双核恒星特别纪念","description":"献给见证牛牛传媒双核故事的水友。","price":220,"rarity":"典藏","icon":"✪"}];
+    const shopCatalog = [{"id":"title-niuniu-veteran","category":"title","name":"牛牛老住户","subtitle":"在牛牛宇宙留下足迹","description":"专属会员称号，展示你的老住户身份。","price":60,"rarity":"普通","icon":"✦"},{"id":"title-meme-scholar","category":"title","name":"名场面研究员","subtitle":"梗点捕捉能力认证","description":"献给认真补课、熟悉名场面的水友。","price":120,"rarity":"稀有","icon":"⌘"},{"id":"title-cosmos-legend","category":"title","name":"牛牛宇宙传说","subtitle":"星际级收藏称号","description":"高阶收藏称号，彰显你的宇宙资历。","price":300,"rarity":"典藏","icon":"♛"},{"id":"frame-golden-orbit","category":"frame","name":"鎏金轨道","subtitle":"暖金星环头像框","description":"金色星环环绕头像，低调闪耀。","price":80,"rarity":"普通","icon":"◎"},{"id":"frame-nebula","category":"frame","name":"星云漫游","subtitle":"紫蓝星云头像框","description":"带有星云层次感的专属头像框。","price":150,"rarity":"稀有","icon":"✧"},{"id":"frame-supernova","category":"frame","name":"超新星","subtitle":"高亮爆发头像框","description":"为你的头像加上一圈耀眼星芒。","price":280,"rarity":"典藏","icon":"✹"},{"id":"badge-first-light","category":"badge","name":"初见星光","subtitle":"牛牛宇宙启程纪念","description":"记录你成为牛牛宇宙水友的第一枚勋章。","price":40,"rarity":"普通","icon":"★"},{"id":"badge-exam-master","category":"badge","name":"名场面通关者","subtitle":"居民认证考试纪念勋章","description":"纪念你在牛牛宇宙居民认证考试中的成绩。","price":100,"rarity":"稀有","icon":"◆"},{"id":"badge-double-core","category":"badge","name":"双核见证者","subtitle":"双核恒星特别纪念","description":"献给见证牛牛传媒双核故事的水友。","price":220,"rarity":"典藏","icon":"✪"}];
     if (pathname === '/api/member/shop' && req.method === 'GET') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
@@ -2471,7 +2471,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    // ===== 名场面考试：服务端抽题、判分与牛币奖励 =====
+    // ===== 牛牛宇宙居民认证考试：服务端抽题、判分与牛币奖励 =====
     if (pathname === '/api/member/exam/current' && req.method === 'GET') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
