@@ -18,10 +18,16 @@ $('ledgerCount').textContent='最近 '+list.length+' 笔';
 $('ledgerList').innerHTML=list.length?list.map(function(t){var plus=Number(t.delta)>=0;return '<div class="ledger-row"><span class="ledger-symbol '+(plus?'':'minus')+'">'+(plus?'＋':'－')+'</span><div class="ledger-main"><span class="ledger-title">'+escapeHtml(t.title||'积分变动')+'</span><span class="ledger-time">'+dateTime(t.created_at)+'</span></div><strong class="ledger-delta '+(plus?'':'minus')+'">'+(plus?'+':'')+fmt(t.delta)+' 牛币</strong></div>'}).join(''):'<div class="ledger-empty">还没有牛币收支记录，完成每日签到开启你的积分旅程。</div>';
 if(data.daily_checkin_reward)document.querySelector('.checkin-reward strong').textContent='+'+fmt(data.daily_checkin_reward);
 }
+function loadLeaderboard(){
+return fetch('/api/member/coin-leaderboard?limit=20',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'排行榜暂不可用');return d})}).then(function(d){
+var rows=Array.isArray(d.items)?d.items:[];
+$('coinLeaderboard').innerHTML=rows.length?rows.map(function(x){return '<div class="coin-rank-row"><span class="coin-rank-number">'+(x.rank<=3?['🥇','🥈','🥉'][x.rank-1]:'#'+x.rank)+'</span><b>'+escapeHtml(x.name)+'</b><span class="coin-rank-balance">'+fmt(x.balance)+' 牛币</span></div>'}).join(''):'<div class="ledger-empty">暂无公开上榜居民。你可以在会员资料隐私设置中选择是否公开。</div>';
+}).catch(function(e){$('coinLeaderboard').innerHTML='<div class="ledger-empty">'+escapeHtml(e.message)+'</div>'});
+}
 function load(){
 return fetch('/api/member/wallet',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){return {ok:r.ok,data:d}})}).then(function(x){
 if(!x.ok){if(x.data&&x.data.error==='请先登录水友账号'){setAuth(false);return null}throw new Error(x.data.error||'加载牛币账户失败')}
-setAuth(true);render(x.data);loadShop();return x.data;
+setAuth(true);render(x.data);loadShop();loadLeaderboard();return x.data;
 }).catch(function(e){showToast(e.message||'网络开小差了');return null});
 }
 function claim(){
