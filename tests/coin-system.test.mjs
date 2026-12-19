@@ -24,12 +24,14 @@ test('admin coin operations are super-admin only and bounded', () => {
   assert.match(cosmos, /admin\.role !== 'super_admin'/);
   assert.match(cosmos, /Math\.abs\(delta\) > 100000/);
   assert.match(cosmos, /after < 0/);
-  assert.match(cosmos, /addAudit\(admin, 'adjust_member_coins'/);
+  assert.ok(cosmos.includes("INSERT INTO audit_logs"));
 });
 
 test('admin coin adjustment serializes wallet and checks idempotency before writing', () => {
   const lockAt = cosmos.indexOf("SELECT balance FROM member_wallets WHERE member_id = ? FOR UPDATE", cosmos.indexOf("admin-adjust:"));
   const duplicateAt = cosmos.indexOf("SELECT id FROM member_wallet_transactions", cosmos.indexOf("admin-adjust:"));
+  const auditAt = cosmos.indexOf("INSERT INTO audit_logs", cosmos.indexOf("admin-adjust:"));
+  assert.ok(auditAt > duplicateAt);
   assert.ok(lockAt > 0 && duplicateAt > lockAt);
   assert.ok(cosmos.includes("const before = Number(wallet && wallet.balance) || 0;"));
   assert.ok(cosmos.includes("if (duplicate) return { duplicate: true, balance: before }"));
