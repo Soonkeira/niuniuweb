@@ -29,3 +29,5 @@
 @media(max-width:390px){.shop-grid{grid-template-columns:1fr}.shop-item{display:grid;grid-template-columns:94px 1fr}.shop-item-art{height:100%;min-height:145px}.shop-description{min-height:0}}
 
 .coin-leaderboard-panel{margin-top:18px}.coin-leaderboard-panel .panel-heading p{font-size:11px;color:#92958f;margin:8px 0 0}.coin-leaderboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}.coin-rank-row{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:12px;border:1px solid #f0ede7;border-radius:12px;background:#fff}.coin-rank-number{font-size:16px;color:#a77a40;text-align:center;font-weight:800}.coin-rank-row b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.coin-rank-balance{font-size:11px;color:#a77a40;font-weight:800;white-space:nowrap}@media(max-width:760px){.coin-leaderboard{grid-template-columns:1fr}}
+
+.coin-section-credit{max-width:1120px;margin:0 auto 12px;padding:0 24px;text-align:center;font-size:10px;letter-spacing:.06em;color:#a3a39e}.coin-section-credit strong{font-weight:700;color:#98713c}@media(max-width:760px){.coin-section-credit{padding:0 16px}}
