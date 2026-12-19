@@ -2431,7 +2431,6 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
       if (!checkRateLimit(`m:${member.id}`, 'shop_redeem', 12, 60 * 60 * 1000)) { sendJson(res, 429, { error: '兑换太频繁，请稍后再试' }); return true; }
-      if (!verifySameOriginPost(req, res, sendJson)) return true;
       const body = await readJsonBody(req);
       const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
       if (!item) { sendJson(res, 400, { error: '奖励不存在或已下架' }); return true; }
@@ -2457,7 +2456,6 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if (pathname === '/api/member/shop/equip' && req.method === 'POST') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
-      if (!verifySameOriginPost(req, res, sendJson)) return true;
       const body = await readJsonBody(req);
       const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
       if (!item) { sendJson(res, 400, { error: '装扮不存在' }); return true; }
