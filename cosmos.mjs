@@ -2411,6 +2411,68 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    // ===== 牛币商城：服务端扣款、库存与装扮管理 =====
+    const shopCatalog = [{"id":"title-niuniu-veteran","category":"title","name":"牛牛老住户","subtitle":"在牛牛宇宙留下足迹","description":"专属会员称号，展示你的老住户身份。","price":60,"rarity":"普通","icon":"✦"},{"id":"title-meme-scholar","category":"title","name":"名场面研究员","subtitle":"梗点捕捉能力认证","description":"献给认真补课、熟悉名场面的水友。","price":120,"rarity":"稀有","icon":"⌘"},{"id":"title-cosmos-legend","category":"title","name":"牛牛宇宙传说","subtitle":"星际级收藏称号","description":"高阶收藏称号，彰显你的宇宙资历。","price":300,"rarity":"典藏","icon":"♛"},{"id":"frame-golden-orbit","category":"frame","name":"鎏金轨道","subtitle":"暖金星环头像框","description":"金色星环环绕头像，低调闪耀。","price":80,"rarity":"普通","icon":"◎"},{"id":"frame-nebula","category":"frame","name":"星云漫游","subtitle":"紫蓝星云头像框","description":"带有星云层次感的专属头像框。","price":150,"rarity":"稀有","icon":"✧"},{"id":"frame-supernova","category":"frame","name":"超新星","subtitle":"高亮爆发头像框","description":"为你的头像加上一圈耀眼星芒。","price":280,"rarity":"典藏","icon":"✹"},{"id":"badge-first-light","category":"badge","name":"初见星光","subtitle":"牛牛宇宙启程纪念","description":"记录你成为牛牛宇宙水友的第一枚勋章。","price":40,"rarity":"普通","icon":"★"},{"id":"badge-exam-master","category":"badge","name":"名场面通关者","subtitle":"考试中心纪念勋章","description":"纪念你在名场面考试中心留下的成绩。","price":100,"rarity":"稀有","icon":"◆"},{"id":"badge-double-core","category":"badge","name":"双核见证者","subtitle":"双核恒星特别纪念","description":"献给见证牛牛传媒双核故事的水友。","price":220,"rarity":"典藏","icon":"✪"}];
+    if (pathname === '/api/member/shop' && req.method === 'GET') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      const owned = await db.qAll('SELECT item_id, category, equipped, created_at FROM member_cosmetics WHERE member_id = ? ORDER BY created_at DESC', member.id);
+      const wallet = await db.qGet('SELECT balance FROM member_wallets WHERE member_id = ?', member.id);
+      const ownedMap = new Map(owned.map((x) => [x.item_id, x]));
+      sendJson(res, 200, {
+        balance: Number(wallet && wallet.balance) || 0,
+        catalog: shopCatalog.map((item) => ({ ...item, owned: ownedMap.has(item.id), equipped: Boolean(ownedMap.get(item.id) && ownedMap.get(item.id).equipped) })),
+        inventory: owned.map((x) => ({ ...x, item: shopCatalog.find((item) => item.id === x.item_id) || null })),
+      });
+      return true;
+    }
+
+    if (pathname === '/api/member/shop/redeem' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'shop_redeem', 12, 60 * 60 * 1000)) { sendJson(res, 429, { error: '兑换太频繁，请稍后再试' }); return true; }
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
+      const body = await readJsonBody(req);
+      const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
+      if (!item) { sendJson(res, 400, { error: '奖励不存在或已下架' }); return true; }
+      const nowMs = Date.now();
+      const result = await db.withTx(async (tx) => {
+        await tx.qRun('INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING', member.id, nowMs);
+        const wallet = await tx.qGet('SELECT balance FROM member_wallets WHERE member_id = ? FOR UPDATE', member.id);
+        const prior = await tx.qGet('SELECT item_id FROM member_cosmetics WHERE member_id = ? AND item_id = ?', member.id, item.id);
+        if (prior) return { error: '你已经拥有这件奖励了', status: 409 };
+        const balanceNow = Number(wallet && wallet.balance) || 0;
+        if (balanceNow < item.price) return { error: '牛币余额不足', status: 400, balance: balanceNow };
+        const balance = balanceNow - item.price;
+        await tx.qRun('UPDATE member_wallets SET balance = ?, total_spent = total_spent + ?, updated_at = ? WHERE member_id = ?', balance, item.price, nowMs, member.id);
+        await tx.qRun('INSERT INTO member_wallet_transactions (member_id, delta, balance_after, kind, title, reference_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', member.id, -item.price, balance, 'shop', '兑换：' + item.name, 'shop:' + item.id, nowMs);
+        await tx.qRun('INSERT INTO member_cosmetics (member_id, item_id, category, equipped, created_at) VALUES (?, ?, ?, 0, ?)', member.id, item.id, item.category, nowMs);
+        return { ok: true, item, balance };
+      });
+      if (result.error) { sendJson(res, result.status || 400, result); return true; }
+      sendJson(res, 200, result);
+      return true;
+    }
+
+    if (pathname === '/api/member/shop/equip' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
+      const body = await readJsonBody(req);
+      const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
+      if (!item) { sendJson(res, 400, { error: '装扮不存在' }); return true; }
+      const result = await db.withTx(async (tx) => {
+        const owned = await tx.qGet('SELECT item_id FROM member_cosmetics WHERE member_id = ? AND item_id = ? FOR UPDATE', member.id, item.id);
+        if (!owned) return { error: '请先兑换这件奖励', status: 404 };
+        await tx.qRun('UPDATE member_cosmetics SET equipped = 0 WHERE member_id = ? AND category = ?', member.id, item.category);
+        await tx.qRun('UPDATE member_cosmetics SET equipped = 1 WHERE member_id = ? AND item_id = ?', member.id, item.id);
+        return { ok: true, item_id: item.id, category: item.category };
+      });
+      if (result.error) { sendJson(res, result.status, result); return true; }
+      sendJson(res, 200, result);
+      return true;
+    }
+
     // ===== 名场面考试：服务端抽题、判分与牛币奖励 =====
     if (pathname === '/api/member/exam/current' && req.method === 'GET') {
       const member = await getMemberFromReq(req);
