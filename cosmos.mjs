@@ -2411,6 +2411,191 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    // ===== 名场面考试：服务端抽题、判分与牛币奖励 =====
+    if (pathname === '/api/member/exam/current' && req.method === 'GET') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      const row = await db.qGet(
+        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",
+        member.id, Date.now()
+      );
+      if (!row) { sendJson(res, 200, { attempt: null }); return true; }
+      const stored = JSON.parse(row.questions_json || '[]');
+      sendJson(res, 200, {
+        attempt: {
+          id: row.id, level: row.level, started_at: Number(row.started_at), expires_at: Number(row.expires_at),
+          questions: stored.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options }))
+        }
+      });
+      return true;
+    }
+
+    if (pathname === '/api/member/exam/history' && req.method === 'GET') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      const rows = await db.qAll(
+        "SELECT id, level, score, correct_count, total_count, reward, result_json, started_at, completed_at FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' ORDER BY completed_at DESC LIMIT 20",
+        member.id
+      );
+      sendJson(res, 200, { history: rows.map((r) => ({
+        id: r.id, level: r.level, score: Number(r.score), correct_count: Number(r.correct_count),
+        total_count: Number(r.total_count), reward: Number(r.reward), started_at: Number(r.started_at),
+        completed_at: Number(r.completed_at), result: safeJsonParse(r.result_json, {})
+      })) });
+      return true;
+    }
+
+    if (pathname === '/api/member/exam/start' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'exam_start', 10, 60 * 60 * 1000)) {
+        sendJson(res, 429, { error: '考试开启过于频繁，请稍后再试' }); return true;
+      }
+      const body = await readJsonBody(req, 8 * 1024);
+      const levels = {
+        calf: { count: 10, reward: 10, label: '初级牛犊认证', certificate: '牛牛宇宙居住证' },
+        satellite: { count: 20, reward: 20, label: '卫星通行证', certificate: '牛牛宇宙卫星通行证' },
+        planet: { count: 40, reward: 40, label: '行星通行证', certificate: '牛牛宇宙行星通行证' },
+        star: { count: 50, reward: 50, label: '恒星通行证', certificate: '牛牛宇宙恒星通行证' }
+      };
+      const level = levels[String(body.level || '')];
+      if (!level) { sendJson(res, 400, { error: '考试等级无效' }); return true; }
+      const current = await db.qGet(
+        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",
+        member.id, Date.now()
+      );
+      if (current) {
+        const stored = JSON.parse(current.questions_json || '[]');
+        sendJson(res, 200, { attempt: {
+          id: current.id, level: current.level, started_at: Number(current.started_at), expires_at: Number(current.expires_at),
+          questions: stored.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options }))
+        }, resumed: true });
+        return true;
+      }
+      let bank;
+      try {
+        bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'public', 'data', 'exam-bank.json'), 'utf8'));
+      } catch {
+        sendJson(res, 503, { error: '考试题库暂不可用，请稍后再试' }); return true;
+      }
+      const pool = (bank.sections || []).flatMap((section) => (section.questions || []).map((q) => ({
+        id: q.id, person: section.person, question: q.question, options: q.options,
+        answer: q.answer, answer_text: q.answer_text
+      })));
+      if (pool.length < level.count) {
+        sendJson(res, 503, { error: '有效题目数量不足，不能重复抽题凑数' }); return true;
+      }
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(i + 1); [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const chosen = pool.slice(0, level.count);
+      const nowMs = Date.now();
+      const attemptId = crypto.randomUUID();
+      const expiresAt = nowMs + 4 * 60 * 60 * 1000;
+      await db.qRun(
+        "INSERT INTO member_exam_attempts (id, member_id, level, questions_json, status, total_count, started_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",
+        attemptId, member.id, String(body.level), JSON.stringify(chosen), level.count, nowMs, expiresAt
+      );
+      sendJson(res, 200, { attempt: {
+        id: attemptId, level: String(body.level), started_at: nowMs, expires_at: expiresAt,
+        questions: chosen.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options }))
+      }, resumed: false });
+      return true;
+    }
+
+    if (pathname === '/api/member/exam/submit' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'exam_submit', 20, 60 * 60 * 1000)) {
+        sendJson(res, 429, { error: '交卷操作过于频繁，请稍后再试' }); return true;
+      }
+      const body = await readJsonBody(req, 64 * 1024);
+      const attemptId = String(body.attempt_id || '').trim();
+      if (!/^[0-9a-f-]{36}$/i.test(attemptId)) { sendJson(res, 400, { error: '考试记录无效' }); return true; }
+      const result = await db.withTx(async (tx) => {
+        const attempt = await tx.qGet('SELECT * FROM member_exam_attempts WHERE id = ? AND member_id = ? FOR UPDATE', attemptId, member.id);
+        if (!attempt) return { error: '找不到这场考试，请重新进入考试大厅', status: 404 };
+        if (attempt.status === 'completed') return { result: safeJsonParse(attempt.result_json, {}), already_completed: true };
+        if (Number(attempt.expires_at) < Date.now()) return { error: '本场考试已超时，请重新开始', status: 410 };
+        const questions = JSON.parse(attempt.questions_json || '[]');
+        const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+        const levelMeta = {
+          calf: { reward: 10, label: '初级牛犊认证', certificate: '牛牛宇宙居住证' },
+          satellite: { reward: 20, label: '卫星通行证', certificate: '牛牛宇宙卫星通行证' },
+          planet: { reward: 40, label: '行星通行证', certificate: '牛牛宇宙行星通行证' },
+          star: { reward: 50, label: '恒星通行证', certificate: '牛牛宇宙恒星通行证' }
+        };
+        const meta = levelMeta[attempt.level];
+        if (!meta || !questions.length) return { error: '考试数据异常，请联系管理员', status: 500 };
+        const review = questions.map((q) => {
+          const selected = String(answers[q.id] || '').toUpperCase();
+          const validSelected = ['A','B','C','D'].includes(selected) ? selected : '';
+          const correct = validSelected === q.answer;
+          return {
+            id: q.id, person: q.person, question: q.question, options: q.options,
+            user_answer: validSelected, correct_answer: q.answer, correct_text: q.answer_text,
+            is_correct: correct
+          };
+        });
+        const correctCount = review.filter((q) => q.is_correct).length;
+        const total = review.length;
+        const score = Math.round(correctCount / total * 100);
+        const passed = score >= 80;
+        const perfect = score === 100;
+        const reward = !passed ? 0 : (perfect ? Math.round(meta.reward * 1.5) : meta.reward);
+        let feedback = '你就不会';
+        if (score >= 30 && score < 50) feedback = '你懂条毛';
+        else if (score >= 50 && score < 80) feedback = '鼓励鼓励鼓励鼓励';
+        else if (score >= 80 && score < 100) feedback = '你真会啊';
+        else if (perfect) feedback = '你真的断了...';
+        const personStats = {};
+        for (const q of review) {
+          if (!personStats[q.person]) personStats[q.person] = { total: 0, correct: 0 };
+          personStats[q.person].total++;
+          if (q.is_correct) personStats[q.person].correct++;
+        }
+        const stats = Object.entries(personStats).map(([person, v]) => ({
+          person, total: v.total, correct: v.correct,
+          accuracy: Math.round(v.correct / v.total * 100)
+        })).sort((a,b) => b.accuracy - a.accuracy);
+        const personality = perfect ? '牛牛宇宙活体百科' :
+          score >= 80 ? '切片考古员' : score >= 50 ? '名场面潜力股' :
+          score >= 30 ? '弹幕路过型选手' : '迷路的宇宙游客';
+        const nowMs = Date.now();
+        const resultPayload = {
+          attempt_id: attemptId, level: attempt.level, level_label: meta.label,
+          certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
+          wrong_count: total - correctCount, total_count: total, reward, passed, perfect,
+          feedback, personality, person_stats: stats, review, completed_at: nowMs
+        };
+        if (reward > 0) {
+          await tx.qRun(
+            'INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING',
+            member.id, nowMs
+          );
+          const wallet = await tx.qGet('SELECT balance FROM member_wallets WHERE member_id = ? FOR UPDATE', member.id);
+          const balance = (Number(wallet && wallet.balance) || 0) + reward;
+          await tx.qRun(
+            'UPDATE member_wallets SET balance = ?, total_earned = total_earned + ?, updated_at = ? WHERE member_id = ?',
+            balance, reward, nowMs, member.id
+          );
+          await tx.qRun(
+            'INSERT INTO member_wallet_transactions (member_id, delta, balance_after, kind, title, reference_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            member.id, reward, balance, 'exam', meta.label + '考试奖励', 'exam:' + attemptId, nowMs
+          );
+          resultPayload.wallet_balance = balance;
+        }
+        await tx.qRun(
+          "UPDATE member_exam_attempts SET status = 'completed', score = ?, correct_count = ?, reward = ?, result_json = ?, completed_at = ? WHERE id = ? AND member_id = ?",
+          score, correctCount, reward, JSON.stringify(resultPayload), nowMs, attemptId, member.id
+        );
+        return { result: resultPayload, already_completed: false };
+      });
+      if (result.error) { sendJson(res, result.status || 400, { error: result.error }); return true; }
+      sendJson(res, 200, { ok: true, ...result });
+      return true;
+    }
+
     // ===== 独立水友账号接口（/api/member/*） =====
     if (pathname === '/api/member/captcha' && req.method === 'GET') {
       if (!checkRateLimit(ip, 'member_captcha', 30, 60 * 1000)) {
