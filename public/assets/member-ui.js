@@ -208,6 +208,7 @@
           '<div class="nnm-menu-sub"><span class="' + dotCls + '" aria-hidden="true"></span><span>' + subText + '</span></div>' +
         '</div>' +
         '<a class="nnm-menu-item" role="menuitem" href="/data#/me" id="nnmGoMe">我的数据账本 &amp; 隐私</a>' +
+        '<a class="nnm-menu-item" role="menuitem" href="/wallet" id="nnmGoWallet">牛币账户 · 积分明细</a>' +
         '<button type="button" class="nnm-menu-item" role="menuitem" id="nnmGoPwd">修改密码</button>' +
         '<button type="button" class="nnm-menu-item is-danger" role="menuitem" id="nnmGoDel">注销账号</button>' +
         '<div class="nnm-menu-sep" role="separator"></div>' +
