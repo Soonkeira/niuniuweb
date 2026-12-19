@@ -435,6 +435,24 @@ export async function initPgSchema(db, opts = {}) {
       UNIQUE (member_id, reference_key)
     );
 
+    CREATE TABLE IF NOT EXISTS member_exam_attempts (
+      id TEXT PRIMARY KEY,
+      member_id BIGINT NOT NULL REFERENCES member_users(id) ON DELETE CASCADE,
+      level TEXT NOT NULL,
+      questions_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      score INTEGER NOT NULL DEFAULT 0,
+      correct_count INTEGER NOT NULL DEFAULT 0,
+      total_count INTEGER NOT NULL,
+      reward BIGINT NOT NULL DEFAULT 0,
+      result_json TEXT NOT NULL DEFAULT '',
+      started_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      completed_at BIGINT NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_member_exam_history ON member_exam_attempts(member_id, started_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_member_exam_pending ON member_exam_attempts(member_id, status, started_at DESC);
+
     ALTER TABLE memes ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
     ALTER TABLE clips ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
     ALTER TABLE gallery_items ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
