@@ -251,6 +251,8 @@ export const STAR_BY_ROOM = new Map(STAR_ROSTER.map((s) => [s.room_id, s]));
 
 const MAX_JSON_BODY = 12 * 1024 * 1024; // 12MB（支持最大 8MB 图片 base64 上传）
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 30 * 1024 * 1024;
+const MAX_AUDIO_JSON_BODY = 44 * 1024 * 1024;
 const SESSION_TTL_MS = 14 * 24 * 3600 * 1000;
 const MEMBER_SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 const HUYA_CODE_TTL_MS = 5 * 60 * 1000;
@@ -1280,6 +1282,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     return { url: `/uploads/${fname}`, bytes: buf.length, ct: info.ct };
   }
 
+  function saveUploadedAudio(dataUrl) {
+    const raw = String(dataUrl || '').trim();
+    const m = /^data:audio\/(?:mpeg|mp3);base64,([A-Za-z0-9+/=\s]+)$/i.exec(raw);
+    if (!m) return { error: '仅支持 MP3 音频文件' };
+    const buf = Buffer.from(m[1].replace(/\s+/g, ''), 'base64');
+    if (!buf.length || buf.length > MAX_AUDIO_BYTES) {
+      return { error: 'MP3 文件大小不能超过 30MB' };
+    }
+    const hasId3 = buf.length >= 3 && buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+    const hasFrameSync = buf.length >= 2 && buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+    if (!hasId3 && !hasFrameSync) return { error: '无效的 MP3 文件内容' };
+    const fname = `${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}.mp3`;
+    fs.writeFileSync(path.join(uploadsDir, fname), buf);
+    return { url: `/uploads/${fname}`, bytes: buf.length, ct: 'audio/mpeg' };
+  }
+
   function serializeStarProfile(row, liveRoom, totalWeightForShare = 0, shareMetric = 'chats') {
     const roster = STAR_BY_SLUG.get(row.slug) || {};
     const lr = liveRoom || null;
@@ -1618,7 +1636,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   // ---------- 静态上传文件出流（支持图片与 MP4/WebM HTTP Range 流式播放） ----------
   function serveUpload(req, res, filename) {
     const clean = String(filename || '').trim();
-    if (!/^(?:bili_cache\/[0-9a-f]{40}\.(?:webp|jpg|jpeg|png|gif)|[a-z0-9_-]+\.(?:png|jpg|gif|webp|mp4|webm))$/i.test(clean)) {
+    if (!/^(?:bili_cache\/[0-9a-f]{40}\.(?:webp|jpg|jpeg|png|gif)|[a-z0-9_-]+\.(?:png|jpg|gif|webp|mp3|mp4|webm))$/i.test(clean)) {
       res.writeHead(404, { 'Cache-Control': 'no-store' });
       res.end();
       return;
@@ -1642,13 +1660,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       '.jpeg': 'image/jpeg',
       '.gif': 'image/gif',
       '.webp': 'image/webp',
+      '.mp3': 'audio/mpeg',
       '.mp4': 'video/mp4',
       '.webm': 'video/webm',
     };
     const ct = ctMap[ext] || 'application/octet-stream';
     const total = st.size;
     const rangeHdr = req.headers.range;
-    if (rangeHdr && (ext === '.mp4' || ext === '.webm')) {
+    if (rangeHdr && (ext === '.mp3' || ext === '.mp4' || ext === '.webm')) {
       const m = String(rangeHdr).match(/^bytes=(\d*)-(\d*)$/);
       if (m) {
         const start = m[1] ? parseInt(m[1], 10) : 0;
@@ -2081,11 +2100,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   async function cleanupOrphanUploads(minAgeMs = 3600 * 1000) {
     let files = [];
     try { files = fs.readdirSync(uploadsDir); } catch { return { scanned: 0, removed: 0, freed_bytes: 0 }; }
-    const [pRows, cRows, gRows, ctRows] = await Promise.all([
+    const [pRows, cRows, gRows, ctRows, songRows] = await Promise.all([
       db.qAll("SELECT cover_url FROM star_profiles WHERE cover_url LIKE '/uploads/%'"),
       db.qAll("SELECT cover_url, url FROM clips WHERE cover_url LIKE '/uploads/%' OR url LIKE '/uploads/%'"),
       db.qAll("SELECT image_url FROM gallery_items WHERE image_url LIKE '/uploads/%'"),
       db.qAll("SELECT avatar_url FROM community_contributors WHERE avatar_url LIKE '/uploads/%'").catch(() => []),
+      db.qAll("SELECT audio_url FROM daily_songs WHERE audio_url LIKE '/uploads/%'").catch(() => []),
     ]);
     const used = new Set();
     const mark = (u) => {
@@ -2096,6 +2116,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     for (const r of cRows) { mark(r.cover_url); mark(r.url); }
     for (const r of gRows) mark(r.image_url);
     for (const r of ctRows) mark(r.avatar_url);
+    for (const r of songRows) mark(r.audio_url);
 
     const nowMs = Date.now();
     let removed = 0;
@@ -2908,6 +2929,19 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    const songsPublic = pathname.match(/^\/api\/cosmos\/star\/([a-z0-9_-]+)\/songs$/i);
+    if (songsPublic && req.method === 'GET') {
+      const slug = songsPublic[1].toLowerCase();
+      if (!STAR_BY_SLUG.has(slug)) { sendJson(res, 404, { error: 'star not found' }); return true; }
+      const songs = await db.qAll(`
+        SELECT id, title, artist, display_date AS date, audio_url, active, created_at, updated_at
+        FROM daily_songs WHERE star_slug = ? ORDER BY active DESC, created_at DESC
+      `, slug);
+      const active = songs.find((s) => Number(s.active) === 1) || songs[0] || null;
+      sendJson(res, 200, { songs, active_id: active ? Number(active.id) : '' });
+      return true;
+    }
+
     // 轻量免注册水友投稿（先发后审：内容防线 + IP 封禁校验 + 自动通过上架 + 管理员可随时下架）
     if (pathname === '/api/cosmos/submit/wall' && req.method === 'POST') {
       const { ipHash, ban } = await checkIpBanned(ip);
@@ -3170,6 +3204,74 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const up = saveUploadedImage(body.image_data);
       if (up.error) { sendJson(res, 400, { error: up.error }); return true; }
       sendJson(res, 201, { ok: true, url: up.url, bytes: up.bytes });
+      return true;
+    }
+
+    const songCreate = pathname.match(/^\/api\/admin\/star\/([a-z0-9_-]+)\/songs$/i);
+    if (songCreate && req.method === 'POST') {
+      const slug = songCreate[1].toLowerCase();
+      if (!STAR_BY_SLUG.has(slug)) { sendJson(res, 404, { error: 'star not found' }); return true; }
+      if (!canManageStar(admin, slug)) { sendJson(res, 403, { error: '无权管理该主播歌曲' }); return true; }
+      if (!checkRateLimit(ip, 'song_upload', 10, 10 * 60 * 1000)) {
+        sendJson(res, 429, { error: '歌曲上传过于频繁，请稍后再试' });
+        return true;
+      }
+      const body = await readJsonBody(req, MAX_AUDIO_JSON_BODY);
+      const title = safeStr(body.title, 80);
+      const artist = safeStr(body.artist, 60);
+      const displayDate = safeStr(body.date || body.display_date, 20);
+      if (!title) { sendJson(res, 400, { error: '请填写歌曲标题' }); return true; }
+      const up = saveUploadedAudio(body.audio_data);
+      if (up.error) { sendJson(res, 400, { error: up.error }); return true; }
+      const now = Date.now();
+      const created = await db.withTx(async (tx) => {
+        const existing = await tx.qGet('SELECT COUNT(*) AS c FROM daily_songs WHERE star_slug = ?', slug);
+        const active = Number(existing && existing.c) > 0 ? 0 : 1;
+        const row = await tx.qRun(`
+          INSERT INTO daily_songs (star_slug, title, artist, display_date, audio_url, active, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+        `, slug, title, artist, displayDate, up.url, active, now, now);
+        return { id: Number(row.lastInsertRowid), active };
+      });
+      await addAudit(admin, 'create_song', 'daily_song', created.id, `${slug}:${title}`);
+      sendJson(res, 201, { ok: true, id: created.id, active: created.active, audio_url: up.url, bytes: up.bytes });
+      return true;
+    }
+
+    const songActive = pathname.match(/^\/api\/admin\/star\/([a-z0-9_-]+)\/songs\/(\d+)\/active$/i);
+    if (songActive && req.method === 'POST') {
+      const slug = songActive[1].toLowerCase();
+      const id = Number(songActive[2]);
+      if (!STAR_BY_SLUG.has(slug)) { sendJson(res, 404, { error: 'star not found' }); return true; }
+      if (!canManageStar(admin, slug)) { sendJson(res, 403, { error: '无权管理该主播歌曲' }); return true; }
+      const row = await db.qGet('SELECT id FROM daily_songs WHERE id = ? AND star_slug = ?', id, slug);
+      if (!row) { sendJson(res, 404, { error: '歌曲不存在' }); return true; }
+      await db.withTx(async (tx) => {
+        await tx.qRun('UPDATE daily_songs SET active = 0, updated_at = ? WHERE star_slug = ?', Date.now(), slug);
+        await tx.qRun('UPDATE daily_songs SET active = 1, updated_at = ? WHERE id = ? AND star_slug = ?', Date.now(), id, slug);
+      });
+      await addAudit(admin, 'activate_song', 'daily_song', id, slug);
+      sendJson(res, 200, { ok: true, id });
+      return true;
+    }
+
+    const songDelete = pathname.match(/^\/api\/admin\/star\/([a-z0-9_-]+)\/songs\/(\d+)$/i);
+    if (songDelete && req.method === 'DELETE') {
+      const slug = songDelete[1].toLowerCase();
+      const id = Number(songDelete[2]);
+      if (!STAR_BY_SLUG.has(slug)) { sendJson(res, 404, { error: 'star not found' }); return true; }
+      if (!canManageStar(admin, slug)) { sendJson(res, 403, { error: '无权管理该主播歌曲' }); return true; }
+      const row = await db.qGet('SELECT audio_url FROM daily_songs WHERE id = ? AND star_slug = ?', id, slug);
+      if (!row) { sendJson(res, 404, { error: '歌曲不存在' }); return true; }
+      await db.qRun('DELETE FROM daily_songs WHERE id = ? AND star_slug = ?', id, slug);
+      const fileName = String(row.audio_url || '').replace(/^\/uploads\//, '');
+      if (/^[a-z0-9_-]+\.mp3$/i.test(fileName)) {
+        try { fs.unlinkSync(path.join(uploadsDir, fileName)); } catch {}
+      }
+      const next = await db.qGet('SELECT id FROM daily_songs WHERE star_slug = ? ORDER BY created_at DESC LIMIT 1', slug);
+      if (next) await db.qRun('UPDATE daily_songs SET active = 1, updated_at = ? WHERE id = ?', Date.now(), next.id);
+      await addAudit(admin, 'delete_song', 'daily_song', id, slug);
+      sendJson(res, 200, { ok: true, id });
       return true;
     }
 

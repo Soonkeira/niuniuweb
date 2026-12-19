@@ -4,6 +4,8 @@
  *
  * 用法：
  *   node dev-preview.mjs
+ *   # Windows PowerShell：其他同一局域网设备可访问
+ *   $env:HOST='0.0.0.0'; node dev-preview.mjs
  *   PORT=3000 API_ORIGIN=https://nncm.top node dev-preview.mjs
  *
  * 效果：
@@ -18,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const STARS_DIR = path.join(__dirname, 'stars');
+const HOST = String(process.env.HOST || '127.0.0.1');
 const PORT = Number(process.env.PORT) || 3000;
 const API_ORIGIN = String(process.env.API_ORIGIN || 'https://nncm.top').replace(/\/+$/, '');
 
@@ -32,6 +35,7 @@ const MIME = {
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
   '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
 };
 
@@ -63,18 +67,25 @@ function sendLocalFile(res, filePath, replaceTokens = false) {
 async function proxyUpstream(req, res, urlPath) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: '本地预览模式仅代理只读 GET 接口，写操作请在本地启动完整 server.mjs 测试' }));
+    res.end(JSON.stringify({ error: '本地预览仅代理只读 GET 接口，写入操作请使用本地完整服务' }));
     return;
   }
   try {
+    const headers = { ...req.headers };
+    delete headers.host;
+    delete headers.connection;
+    delete headers['content-length'];
     const upstream = await fetch(API_ORIGIN + urlPath, {
       method: req.method,
-      headers: { 'User-Agent': 'niuniu-dev-preview/1.0' },
+      headers: { ...headers, 'User-Agent': 'niuniu-dev-preview/1.0' },
     });
-    const headers = { 'Cache-Control': 'no-store' };
+    const outHeaders = { 'Cache-Control': 'no-store' };
     const ct = upstream.headers.get('content-type');
-    if (ct) headers['Content-Type'] = ct;
-    res.writeHead(upstream.status, headers);
+    if (ct) outHeaders['Content-Type'] = ct;
+    const cookies = upstream.headers.getSetCookie ? upstream.headers.getSetCookie() : [];
+    if (cookies.length) outHeaders['Set-Cookie'] = cookies;
+    else if (upstream.headers.get('set-cookie')) outHeaders['Set-Cookie'] = upstream.headers.get('set-cookie');
+    res.writeHead(upstream.status, outHeaders);
     if (req.method === 'HEAD') { res.end(); return; }
     res.end(Buffer.from(await upstream.arrayBuffer()));
   } catch (e) {
@@ -126,11 +137,14 @@ const server = http.createServer(async (req, res) => {
   res.end('Not Found');
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, HOST, () => {
   const slugs = fs.existsSync(STARS_DIR)
     ? fs.readdirSync(STARS_DIR).filter((d) => fs.existsSync(path.join(STARS_DIR, d, 'index.html')))
     : [];
   console.log(`\n🐄 牛牛宇宙本地预览已启动：http://127.0.0.1:${PORT}/`);
+  if (HOST !== '127.0.0.1' && HOST !== 'localhost') {
+    console.log(`   监听地址：${HOST}:${PORT}（从其他设备访问时请使用本机局域网 IPv4 地址）`);
+  }
   console.log(`   上游实时数据代理：${API_ORIGIN}`);
   console.log(`\n✨ 8 座主播独立站直达预览：`);
   for (const s of slugs) {
