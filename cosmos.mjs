@@ -3596,11 +3596,18 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
             (member_id, delta, balance_after, kind, title, reference_key, created_at)
           VALUES (?, ?, ?, 'admin_adjust', ?, ?, ?)
         `, memberId, delta, after, '管理员调整：' + reason, ref, nowMs);
+        // 将审计记录与钱包变更放在同一事务中，确保账本调整不会无审计落库。
+        await tx.qRun(`
+          INSERT INTO audit_logs
+            (admin_id, admin_name, action, target_type, target_id, detail, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `, admin.id, admin.display_name || admin.username, 'adjust_member_coins',
+          'member_user', String(memberId),
+          safeStr(target.username + ': delta=' + delta + ', reason=' + reason + ', request=' + requestId, 240),
+          nowMs);
         return { balance: after, previous_balance: before };
       });
       if (result.error) { sendJson(res, result.status || 400, result); return true; }
-      await addAudit(admin, 'adjust_member_coins', 'member_user', memberId,
-        target.username + ': delta=' + delta + ', reason=' + reason + ', request=' + requestId);
       sendJson(res, 200, { ok: true, duplicate: Boolean(result.duplicate), member_id: memberId,
         delta: result.duplicate ? 0 : delta, balance: result.balance, message: result.duplicate ? '该请求已处理，未重复记账' : '牛币调整成功' });
       return true;
