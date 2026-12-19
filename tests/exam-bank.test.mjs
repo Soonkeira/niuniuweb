@@ -30,7 +30,7 @@ test('题目 ID 与规范化题干不重复', () => {
     for (const q of section.questions) {
       assert.ok(!ids.has(q.id), `重复题目 ID: ${q.id}`);
       ids.add(q.id);
-      const stem = q.question.normalize('NFKC').replace(/[\\s，。！？、；：,.!?;:（）()【】\\[\\]“”"'‘’]/g, '').toLowerCase();
+      const stem = q.question.normalize('NFKC').replace(/[\s，。！？、；：,.!?;:（）()【】\[\]“”"'‘’]/g, '').toLowerCase();
       assert.ok(!stems.has(stem), `重复题干: ${q.id}`);
       stems.add(stem);
     }
