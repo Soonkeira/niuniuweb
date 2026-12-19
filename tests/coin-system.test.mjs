@@ -47,7 +47,9 @@ test('member wallet and store pages expose the new leaderboard and admin workflo
 
 test('server and coin frontend scripts pass Node syntax checks', () => {
   const files = [
+    new URL('../server.mjs', import.meta.url).pathname,
     new URL('../cosmos.mjs', import.meta.url).pathname,
+    new URL('../public/assets/member-ui.js', import.meta.url).pathname,
     new URL('../public/assets/wallet.js', import.meta.url).pathname,
     new URL('../public/assets/admin-coins.js', import.meta.url).pathname,
   ];
