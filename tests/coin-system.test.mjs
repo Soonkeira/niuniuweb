@@ -13,6 +13,7 @@ const [cosmos, schema, walletPage, adminPage, adminScript] = await Promise.all([
 test('coin leaderboard only exposes members who opted into public or masked display', () => {
   assert.match(cosmos, /leaderboard_visibility IN \('public', 'masked'\)/);
   assert.match(cosmos, /r\.leaderboard_visibility === 'public'/);
+  assert.ok(cosmos.includes("checkRateLimit(ip, 'coin_leaderboard', 60, 60 * 1000)"));
   assert.match(cosmos, /\+ '\*\*\*'/);
 });
 
