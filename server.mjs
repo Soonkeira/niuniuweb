@@ -3861,6 +3861,16 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/wallet' || pathname === '/wallet/') {
+      sendHtmlPage(req, res, 'wallet.html', {
+        __V_WALLET_CSS__: 'wallet.css',
+        __V_WALLET_JS__: 'wallet.js',
+        __V_MEMBER_UI_JS__: 'member-ui.js',
+        __V_LOGO__: 'logo.png',
+      });
+      return;
+    }
+
     if (pathname === '/data' || pathname === '/index.html') {
       if (req.method === 'GET' && typeof cosmos.recordSiteVisit === 'function') {
         cosmos.recordSiteVisit(req, getClientIp(req)).catch(() => {});
