@@ -3576,10 +3576,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const nowMs = Date.now();
       const result = await db.withTx(async tx => {
         const ref = 'admin-adjust:' + requestId;
-        const duplicate = await tx.qGet('SELECT id, balance_after FROM member_wallet_transactions WHERE member_id = ? AND reference_key = ?', memberId, ref);
-        if (duplicate) return { duplicate: true, balance: Number(duplicate.balance_after) || 0 };
         await tx.qRun('INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING', memberId, nowMs);
         const wallet = await tx.qGet('SELECT balance FROM member_wallets WHERE member_id = ? FOR UPDATE', memberId);
+        // 先锁会员钱包再查幂等键，避免并发重复请求同时通过预检查。
+        const duplicate = await tx.qGet('SELECT id, balance_after FROM member_wallet_transactions WHERE member_id = ? AND reference_key = ?', memberId, ref);
+        if (duplicate) return { duplicate: true, balance: Number(duplicate.balance_after) || 0 };
         const before = Number(wallet && wallet.balance) || 0;
         const after = before + delta;
         if (after < 0) return { error: '扣除失败：会员牛币余额不足', status: 400, balance: before };
