@@ -2603,11 +2603,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const passed = score >= 80;
         const perfect = score === 100;
         const reward = !passed ? 0 : (perfect ? Math.round(meta.reward * 1.5) : meta.reward);
-        let feedback = '你就不会';
-        if (score >= 30 && score < 50) feedback = '你懂条毛';
-        else if (score >= 50 && score < 80) feedback = '鼓励鼓励鼓励鼓励';
-        else if (score >= 80 && score < 100) feedback = '你真会啊';
-        else if (perfect) feedback = '你真的断了...';
+        let feedback = '这次先熟悉一下牛牛宇宙，下一次继续挑战！';
+        if (score >= 30 && score < 50) feedback = '已经发现一些名场面线索，继续加油！';
+        else if (score >= 50 && score < 80) feedback = '掌握得不错，再补齐细节就能通关！';
+        else if (score >= 80 && score < 100) feedback = '认证通过！你确实很懂牛牛宇宙。';
+        else if (perfect) feedback = '满分通关！牛牛宇宙活体百科实锤！';
         const personStats = {};
         for (const q of review) {
           if (!personStats[q.person]) personStats[q.person] = { total: 0, correct: 0 };
