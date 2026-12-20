@@ -1,11 +1,6 @@
 {
-  "version": 1,
-  "durationSeconds": {
-    "character": 8.17,
-    "signatureStart": 1.8,
-    "signatureEnd": 5.35,
-    "cat": "after-character-ended"
-  },
+  "version": 2,
+  "targetDurationSeconds": 7.5,
   "fps": 30,
   "canvas": {
     "coordinateSpace": "normalized-0-to-1",
@@ -13,43 +8,51 @@
   },
   "sequence": [
     {
-      "id": "camera-sign",
-      "source": "/stars/xiaowei/assets/xiaowei-camera-sign.mp4",
-      "description": "真实小唯动作素材；作为动作层输入，不允许用陌生人物替换"
+      "id": "opening-sign",
+      "target": "0.0-5.6s",
+      "description": "从签名动作直接开始；完整呈现持笔、靠近镜头、笔尖接触、连续书写「小唯」、收笔抬笔。人物必须与用户确认的小唯形象一致。",
+      "source": "newly-produced-footage-required"
     },
     {
-      "id": "signature",
-      "start": 1.8,
-      "end": 5.35,
-      "description": "逐笔签名与粉色笔尖光迹；必须依据真实笔尖轨迹校准坐标"
+      "id": "signature-trail",
+      "target": "pen-contact-through-pen-lift",
+      "description": "粉色光迹逐笔绘制，必须按最终新拍素材逐帧标定笔尖坐标；笔尖接触前不得出现。",
+      "source": "frame-by-frame-tracking-required"
     },
     {
       "id": "ruanruan",
-      "source": "/stars/xiaowei/assets/ruanruan.mp4",
-      "description": "主站软软视频；需人工确认金色长毛猫及完整伸懒腰动作"
+      "target": "5.6-7.5s",
+      "description": "使用经视觉验收的主站软软素材：金色长毛猫自然完成完整伸懒腰动作。",
+      "source": "existing-asset-awaits-visual-review"
     },
     {
       "id": "homepage",
-      "description": "开场淡出，原支站页面继续工作"
+      "target": "after-7.5s",
+      "description": "开场柔和淡出，露出原小唯支站页面；不得替换或破坏主页内容与导航。"
     }
   ],
   "acceptance": {
     "exactPerson": true,
+    "liveActionPhotorealism": true,
+    "noAnimeOr3D": true,
     "signatureText": "小唯",
     "noFontOrStaticText": true,
     "pinkTrailFollowsPenTip": true,
+    "trailStartsOnPenContact": true,
     "catMustBeGoldenLongHair": true,
     "catMustStretchFully": true,
     "preserveExistingHomepage": true,
     "mobileFullscreen": true,
     "skipButton": true,
+    "autoplayFallback": true,
     "reducedMotion": true
   },
   "status": {
-    "integrationCode": "committed",
-    "characterVideo": "missing-from-branch",
-    "signatureTrajectory": "prototype-needs-frame-by-frame-calibration",
-    "catFootage": "present-in-branch-needs-visual-acceptance",
-    "finalComposite": "not-generated"
+    "integration": "disabled-until-media-approved",
+    "newCharacterFootage": "not-available",
+    "signatureTrajectory": "requires-frame-by-frame-calibration",
+    "catFootage": "present-but-not-visually-verified",
+    "finalComposite": "not-generated",
+    "referenceVideo": "motion-reference-only-never-final-footage"
   }
 }
