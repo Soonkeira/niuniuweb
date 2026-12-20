@@ -11,28 +11,19 @@
   <link rel="stylesheet" href="/stars/xiaowei/opening.css">
 </head>
 <body>
-  <section class="xw-opening" id="xwOpening" aria-label="小唯镜头签名开场">
-    <div class="xw-opening-photo" aria-hidden="true"></div><div class="xw-opening-vignette" aria-hidden="true"></div>
-    <div class="xw-opening-camera"><span class="xw-opening-label">A LITTLE SIGN FOR YOU</span>
-      <div class="xw-opening-sign-wrap"><svg class="xw-opening-sign" viewBox="0 0 560 250" role="img" aria-label="小唯手写签名">
-        <defs><filter id="xwInkGlow"><feGaussianBlur stdDeviation="3.8" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-        <!-- 小：竖钩、左点、右点 -->
-        <path class="xw-sign-stroke" d="M151 58 C145 91 136 124 118 151 C110 163 101 171 89 177"/>
-        <path class="xw-sign-stroke" d="M105 112 C91 128 78 145 63 160"/>
-        <path class="xw-sign-stroke" d="M173 105 C193 127 212 148 232 164"/>
-        <!-- 唯：单人旁与隹，按自然书写顺序逐笔呈现 -->
-        <path class="xw-sign-stroke" d="M301 58 C289 86 276 112 260 135"/>
-        <path class="xw-sign-stroke" d="M292 119 C289 145 286 172 284 201"/>
-        <path class="xw-sign-stroke" d="M344 57 C333 72 322 86 310 99"/>
-        <path class="xw-sign-stroke" d="M348 69 C378 67 410 69 441 74"/>
-        <path class="xw-sign-stroke" d="M324 111 C360 107 400 108 440 114"/>
-        <path class="xw-sign-stroke" d="M316 151 C356 145 400 145 447 151"/>
-        <path class="xw-sign-stroke" d="M355 91 C352 122 350 157 349 190"/>
-        <path class="xw-sign-stroke" d="M398 91 C394 123 391 158 390 192"/>
-        <path class="xw-sign-stroke" d="M443 112 C439 139 437 166 436 195"/>
-        <path class="xw-sign-stroke" d="M328 202 C367 196 408 195 455 200"/>
-      </svg><span class="xw-opening-pen" aria-hidden="true"><i></i></span></div><p class="xw-opening-caption">镜头前，亲手写给你</p></div>
-    <button class="xw-opening-skip" id="xwOpeningSkip" type="button">跳过 <span>↗</span></button><div class="xw-opening-grain" aria-hidden="true"></div>
+  <section class="xw-opening xw-opening--camera" id="xwOpening" aria-label="小唯镜头签名开场">
+    <div class="xw-opening-video" aria-hidden="true">
+      <video class="xw-opening-action" id="xwOpeningAction" autoplay muted playsinline preload="auto" poster="/stars/xiaowei/cover.jpg">
+        <source src="/stars/xiaowei/assets/xiaowei-camera-sign.mp4" type="video/mp4">
+      </video>
+      <div class="xw-opening-video-shade"></div>
+    </div>
+    <div class="xw-opening-portrait" aria-hidden="true">
+      <img src="/stars/xiaowei/assets/xiaowei-portrait.webp" alt="">
+      <div class="xw-opening-signoff">小唯</div>
+      <p class="xw-opening-caption">镜头前，亲手写给你</p>
+    </div>
+    <button class="xw-opening-skip" id="xwOpeningSkip" type="button">跳过 <span>↗</span></button>
   </section>
   <header class="xw-top">
     <a class="xw-back" href="/"><svg class="ni-ico ni-ico-l" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8H3.5"/><path d="M7.5 4L3.5 8l4 4"/></svg>牛牛宇宙</a>
