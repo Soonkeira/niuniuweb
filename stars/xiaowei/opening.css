@@ -24,6 +24,6 @@
 
 
 /* Procedural signature pass: transparent canvas follows the source clip timeline. */
-.xw-signature-canvas{position:absolute;z-index:2;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
+.xw-signature-canvas{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
 .xw-opening--cat .xw-signature-canvas{opacity:0;visibility:hidden}
 @media(prefers-reduced-motion:reduce){.xw-signature-canvas{display:none!important}}
