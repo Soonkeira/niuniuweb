@@ -2678,43 +2678,51 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           person, total: v.total, correct: v.correct,
           accuracy: Math.round(v.correct / v.total * 100)
         })).sort((a,b) => b.accuracy - a.accuracy);
-        const rankedStats = [...stats].sort((a, b) => b.accuracy - a.accuracy || b.total - a.total);
-        const strongest = rankedStats[0] || null;
-        const weakest = rankedStats.length > 1 ? rankedStats[rankedStats.length - 1] : null;
-        const accuracySpread = strongest && weakest ? strongest.accuracy - weakest.accuracy : 0;
-        const dankStats = stats.find((item) => item.person === 'DANK1NG') || null;
-        const suStats = stats.find((item) => item.person === 'Karsamzing苏弟') || null;
-        const dankAccuracy = dankStats ? dankStats.accuracy : 0;
-        const suAccuracy = suStats ? suStats.accuracy : 0;
-        const focusGap = dankAccuracy - suAccuracy;
-        let selectedProfile;
-        // 人格不再纯随机：综合总准确率、两位主播分项正确率和偏科幅度生成。
-        if (score < 30) {
-          selectedProfile = { title: '牛牛宇宙迷路游客', copy: '刚刚抵达牛牛宇宙，很多梗还没加载出来。别急着退出，先把错题里的名场面补一遍，下次你就能跟上弹幕了。', style: '新人探索型' };
-        } else if (score < 50) {
-          selectedProfile = { title: '梗点加载中的居民', copy: '你已经认出了一些熟面孔，但部分经典梗还差临门一脚。建议先从错题对应的切片补课，下一次说不定就能反客为主。', style: '入坑成长型' };
-        } else if (score < 80) {
-          selectedProfile = { title: '切片收藏夹常住户', copy: '你不是完全靠运气答题，已经积累了不少名场面记忆。偶尔会被冷门梗偷袭，但整体属于刷到熟悉片段会停下来多看两遍的类型。', style: '稳定考古型' };
-        } else if (Math.abs(focusGap) <= 10) {
-          selectedProfile = { title: '蛋苏双核考古学家', copy: '两边的梗你都接得住，答题表现也相当均衡。你能把 DANK1NG 和 Karsamzing苏弟 的名场面放进同一张脑内时间线，属于牛牛宇宙双开门居民。', style: '双人均衡型' };
-        } else if (focusGap > 10) {
-          selectedProfile = { title: '蛋神梗库管理员', copy: '本场你在 DANK1NG 相关题目上的表现更亮眼。经典弹幕、出圈名场面和熟悉梗点，你大多能迅速对上号；苏弟这边还有一点考古空间。', style: 'DANK1NG偏强型' };
-        } else {
-          selectedProfile = { title: '苏弟切片考古队长', copy: '本场你在 Karsamzing苏弟 相关题目上的表现更亮眼。熟悉的切片一出现，你脑内就像自动打开回放；蛋神那边还可以继续补充收藏。', style: 'Karsamzing苏弟偏强型' };
-        }
-        const personality = selectedProfile.title;
-        const personalityCopy = selectedProfile.copy;
-        const personalityStyle = selectedProfile.style;
-        const personalityBasis = '本场依据：总准确率 ' + score + '% · DANK1NG ' +
-          (dankStats ? dankStats.correct + '/' + dankStats.total + '（' + dankStats.accuracy + '%）' : '题量不足') +
-          ' · Karsamzing苏弟 ' +
-          (suStats ? suStats.correct + '/' + suStats.total + '（' + suStats.accuracy + '%）' : '题量不足');
-        const nowMs = Date.now();
+        
+const rankedStats = [...stats].sort((a,b) => b.accuracy-a.accuracy || b.total-a.total);
+const strongest = rankedStats[0] || null;
+const weakest = rankedStats.length > 1 ? rankedStats[rankedStats.length-1] : null;
+const accuracySpread = strongest && weakest ? strongest.accuracy-weakest.accuracy : 0;
+const dankStats = stats.find(x => x.person === 'DANK1NG') || null;
+const suStats = stats.find(x => x.person === 'Karsamzing苏弟') || null;
+const dankAccuracy = dankStats ? dankStats.accuracy : 0;
+const suAccuracy = suStats ? suStats.accuracy : 0;
+const focusGap = dankAccuracy-suAccuracy;
+const topicRules = [
+ {topic:'名场面与切片',re:/名场面|切片|出圈|舞蹈|cos|返场|相拥|落泪|冠军赛|夺冠|跳舞/i},
+ {topic:'直播互动与弹幕',re:/弹幕|直播间|互动|水友|连麦|吵架|互喷|聊天|玩梗|口头禅/i},
+ {topic:'游戏与赛事',re:/游戏|比赛|赛事|选手|职业|战队|地图|角色|解说|major|vct|cs2|无畏契约/i},
+ {topic:'人物经历与基础信息',re:/本名|出生|房间号|签约|转型|经历|身份|来自|职业时期/i}
+];
+const topicStats = {};
+for (const q of review) {
+ const rule = topicRules.find(x => x.re.test(q.question || '')) || {topic:'冷门梗与细节'};
+ if (!topicStats[rule.topic]) topicStats[rule.topic] = {total:0,correct:0};
+ topicStats[rule.topic].total++;
+ if (q.is_correct) topicStats[rule.topic].correct++;
+}
+const topicBreakdown = Object.entries(topicStats).map(([topic,v]) => ({topic,total:v.total,correct:v.correct,accuracy:Math.round(v.correct/v.total*100)})).sort((x,y) => y.accuracy-x.accuracy || y.total-x.total);
+const bestTopic = topicBreakdown[0] || null;
+let selectedProfile;
+if (score >= 90 && accuracySpread <= 12) selectedProfile = {title:'蛋苏双开门·宇宙总考古',copy:'两边都熟，冷门也不虚。你的脑内像装着一座双人名场面档案馆：蛋神的梗能接，苏弟的切片也能秒认。',style:'双核全能型',rarity:'隐藏档案'};
+else if (score >= 80 && focusGap >= 16) selectedProfile = {title:'蛋神梗库首席管理员',copy:'本场 DANK1NG 相关题目明显更稳。别人还在搜索关键词，你已经把经典弹幕、职业名场面和冷门细节按年份归档。',style:'DANK1NG偏科型',rarity:'进阶居民'};
+else if (score >= 80 && focusGap <= -16) selectedProfile = {title:'苏弟切片活体索引',copy:'本场 Karsamzing苏弟 相关题目更拿手。熟悉的切片一出现，你脑内自动播放前因后果，连小细节都能接上。',style:'苏弟偏科型',rarity:'进阶居民'};
+else if (score >= 80) selectedProfile = {title:'彩字外表·双核脑回路',copy:'整体答题稳定，两个频道都能切换。偶尔脑回路会突然拐弯，但关键梗基本都在知识树上。“彩字”在这里仅是玩梗，不代表真实粉丝牌状态。',style:'均衡熟练型',rarity:'资深居民'};
+else if (score >= 60 && Math.abs(focusGap) >= 25) selectedProfile = focusGap > 0 ? {title:'单推浓度超标·蛋区结晶',copy:'你对 DANK1NG 的熟悉程度明显更高，答题时像是自动开启了单推滤镜。知识点资源分配非常有个人主张。',style:'DANK1NG偏科型',rarity:'偏科档案'} : {title:'单推浓度超标·苏区结晶',copy:'你对 Karsamzing苏弟 的熟悉程度明显更高，苏弟相关题目像回家一样顺手。另一边的知识库建议尽快补课。',style:'苏弟偏科型',rarity:'偏科档案'};
+else if (score >= 60 && bestTopic && bestTopic.accuracy >= 80 && bestTopic.total >= 3) selectedProfile = {title:'切片考古挖掘机',copy:'你在「'+bestTopic.topic+'」这一类题目上尤其有感觉。知识不一定面面俱到，但只要切到熟悉领域，你就是牛牛宇宙的移动搜索框。',style:'专项考古型',rarity:'稀有档案'};
+else if (score >= 50) selectedProfile = {title:'理论考子·实战白字脑回路',copy:'你已经掌握不少梗，但临场选择时偶尔会和正确答案擦肩而过。脑内知识库有货，只是检索系统还需要升级。“白字”只是答题状态梗，不代表真实粉丝牌。',style:'反差整活型',rarity:'趣味档案'};
+else if (score >= 30) selectedProfile = {title:'结晶浓度检测中',copy:'你已经有自己的熟悉区，但知识点还没完全连成网。建议从错题对应的名场面开始补课——结晶不是一天炼成的。',style:'入坑成长型',rarity:'新居民档案'};
+else selectedProfile = {title:'牛牛宇宙迷路游客',copy:'刚刚进入牛牛宇宙，部分梗还处于首次加载状态。先去补几段经典切片；下一次回来，你可能就从游客变成考古队员。',style:'新人探索型',rarity:'新居民档案'};
+const personality = selectedProfile.title;
+const personalityCopy = selectedProfile.copy;
+const personalityStyle = selectedProfile.style;
+const personalityBasis = '画像依据：总准确率 '+score+'% · DANK1NG '+(dankStats ? dankStats.correct+'/'+dankStats.total+'（'+dankStats.accuracy+'%）' : '题量不足')+' · Karsamzing苏弟 '+(suStats ? suStats.correct+'/'+suStats.total+'（'+suStats.accuracy+'%）' : '题量不足')+(bestTopic ? ' · 优势题型：'+bestTopic.topic+'（'+bestTopic.accuracy+'%）' : '');
+const nowMs = Date.now();
         const resultPayload = {
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, passed, perfect,
-          feedback, personality, personality_copy: personalityCopy, personality_style: personalityStyle, personality_basis: personalityBasis, person_stats: stats, review, completed_at: nowMs
+          feedback, personality, personality_copy: personalityCopy, personality_style: personalityStyle, personality_basis: personalityBasis, personality_rarity: selectedProfile.rarity, person_stats: stats, topic_stats: topicBreakdown, review, completed_at: nowMs
         };
         if (reward > 0) {
           await tx.qRun(
