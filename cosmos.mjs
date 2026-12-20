@@ -2546,6 +2546,18 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       };
       const level = levels[String(body.level || '')];
       if (!level) { sendJson(res, 400, { error: '考试等级无效' }); return true; }
+      const prerequisites = { satellite: ['calf', '牛犊'], planet: ['satellite', '卫星'], star: ['planet', '行星'] };
+      const prerequisite = prerequisites[String(body.level || '')];
+      if (prerequisite) {
+        const passedPrerequisite = await db.qGet(
+          "SELECT id FROM member_exam_attempts WHERE member_id = ? AND level = ? AND status = 'completed' AND score >= 80 LIMIT 1",
+          member.id, prerequisite[0]
+        );
+        if (!passedPrerequisite) {
+          sendJson(res, 403, { error: '请先通过' + prerequisite[1] + '认证考试，才能解锁当前等级' });
+          return true;
+        }
+      }
       const current = await db.qGet(
         "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
@@ -2571,10 +2583,23 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (pool.length < level.count) {
         sendJson(res, 503, { error: '有效题目数量不足，不能重复抽题凑数' }); return true;
       }
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = crypto.randomInt(i + 1); [pool[i], pool[j]] = [pool[j], pool[i]];
+      const groupedPool = new Map();
+      for (const question of pool) {
+        if (!groupedPool.has(question.person)) groupedPool.set(question.person, []);
+        groupedPool.get(question.person).push(question);
       }
-      const chosen = pool.slice(0, level.count);
+      for (const group of groupedPool.values()) {
+        for (let i = group.length - 1; i > 0; i--) {
+          const j = crypto.randomInt(i + 1); [group[i], group[j]] = [group[j], group[i]];
+        }
+      }
+      const groups = [...groupedPool.values()];
+      const chosen = [];
+      while (chosen.length < level.count && groups.some(group => group.length)) {
+        for (const group of groups) {
+          if (group.length && chosen.length < level.count) chosen.push(group.pop());
+        }
+      }
       const nowMs = Date.now();
       const attemptId = crypto.randomUUID();
       const expiresAt = nowMs + 4 * 60 * 60 * 1000;
@@ -2629,11 +2654,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const passed = score >= 80;
         const perfect = score === 100;
         const reward = !passed ? 0 : (perfect ? Math.round(meta.reward * 1.5) : meta.reward);
-        let feedback = '这次先熟悉一下牛牛宇宙，下一次继续挑战！';
-        if (score >= 30 && score < 50) feedback = '已经发现一些名场面线索，继续加油！';
-        else if (score >= 50 && score < 80) feedback = '掌握得不错，再补齐细节就能通关！';
-        else if (score >= 80 && score < 100) feedback = '认证通过！你确实很懂牛牛宇宙。';
-        else if (perfect) feedback = '满分通关！牛牛宇宙活体百科实锤！';
+        let feedback = '你就不会';
+        if (score >= 30 && score < 50) feedback = '你懂条毛';
+        else if (score >= 50 && score < 80) feedback = '鼓励鼓励鼓励鼓励';
+        else if (score >= 80 && score < 100) feedback = '你真会啊';
+        else if (perfect) feedback = '你真的断了...';
         const personStats = {};
         for (const q of review) {
           if (!personStats[q.person]) personStats[q.person] = { total: 0, correct: 0 };
@@ -2648,24 +2673,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const strongest = rankedStats[0] || null;
         const weakest = rankedStats.length > 1 ? rankedStats[rankedStats.length - 1] : null;
         const accuracySpread = strongest && weakest ? strongest.accuracy - weakest.accuracy : 0;
-        let personality = '牛牛宇宙新居民';
-        let personalityCopy = '这次答题先帮你建立了第一份牛牛宇宙熟悉度档案。继续积累不同人物的名场面，画像会更准确。';
-        if (perfect) {
-          personality = '牛牛宇宙活体百科';
-          personalityCopy = '本场全题答对，三条人物主线都没有漏网之鱼。你展现出极强的名场面辨识表现，属于本场的满分考古型居民。';
-        } else if (score >= 80 && stats.length >= 2 && accuracySpread <= 15) {
-          personality = '全域巡游型居民';
-          personalityCopy = '你对不同人物的熟悉度比较均衡，没有明显偏科，属于能在牛牛宇宙多条主线之间自由穿梭的全域巡游型。';
-        } else if (score >= 80 && strongest && strongest.total >= 3) {
-          personality = (strongest.person || '主线') + '专线考古员';
-          personalityCopy = '本场你在「' + strongest.person + '」相关题目上表现最突出（' + strongest.accuracy + '%）。你更熟悉这条人物主线，适合继续向其他人物的名场面扩展。';
-        } else if (score >= 50) {
-          personality = '名场面潜力股';
-          personalityCopy = '你已经掌握了不少名场面，但不同人物之间的熟悉度还有提升空间。建议从本场错题对应的人物主线开始补档。';
-        } else if (score >= 30) {
-          personality = '弹幕路过型选手';
-          personalityCopy = '你对部分梗有印象，但细节还没完全串起来。多回顾错题里的事件和人物，再来挑战会更稳。';
-        }
+        const profilePool = [
+          { title: '蛋苏双核考古学家', copy: '你不是单纯记住了答案，而是能把两个人的名场面串成一条时间线。弹幕刚起个头，你已经知道下一句是什么。' },
+          { title: 'NIKO亲子鉴定所常驻专家', copy: '你对蛋神相关经典梗的反应速度极快，看到关键词就能自动接梗。建议把你的切片收藏夹申请非遗保护。' },
+          { title: '紫色舞步目击者', copy: '你对直播名场面的记忆点十分独特。别人记比赛，你记舞台；别人看直播，你在做梗文化田野调查。' },
+          { title: '鳗鱼关终身受害者', copy: '你对苏弟相关切片的细节有种执念，连节目效果背后的情绪起伏都能记住，属于一听标题就能脑补全片型。' },
+          { title: '专业预测信徒', copy: '你擅长捕捉两人互动里的反差和包袱。遇到经典口头禅，你不需要解释，只需要点头并说一句：懂的都懂。' },
+          { title: '卡蛋连麦观察员', copy: '你对双人互动、互相接话和名场面前因后果很敏感。你看的不是两场直播，是一部长期连载的双人喜剧。' },
+          { title: '五子棋心理阴影收藏家', copy: '你能从看似普通的游戏局里发现节目效果。别人关注输赢，你关注谁先绷不住。' },
+          { title: '切片收藏夹住户', copy: '你对两人的出圈片段有稳定记忆，遇到熟悉的梗会自动触发回放。你已经把收藏夹当成第二个家。' },
+          { title: '弹幕接梗一级选手', copy: '你能快速识别梗的语境，既知道梗从哪里来，也知道什么时候该接。你的弹幕大概率比视频进度条还快。' },
+          { title: '名场面复读机', copy: '你对经典桥段有超强复读欲，错题不一定记得，名场面一定会反复看。建议把“再看一遍”设为人生快捷键。' }
+        ];
+        const eligibleProfiles = score < 30 ? profilePool.slice(5) : score < 50 ? profilePool.slice(3) : score < 80 ? profilePool.slice(1) : profilePool;
+        const selectedProfile = eligibleProfiles[crypto.randomInt(eligibleProfiles.length)];
+        const personality = selectedProfile.title;
+        const personalityCopy = selectedProfile.copy;
         const nowMs = Date.now();
         const resultPayload = {
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
