@@ -13,11 +13,12 @@
 <body>
   <section class="xw-opening xw-opening--camera" id="xwOpening" aria-label="小唯镜头签名开场">
     <div class="xw-opening-video" aria-hidden="true">
-      <video class="xw-opening-action" id="xwOpeningAction" autoplay muted playsinline preload="auto" >
-        <source src="/stars/xiaowei/assets/xiaowei-signature-intro.mp4" type="video/mp4">
+      <video class="xw-opening-action" id="xwOpeningAction" autoplay muted playsinline webkit-playsinline preload="auto">
+        <source src="/stars/xiaowei/assets/xiaowei-camera-sign.mp4" type="video/mp4">
       </video>
       <div class="xw-opening-video-shade"></div>
     </div>
+    <button class="xw-opening-play" id="xwOpeningPlay" type="button" hidden>点击播放开场</button>
     <button class="xw-opening-skip" id="xwOpeningSkip" type="button">跳过 <span>↗</span></button>
   </section>
   <header class="xw-top">
@@ -41,7 +42,6 @@
     <span><a href="/data">数据观测台</a> · <a href="/admin">后台管理</a> · <a href="/">返回双星主宇宙</a></span>
   </footer>
 
-  <!-- Bottom Floating Frosted Glass Museum Dock -->
   <nav class="xw-dock" aria-label="云朵展厅导航">
     <a href="#/home" data-route="home">首页</a>
     <a href="#/archive" data-route="archive">档案</a>
