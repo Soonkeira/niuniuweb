@@ -8,8 +8,19 @@
   <link rel="icon" type="image/png" href="/assets/logo.png">
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="stylesheet" href="/stars/xiaowei/style.css">
+  <link rel="stylesheet" href="/stars/xiaowei/opening.css">
 </head>
 <body>
+  <section class="xw-opening" id="xwOpening" aria-label="小唯镜头签名开场">
+    <div class="xw-opening-photo" aria-hidden="true"></div><div class="xw-opening-vignette" aria-hidden="true"></div>
+    <div class="xw-opening-camera"><span class="xw-opening-label">A LITTLE SIGN FOR YOU</span>
+      <div class="xw-opening-sign-wrap"><svg class="xw-opening-sign" viewBox="0 0 560 250" role="img" aria-label="小唯手写签名">
+        <defs><filter id="xwInkGlow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        <path class="xw-sign-stroke xw-sign-xiao" d="M165 62 C151 96 130 133 94 165 C80 177 69 184 56 187 M177 91 C198 126 225 158 258 180 M177 91 C180 124 179 157 172 198"/>
+        <path class="xw-sign-stroke xw-sign-wei" d="M326 52 C306 91 292 124 278 164 M348 58 C381 57 415 60 445 67 M322 103 C360 99 401 100 438 107 M307 151 C347 140 400 139 454 146 M350 91 C346 128 344 167 344 207 M397 91 C391 125 387 162 386 207 M445 105 C439 138 436 174 437 209 M336 207 C374 201 413 199 459 203"/>
+      </svg><span class="xw-opening-pen" aria-hidden="true"><i></i></span></div><p class="xw-opening-caption">镜头前，亲手写给你</p></div>
+    <button class="xw-opening-skip" id="xwOpeningSkip" type="button">跳过 <span>↗</span></button><div class="xw-opening-grain" aria-hidden="true"></div>
+  </section>
   <header class="xw-top">
     <a class="xw-back" href="/"><svg class="ni-ico ni-ico-l" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8H3.5"/><path d="M7.5 4L3.5 8l4 4"/></svg>牛牛宇宙</a>
     <div class="xw-center-mark">
@@ -58,6 +69,7 @@
   </dialog>
 
   <div class="xw-toast" id="xwToast" hidden></div>
+  <script src="/stars/xiaowei/opening.js" defer></script>
   <script src="/assets/star-modules.js?v=__V_STAR_MOD_JS__" defer></script>
   <script src="/stars/xiaowei/app.js" defer></script>
 </body>
