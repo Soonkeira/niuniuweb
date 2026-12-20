@@ -2600,6 +2600,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           if (group.length && chosen.length < level.count) chosen.push(group.pop());
         }
       }
+      // 每场考试独立打乱题目呈现顺序，题目本身仍只从本场随机样本中抽取。
+      for (let i = chosen.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(i + 1);
+        [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
+      }
       const nowMs = Date.now();
       const attemptId = crypto.randomUUID();
       const expiresAt = nowMs + 4 * 60 * 60 * 1000;
