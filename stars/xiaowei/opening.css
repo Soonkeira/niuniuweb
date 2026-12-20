@@ -1,23 +1,18 @@
-.xw-opening{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:#160f18;color:#fff;isolation:isolate;opacity:1;visibility:visible;transition:opacity .95s cubic-bezier(.2,.7,.2,1),visibility .95s}
+.xw-opening{position:fixed;inset:0;z-index:9999;overflow:hidden;background:#100b12;color:#fff;isolation:isolate;opacity:1;visibility:visible;transition:opacity .9s ease,visibility .9s}
 .xw-opening.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
-.xw-opening-photo{position:absolute;inset:-4%;z-index:-3;background-image:linear-gradient(180deg,rgba(32,14,29,.02),rgba(34,12,29,.2)),url('/stars/xiaowei/cover.jpg');background-size:cover;background-position:center 34%;filter:brightness(.78) saturate(.92);transform:scale(1.13);opacity:0;transition:opacity 1.1s ease,filter 1.2s ease;will-change:transform,opacity}
-.xw-opening.is-reveal .xw-opening-photo{opacity:1;filter:brightness(.82) saturate(1.08)}
-.xw-opening-vignette{position:absolute;inset:0;z-index:-2;background:radial-gradient(ellipse at 50% 48%,transparent 5%,rgba(12,7,14,.2) 58%,rgba(8,5,10,.72) 100%);opacity:.72;transition:opacity 1s ease}
-.xw-opening.is-reveal .xw-opening-vignette{opacity:.3}
-.xw-opening-camera{width:min(760px,92vw);text-align:center;transform:translateY(2vh);animation:xwCameraSettle 1.2s cubic-bezier(.2,.8,.2,1) both}
-.xw-opening-label{display:none}
-.xw-opening-sign-wrap{position:relative;width:min(650px,94vw);margin:0 auto;aspect-ratio:560/250}
-.xw-opening-sign{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 9px rgba(255,135,190,.5))}
-.xw-sign-stroke{fill:none;stroke:#fffafd;stroke-width:5.2;stroke-linecap:round;stroke-linejoin:round;filter:url(#xwInkGlow);opacity:1}
-.xw-opening-pen{position:absolute;left:0;top:0;width:16px;height:16px;opacity:0;pointer-events:none;transform:translate(-50%,-50%) rotate(-38deg);border-radius:2px;background:linear-gradient(90deg,#f7c6da 0 35%,#fff 36% 62%,#b95a85 63%);box-shadow:0 0 16px #ff9bc6;will-change:left,top}
-.xw-opening-pen:before{content:"";position:absolute;left:4px;bottom:-7px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:8px solid #f8dce8}
-.xw-opening-pen i{position:absolute;right:-7px;top:5px;width:7px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff}
-.xw-opening-caption{margin:10px 0 0;font-size:12px;letter-spacing:.2em;color:rgba(255,236,245,.92);opacity:0;transform:translateY(5px);transition:opacity .65s ease,transform .65s ease}
-.xw-opening.is-signed .xw-opening-caption{opacity:1;transform:translateY(0)}
-.xw-opening-skip{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));padding:9px 16px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(30,17,28,.28);backdrop-filter:blur(12px);color:#fff;font:inherit;font-size:12px;cursor:pointer;z-index:2;transition:background .2s,border-color .2s}
-.xw-opening-skip:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.65)}
+.xw-opening-video,.xw-opening-portrait{position:absolute;inset:0;display:grid;place-items:center}
+.xw-opening-video{z-index:0;background:radial-gradient(ellipse at 50% 45%,#513044,#100b12 72%)}
+.xw-opening-action{width:100%;height:100%;object-fit:contain;background:#09070a}
+.xw-opening-video-shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 42%,rgba(9,4,10,.24) 76%,rgba(4,2,5,.72) 100%);box-shadow:inset 0 0 90px 28px rgba(0,0,0,.32)}
+.xw-opening-portrait{z-index:1;opacity:0;transform:scale(1.06);background:#170e17;transition:opacity 1.2s ease,transform 1.8s cubic-bezier(.2,.72,.2,1);pointer-events:none}
+.xw-opening-portrait img{width:100%;height:100%;object-fit:contain;display:block}
+.xw-opening-portrait:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,7,15,.18),transparent 26%,transparent 76%,rgba(15,7,15,.35))}
+.xw-opening.is-reveal .xw-opening-portrait{opacity:1;transform:scale(1)}
+.xw-opening.is-reveal .xw-opening-video{opacity:0;transition:opacity 1.1s ease}
+.xw-opening-signoff{position:absolute;z-index:2;top:7%;left:50%;transform:translateX(-50%);font-family:"STKaiti","KaiTi",serif;font-size:clamp(28px,4vw,48px);letter-spacing:.34em;color:#fff5fa;text-shadow:0 0 22px rgba(255,154,201,.8);opacity:0;transition:opacity .9s ease .2s}
+.xw-opening-caption{position:absolute;z-index:2;bottom:8%;left:50%;transform:translateX(-50%);white-space:nowrap;margin:0;color:rgba(255,242,248,.94);font-size:12px;letter-spacing:.28em;text-shadow:0 2px 14px #170b17;opacity:0;transition:opacity .9s ease .45s}
+.xw-opening.is-reveal .xw-opening-signoff,.xw-opening.is-reveal .xw-opening-caption{opacity:1}
+.xw-opening-skip{position:absolute;z-index:4;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));padding:9px 16px;border:1px solid rgba(255,255,255,.38);border-radius:999px;background:rgba(30,17,28,.42);backdrop-filter:blur(12px);color:#fff;font:inherit;font-size:12px;cursor:pointer}
 .xw-opening-skip span{margin-left:8px;color:#f4b5cf}
-.xw-opening-grain{position:absolute;inset:-50%;z-index:-1;pointer-events:none;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E")}
-@keyframes xwCameraSettle{0%{opacity:.25;transform:translateY(4vh) scale(1.035)}100%{opacity:1;transform:translateY(2vh) scale(1)}}
-@media(max-width:600px){.xw-opening-camera{transform:translateY(1vh)}.xw-opening-sign-wrap{width:98vw}.xw-sign-stroke{stroke-width:6}.xw-opening-caption{font-size:11px}.xw-opening-skip{right:16px;bottom:18px}}
-@media(prefers-reduced-motion:reduce){.xw-opening-camera{animation:none!important}.xw-opening-photo,.xw-opening-vignette,.xw-opening-caption{transition:none!important}}
+@media(max-width:600px){.xw-opening-action{object-fit:contain}.xw-opening-portrait img{object-fit:contain}.xw-opening-skip{right:16px;bottom:18px}.xw-opening-caption{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.xw-opening,.xw-opening-portrait,.xw-opening-signoff,.xw-opening-caption{transition:none!important}}
