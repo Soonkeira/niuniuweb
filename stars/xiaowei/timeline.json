@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "durationSeconds": {
+    "character": 8.17,
+    "signatureStart": 1.8,
+    "signatureEnd": 5.35,
+    "cat": "after-character-ended"
+  },
+  "fps": 30,
+  "canvas": {
+    "coordinateSpace": "normalized-0-to-1",
+    "dprCap": 2
+  },
+  "sequence": [
+    {
+      "id": "camera-sign",
+      "source": "/stars/xiaowei/assets/xiaowei-camera-sign.mp4",
+      "description": "真实小唯动作素材；作为动作层输入，不允许用陌生人物替换"
+    },
+    {
+      "id": "signature",
+      "start": 1.8,
+      "end": 5.35,
+      "description": "逐笔签名与粉色笔尖光迹；必须依据真实笔尖轨迹校准坐标"
+    },
+    {
+      "id": "ruanruan",
+      "source": "/stars/xiaowei/assets/ruanruan.mp4",
+      "description": "主站软软视频；需人工确认金色长毛猫及完整伸懒腰动作"
+    },
+    {
+      "id": "homepage",
+      "description": "开场淡出，原支站页面继续工作"
+    }
+  ],
+  "acceptance": {
+    "exactPerson": true,
+    "signatureText": "小唯",
+    "noFontOrStaticText": true,
+    "pinkTrailFollowsPenTip": true,
+    "catMustBeGoldenLongHair": true,
+    "catMustStretchFully": true,
+    "preserveExistingHomepage": true,
+    "mobileFullscreen": true,
+    "skipButton": true,
+    "reducedMotion": true
+  },
+  "status": {
+    "integrationCode": "committed",
+    "characterVideo": "missing-from-branch",
+    "signatureTrajectory": "prototype-needs-frame-by-frame-calibration",
+    "catFootage": "present-in-branch-needs-visual-acceptance",
+    "finalComposite": "not-generated"
+  }
+}
