@@ -1,18 +1,32 @@
-# 小唯开场素材目录
+# 小唯开场素材与接入说明
 
-请把两份素材放在此目录，文件名必须完全一致：
+## 当前资源路径
 
-- `xiaowei-camera-sign.mp4`：镜头签动作视频。
-- `xiaowei-portrait.webp`：小唯圣诞造型照片。
+- `xiaowei-camera-sign.mp4`：小唯真实镜头签动作视频，H.264 + AAC，建议 1280×720 或更高，30fps。
+- `ruanruan.mp4`：主站已有的软软视频，当前页面按此路径播放。
+- `xiaowei-portrait.webp`：可选封面/首帧素材。
 
-## 视频兼容性
+## 当前代码行为
 
-浏览器对 HEVC/H.265 MP4 的支持不一致。当前会话提供的原始视频编码为 HEVC，建议先转为 H.264 + AAC，再命名为 `xiaowei-camera-sign.mp4`：
+1. `opening.js` 播放真实镜头签视频。
+2. 视频时间进入 1.8–5.35 秒区间时，透明 Canvas 按逐笔路径绘制「小唯」签名和粉色光迹。
+3. 镜头签视频结束后切换到 `ruanruan.mp4`。
+4. 软软视频结束后淡出开场层，显示原有支站主页。
+5. 提供跳过按钮、手动播放兜底、键盘 Escape 跳过和减少动态效果支持。
+
+## 必须注意
+
+- 当前分支尚未包含 `xiaowei-camera-sign.mp4`，因此开场视频主体尚不能完整播放；请将用户提供的真实镜头签素材转码后放入本目录，文件名必须完全一致。
+- Canvas 签名是可运行的逐笔动画初稿，笔画位置/时序需要结合真实视频中的笔尖位置逐帧校准。它不是已经验收通过的真实手写签名，也不能宣称与笔尖轨迹完全同步。
+- `ruanruan.mp4` 是站内现有视频素材；仍需人工检查视频中是否完整呈现金色长毛猫及伸懒腰动作，不应仅凭文件名认定已通过验收。
+- 在镜头签视频、签名轨迹与软软动作完成视觉验收前，不要把该分支标记为最终成品或提交正式 PR。
+
+## HEVC 转 H.264
 
 ```bash
-ffmpeg -i "原始镜头签视频.mp4" -vf "scale='min(1280,iw)':-2" -c:v libx264 -preset slow -crf 21 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart xiaowei-camera-sign.mp4
+ffmpeg -i "原始镜头签视频.mp4" \
+  -vf "scale='min(1920,iw)':-2" \
+  -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p \
+  -c:a aac -b:a 160k -movflags +faststart \
+  xiaowei-camera-sign.mp4
 ```
-
-转码后确认文件可在 Chrome、Edge 和 Safari 播放，再上传到本目录。
-
-页面会按固定路径加载素材，缺少视频时会显示封面并允许跳过；素材未补齐前不要合并 PR。
