@@ -2682,28 +2682,39 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const strongest = rankedStats[0] || null;
         const weakest = rankedStats.length > 1 ? rankedStats[rankedStats.length - 1] : null;
         const accuracySpread = strongest && weakest ? strongest.accuracy - weakest.accuracy : 0;
-        const profilePool = [
-          { title: '蛋苏双核考古学家', copy: '你不是单纯记住了答案，而是能把两个人的名场面串成一条时间线。弹幕刚起个头，你已经知道下一句是什么。' },
-          { title: 'NIKO亲子鉴定所常驻专家', copy: '你对蛋神相关经典梗的反应速度极快，看到关键词就能自动接梗。建议把你的切片收藏夹申请非遗保护。' },
-          { title: '紫色舞步目击者', copy: '你对直播名场面的记忆点十分独特。别人记比赛，你记舞台；别人看直播，你在做梗文化田野调查。' },
-          { title: '鳗鱼关终身受害者', copy: '你对苏弟相关切片的细节有种执念，连节目效果背后的情绪起伏都能记住，属于一听标题就能脑补全片型。' },
-          { title: '专业预测信徒', copy: '你擅长捕捉两人互动里的反差和包袱。遇到经典口头禅，你不需要解释，只需要点头并说一句：懂的都懂。' },
-          { title: '卡蛋连麦观察员', copy: '你对双人互动、互相接话和名场面前因后果很敏感。你看的不是两场直播，是一部长期连载的双人喜剧。' },
-          { title: '五子棋心理阴影收藏家', copy: '你能从看似普通的游戏局里发现节目效果。别人关注输赢，你关注谁先绷不住。' },
-          { title: '切片收藏夹住户', copy: '你对两人的出圈片段有稳定记忆，遇到熟悉的梗会自动触发回放。你已经把收藏夹当成第二个家。' },
-          { title: '弹幕接梗一级选手', copy: '你能快速识别梗的语境，既知道梗从哪里来，也知道什么时候该接。你的弹幕大概率比视频进度条还快。' },
-          { title: '名场面复读机', copy: '你对经典桥段有超强复读欲，错题不一定记得，名场面一定会反复看。建议把“再看一遍”设为人生快捷键。' }
-        ];
-        const eligibleProfiles = score < 30 ? profilePool.slice(5) : score < 50 ? profilePool.slice(3) : score < 80 ? profilePool.slice(1) : profilePool;
-        const selectedProfile = eligibleProfiles[crypto.randomInt(eligibleProfiles.length)];
+        const dankStats = stats.find((item) => item.person === 'DANK1NG') || null;
+        const suStats = stats.find((item) => item.person === 'Karsamzing苏弟') || null;
+        const dankAccuracy = dankStats ? dankStats.accuracy : 0;
+        const suAccuracy = suStats ? suStats.accuracy : 0;
+        const focusGap = dankAccuracy - suAccuracy;
+        let selectedProfile;
+        // 人格不再纯随机：综合总准确率、两位主播分项正确率和偏科幅度生成。
+        if (score < 30) {
+          selectedProfile = { title: '牛牛宇宙迷路游客', copy: '刚刚抵达牛牛宇宙，很多梗还没加载出来。别急着退出，先把错题里的名场面补一遍，下次你就能跟上弹幕了。', style: '新人探索型' };
+        } else if (score < 50) {
+          selectedProfile = { title: '梗点加载中的居民', copy: '你已经认出了一些熟面孔，但部分经典梗还差临门一脚。建议先从错题对应的切片补课，下一次说不定就能反客为主。', style: '入坑成长型' };
+        } else if (score < 80) {
+          selectedProfile = { title: '切片收藏夹常住户', copy: '你不是完全靠运气答题，已经积累了不少名场面记忆。偶尔会被冷门梗偷袭，但整体属于刷到熟悉片段会停下来多看两遍的类型。', style: '稳定考古型' };
+        } else if (Math.abs(focusGap) <= 10) {
+          selectedProfile = { title: '蛋苏双核考古学家', copy: '两边的梗你都接得住，答题表现也相当均衡。你能把 DANK1NG 和 Karsamzing苏弟 的名场面放进同一张脑内时间线，属于牛牛宇宙双开门居民。', style: '双人均衡型' };
+        } else if (focusGap > 10) {
+          selectedProfile = { title: '蛋神梗库管理员', copy: '本场你在 DANK1NG 相关题目上的表现更亮眼。经典弹幕、出圈名场面和熟悉梗点，你大多能迅速对上号；苏弟这边还有一点考古空间。', style: 'DANK1NG偏强型' };
+        } else {
+          selectedProfile = { title: '苏弟切片考古队长', copy: '本场你在 Karsamzing苏弟 相关题目上的表现更亮眼。熟悉的切片一出现，你脑内就像自动打开回放；蛋神那边还可以继续补充收藏。', style: 'Karsamzing苏弟偏强型' };
+        }
         const personality = selectedProfile.title;
         const personalityCopy = selectedProfile.copy;
+        const personalityStyle = selectedProfile.style;
+        const personalityBasis = '本场依据：总准确率 ' + score + '% · DANK1NG ' +
+          (dankStats ? dankStats.correct + '/' + dankStats.total + '（' + dankStats.accuracy + '%）' : '题量不足') +
+          ' · Karsamzing苏弟 ' +
+          (suStats ? suStats.correct + '/' + suStats.total + '（' + suStats.accuracy + '%）' : '题量不足');
         const nowMs = Date.now();
         const resultPayload = {
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, passed, perfect,
-          feedback, personality, personality_copy: personalityCopy, person_stats: stats, review, completed_at: nowMs
+          feedback, personality, personality_copy: personalityCopy, personality_style: personalityStyle, personality_basis: personalityBasis, person_stats: stats, review, completed_at: nowMs
         };
         if (reward > 0) {
           await tx.qRun(
