@@ -1,10 +1,10 @@
 {
   "title": "DANK1NG × Karsamzing苏弟 梗文化娱乐考试题库",
-  "version": "2.0",
+  "version": "2.1",
   "format": "single_choice",
-  "total_questions": 153,
+  "total_questions": 94,
   "source_total_questions": 500,
-  "duplicate_questions_removed": 347,
+  "duplicate_questions_removed": 406,
   "rules": {
     "options_per_question": 4,
     "answer_format": "A/B/C/D",
@@ -16,14 +16,14 @@
     }
   },
   "distribution": {
-    "DANK1NG": 91,
-    "Karsamzing苏弟": 62
+    "DANK1NG": 53,
+    "Karsamzing苏弟": 41
   },
-  "quality_note": "娱乐向题库：围绕两人出圈切片、经典名场面、互动梗、口头禅与人物了解程度；已移除鲤鱼炫相关题、比分/竞技数据题，并按规范化题干去重。题目事实仍建议随原始切片持续校对。",
+  "quality_note": "已去除规范化题干重复项（包括更换开场措辞的同题变体），删除鲤鱼炫相关题目并清理干扰选项；只保留 DANK1NG 与 Karsamzing苏弟题目。题目来源仍建议持续对照原始切片复核。",
   "sections": [
     {
       "person": "DANK1NG",
-      "count": 91,
+      "count": 53,
       "questions": [
         {
           "id": "DANK1NG-001",
@@ -60,7 +60,7 @@
             "A": "感觉不如 DANK1NG",
             "B": "感觉不如天禄",
             "C": "感觉不如苏弟",
-            "D": "感觉不如鲤鱼炫"
+            "D": "感觉不如其他嘉宾"
           },
           "answer": "A",
           "answer_text": "感觉不如 DANK1NG",
@@ -99,7 +99,7 @@
           "id": "DANK1NG-006",
           "question": "考考你：蛋总和苏弟玩《主播向前冲》时，谁又添了一冠？",
           "options": {
-            "A": "鲤鱼炫",
+            "A": "其他嘉宾",
             "B": "DANK1NG",
             "C": "两人同时",
             "D": "苏弟"
@@ -143,7 +143,7 @@
           "options": {
             "A": "猛虎王、十一锅盖、荔枝",
             "B": "苏弟、XCC、JEE",
-            "C": "苏弟、鲤鱼炫、荔枝",
+            "C": "苏弟、其他嘉宾、荔枝",
             "D": "迷你、大权、豆本熊"
           },
           "answer": "B",
@@ -156,7 +156,7 @@
           "question": "蛋总和苏弟玩五子棋时，谁的棋艺让对方表情管理失守？",
           "options": {
             "A": "两人都没有",
-            "B": "鲤鱼炫",
+            "B": "其他嘉宾",
             "C": "DANK1NG",
             "D": "苏弟"
           },
@@ -352,7 +352,7 @@
           "question": "考考你：蛋总在直播中被粉丝称作“蛋神”，对应的主播是谁？",
           "options": {
             "A": "荔枝",
-            "B": "鲤鱼炫",
+            "B": "其他嘉宾",
             "C": "苏弟",
             "D": "DANK1NG"
           },
@@ -554,538 +554,6 @@
           },
           "answer": "C",
           "answer_text": "DANK1NG",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-043",
-          "question": "粉丝向小测：蛋总在职业赛场上有代表性的鸟狙名场面，击杀过哪位选手？",
-          "options": {
-            "A": "NIKO",
-            "B": "sh1ro",
-            "C": "NiKo",
-            "D": "ZywOo"
-          },
-          "answer": "D",
-          "answer_text": "ZywOo",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-046",
-          "question": "看过相关名场面的人应该知道——蛋总被粉丝考古的舞蹈名场面，常被称作什么颜色舞蹈？",
-          "options": {
-            "A": "红色舞蹈",
-            "B": "蓝色舞蹈",
-            "C": "绿色舞蹈",
-            "D": "紫色舞蹈"
-          },
-          "answer": "D",
-          "answer_text": "紫色舞蹈",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-048",
-          "question": "粉丝向小测：蛋总在《主播向前冲》里拿到优势后，苏弟卡在哪一关？",
-          "options": {
-            "A": "跳箱关",
-            "B": "鳗鱼关",
-            "C": "独木桥关",
-            "D": "滑梯关"
-          },
-          "answer": "B",
-          "answer_text": "鳗鱼关",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-051",
-          "question": "看过相关名场面的人应该知道——蛋总和苏弟玩五子棋时，谁的棋艺让对方表情管理失守？",
-          "options": {
-            "A": "DANK1NG",
-            "B": "两人都没有",
-            "C": "鲤鱼炫",
-            "D": "苏弟"
-          },
-          "answer": "A",
-          "answer_text": "DANK1NG",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-056",
-          "question": "看过相关名场面的人应该知道——蛋总看苏弟COS《篮球火》时，对应的经典角色梗是什么？",
-          "options": {
-            "A": "无极尊",
-            "B": "花泽类",
-            "C": "周润发",
-            "D": "詹姆斯"
-          },
-          "answer": "A",
-          "answer_text": "无极尊",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-058",
-          "question": "粉丝向小测：蛋总在虎牙苏州团播相关切片里，玩起了什么角色梗？",
-          "options": {
-            "A": "樱木花蛋",
-            "B": "牛泽类",
-            "C": "无极尊",
-            "D": "牛葵"
-          },
-          "answer": "A",
-          "answer_text": "樱木花蛋",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-061",
-          "question": "看过相关名场面的人应该知道——蛋总和苏弟排位遇到疑似外挂玩家后，切片的节目效果被形容为什么？",
-          "options": {
-            "A": "五分钟赛后采访",
-            "B": "十几分钟“学术交流”",
-            "C": "现场教学三角洲",
-            "D": "十分钟唱歌接龙"
-          },
-          "answer": "B",
-          "answer_text": "十几分钟“学术交流”",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-063",
-          "question": "粉丝向小测：蛋总和苏弟在瓦区双排，合砍50挑战最后被什么击败？",
-          "options": {
-            "A": "雷兹大招",
-            "B": "贤者冰墙",
-            "C": "奇乐小鸡",
-            "D": "猎枭无人机"
-          },
-          "answer": "C",
-          "answer_text": "奇乐小鸡",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-066",
-          "question": "看过相关名场面的人应该知道——蛋总曾在职业赛场效力的队伍是哪支？",
-          "options": {
-            "A": "PRX",
-            "B": "EDG",
-            "C": "TYLOO（天禄）",
-            "D": "DRG"
-          },
-          "answer": "C",
-          "answer_text": "TYLOO（天禄）",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-068",
-          "question": "粉丝向小测：苏弟在主播内战切片里，从蛋总手里抢下了什么？",
-          "options": {
-            "A": "ACE奖杯",
-            "B": "残局1v4",
-            "C": "五杀",
-            "D": "MVP奖牌"
-          },
-          "answer": "C",
-          "answer_text": "五杀",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-071",
-          "question": "看过相关名场面的人应该知道——苏弟和蛋总连麦解说前的组合外号是什么？",
-          "options": {
-            "A": "牛葵组合",
-            "B": "双狙组合",
-            "C": "牛泽组合",
-            "D": "卡蛋组合"
-          },
-          "answer": "D",
-          "answer_text": "卡蛋组合",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-073",
-          "question": "粉丝向小测：苏弟和蛋总双排排到左神时，出现了什么高光？",
-          "options": {
-            "A": "刀杀ACE",
-            "B": "残局1v4",
-            "C": "飞车3比1",
-            "D": "单局五杀"
-          },
-          "answer": "B",
-          "answer_text": "残局1v4",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-076",
-          "question": "看过相关名场面的人应该知道——苏弟和蛋总、XCC一起户外活动时，做了什么？",
-          "options": {
-            "A": "户外烤肉并聊天禄旧事",
-            "B": "海边冲浪",
-            "C": "露营钓鱼",
-            "D": "密室逃脱"
-          },
-          "answer": "A",
-          "answer_text": "户外烤肉并聊天禄旧事",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-078",
-          "question": "粉丝向小测：苏弟和凯文在婺女洲COS的角色是什么？",
-          "options": {
-            "A": "无极尊",
-            "B": "陈浩南",
-            "C": "花泽类",
-            "D": "龙葵"
-          },
-          "answer": "D",
-          "answer_text": "龙葵",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-081",
-          "question": "看过相关名场面的人应该知道——苏弟唱歌被蛋总隔屏观看时，唱的是哪首歌？",
-          "options": {
-            "A": "《演员》",
-            "B": "《慢慢》",
-            "C": "《晴天》",
-            "D": "《告白气球》"
-          },
-          "answer": "B",
-          "answer_text": "《慢慢》",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-085",
-          "question": "看过相关名场面的人应该知道——蛋总直播间常见的经典弹幕梗是哪句？",
-          "options": {
-            "A": "感觉不如 DANK1NG",
-            "B": "感觉不如鲤鱼炫",
-            "C": "感觉不如天禄",
-            "D": "感觉不如苏弟"
-          },
-          "answer": "A",
-          "answer_text": "感觉不如 DANK1NG",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-090",
-          "question": "看过相关名场面的人应该知道——蛋总在CS职业时期最鲜明的位置标签是什么？",
-          "options": {
-            "A": "自由人",
-            "B": "突破手",
-            "C": "狙击手",
-            "D": "指挥"
-          },
-          "answer": "C",
-          "answer_text": "狙击手",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-095",
-          "question": "看过相关名场面的人应该知道——蛋总参与5EPlay New Chapter Showmatch时，代表哪支队伍？",
-          "options": {
-            "A": "Team Huya",
-            "B": "Team Douyin",
-            "C": "Team TYLOO",
-            "D": "Team EGG"
-          },
-          "answer": "A",
-          "answer_text": "Team Huya",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-100",
-          "question": "看过相关名场面的人应该知道——蛋总直播间“信任、学习资料、密码、既往不咎”属于哪类内容？",
-          "options": {
-            "A": "户外旅行攻略",
-            "B": "职业赛事复盘",
-            "C": "经典直播梗考古",
-            "D": "硬件评测"
-          },
-          "answer": "C",
-          "answer_text": "经典直播梗考古",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-105",
-          "question": "看过相关名场面的人应该知道——蛋总和苏弟一起玩PUBG时，队伍里还有谁？",
-          "options": {
-            "A": "XCC",
-            "B": "JEE",
-            "C": "猛虎王",
-            "D": "荔枝"
-          },
-          "answer": "D",
-          "answer_text": "荔枝",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-110",
-          "question": "看过相关名场面的人应该知道——苏弟去蛋总家里后，两人一起玩什么游戏？",
-          "options": {
-            "A": "三角洲行动",
-            "B": "PUBG",
-            "C": "艾尔登法环",
-            "D": "CS2"
-          },
-          "answer": "D",
-          "answer_text": "CS2",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-120",
-          "question": "看过相关名场面的人应该知道——苏弟和蛋总吵架双视角名场面，后来升级成什么？",
-          "options": {
-            "A": "一起唱歌",
-            "B": "互相道歉直播",
-            "C": "线下约架",
-            "D": "打电话对喷"
-          },
-          "answer": "D",
-          "answer_text": "打电话对喷",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-124",
-          "question": "看过相关名场面的人应该知道——蛋是谁的儿子？",
-          "options": {
-            "A": "NIKO",
-            "B": "sh1ro",
-            "C": "s1mple",
-            "D": "ZywOo"
-          },
-          "answer": "A",
-          "answer_text": "NIKO",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-129",
-          "question": "看过相关名场面的人应该知道——蛋总和苏弟玩《主播向前冲》时，谁又添了一冠？",
-          "options": {
-            "A": "DANK1NG",
-            "B": "苏弟",
-            "C": "两人同时",
-            "D": "鲤鱼炫"
-          },
-          "answer": "A",
-          "answer_text": "DANK1NG",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-134",
-          "question": "看过相关名场面的人应该知道——蛋总和苏弟玩NBA2KOL2时，内容形式是什么？",
-          "options": {
-            "A": "双视角单挑",
-            "B": "线下篮球赛",
-            "C": "五人排位",
-            "D": "主播解说"
-          },
-          "answer": "A",
-          "answer_text": "双视角单挑",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-139",
-          "question": "看过相关名场面的人应该知道——蛋总看苏弟COS花泽类时，粉丝常用的外号是什么？",
-          "options": {
-            "A": "牛泽类",
-            "B": "牛润发",
-            "C": "樱木花蛋",
-            "D": "牛葵"
-          },
-          "answer": "A",
-          "answer_text": "牛泽类",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-144",
-          "question": "看过相关名场面的人应该知道——蛋总与苏弟一起玩《艾尔登法环》时，挑战的早期BOSS是谁？",
-          "options": {
-            "A": "女武神",
-            "B": "拉塔恩",
-            "C": "黑剑",
-            "D": "葛瑞克"
-          },
-          "answer": "D",
-          "answer_text": "葛瑞克",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-149",
-          "question": "看过相关名场面的人应该知道——蛋总在直播中被粉丝称作“蛋神”，对应的主播是谁？",
-          "options": {
-            "A": "DANK1NG",
-            "B": "荔枝",
-            "C": "鲤鱼炫",
-            "D": "苏弟"
-          },
-          "answer": "A",
-          "answer_text": "DANK1NG",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-154",
-          "question": "看过相关名场面的人应该知道——苏弟和蛋总一起参加盖世英雄全明星表演赛，这属于什么类型的赛事？",
-          "options": {
-            "A": "职业联赛常规赛",
-            "B": "VCT全球冠军赛决赛",
-            "C": "无畏契约全明星表演赛",
-            "D": "CS2 Major正赛"
-          },
-          "answer": "C",
-          "answer_text": "无畏契约全明星表演赛",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-159",
-          "question": "看过相关名场面的人应该知道——苏弟和蛋总户外合体时，切片里还出现什么体验？",
-          "options": {
-            "A": "智能翻译眼镜测评",
-            "B": "VR赛车",
-            "C": "测试同传软件",
-            "D": "无人机航拍"
-          },
-          "answer": "C",
-          "answer_text": "测试同传软件",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-164",
-          "question": "看过相关名场面的人应该知道——苏弟和蛋总玩五子棋时，谁的棋艺让对方表情管理失守？",
-          "options": {
-            "A": "迷你",
-            "B": "荔枝",
-            "C": "苏弟",
-            "D": "DANK1NG"
-          },
-          "answer": "D",
-          "answer_text": "DANK1NG",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-168",
-          "question": "看过相关名场面的人应该知道——蛋总的“专业预测”相关名梗是哪句？",
-          "options": {
-            "A": "专业说五杀就五杀",
-            "B": "专业说三比零就三比零",
-            "C": "专业说二比零就二比零",
-            "D": "专业说不播就不播"
-          },
-          "answer": "B",
-          "answer_text": "专业说三比零就三比零",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-173",
-          "question": "看过相关名场面的人应该知道——蛋总在《链在一起》老友局里和哪些老队友同玩？",
-          "options": {
-            "A": "苏弟、鲤鱼炫、荔枝",
-            "B": "苏弟、XCC、JEE",
-            "C": "猛虎王、十一锅盖、荔枝",
-            "D": "迷你、大权、豆本熊"
-          },
-          "answer": "B",
-          "answer_text": "苏弟、XCC、JEE",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-183",
-          "question": "看过相关名场面的人应该知道——蛋总看自己经典切片时，最有代表性的内容之一是什么？",
-          "options": {
-            "A": "紫色舞蹈名场面",
-            "B": "牛葵COS",
-            "C": "无极尊COS",
-            "D": "赌神洗牌"
-          },
-          "answer": "A",
-          "answer_text": "紫色舞蹈名场面",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-188",
-          "question": "看过相关名场面的人应该知道——蛋总与苏弟一起玩《三角洲行动》的切片中，还有谁加入组队？",
-          "options": {
-            "A": "XCC",
-            "B": "JEE",
-            "C": "荔枝",
-            "D": "迷你"
-          },
-          "answer": "D",
-          "answer_text": "迷你",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-193",
-          "question": "看过相关名场面的人应该知道——苏弟和蛋总港服野排偶遇时，谁先开麦认出了对方？",
-          "options": {
-            "A": "迷你",
-            "B": "苏弟",
-            "C": "荔枝",
-            "D": "DANK1NG"
-          },
-          "answer": "B",
-          "answer_text": "苏弟",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-198",
-          "question": "看过相关名场面的人应该知道——苏弟和蛋总一起研究的内容是什么？",
-          "options": {
-            "A": "强队Demo",
-            "B": "篮球训练录像",
-            "C": "三角洲地图攻略",
-            "D": "明星舞蹈视频"
-          },
-          "answer": "A",
-          "answer_text": "强队Demo",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "DANK1NG-203",
-          "question": "看过相关名场面的人应该知道——苏弟在“蛋总用一套归零者讨口子”切片里，主要发生在哪个游戏语境？",
-          "options": {
-            "A": "CS2",
-            "B": "PUBG",
-            "C": "三角洲行动",
-            "D": "无畏契约"
-          },
-          "answer": "D",
-          "answer_text": "无畏契约",
           "source_basis": "人物梗版1000题初稿",
           "verification_status": "待逐题回看原始切片/公开来源复核"
         },
@@ -1303,7 +771,7 @@
     },
     {
       "person": "Karsamzing苏弟",
-      "count": 62,
+      "count": 41,
       "questions": [
         {
           "id": "Karsamzing苏弟-001",
@@ -1563,7 +1031,7 @@
           "options": {
             "A": "猛虎王、十一锅盖",
             "B": "荔枝、迷你",
-            "C": "凯文、鲤鱼炫",
+            "C": "凯文、其他嘉宾",
             "D": "XCC、JEE"
           },
           "answer": "A",
@@ -1596,300 +1064,6 @@
           },
           "answer": "D",
           "answer_text": "无畏契约主播",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-047",
-          "question": "粉丝向小测：苏弟不喜欢玩什么游戏？",
-          "options": {
-            "A": "无畏契约",
-            "B": "三角洲行动",
-            "C": "CS2",
-            "D": "NBA2KOL2"
-          },
-          "answer": "B",
-          "answer_text": "三角洲行动",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-050",
-          "question": "看过相关名场面的人应该知道——苏弟COS《篮球火》里的经典角色，名场面称呼是什么？",
-          "options": {
-            "A": "樱木花道",
-            "B": "无极尊",
-            "C": "花泽类",
-            "D": "陈浩南"
-          },
-          "answer": "B",
-          "answer_text": "无极尊",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-052",
-          "question": "粉丝向小测：苏弟COS周润发时，切片里最有辨识度的桥段是什么？",
-          "options": {
-            "A": "篮球火对决",
-            "B": "无间道天台",
-            "C": "紫色舞蹈",
-            "D": "赌神洗牌"
-          },
-          "answer": "D",
-          "answer_text": "赌神洗牌",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-055",
-          "question": "看过相关名场面的人应该知道——苏弟COS詹姆斯时，整活宣言关联哪支战队？",
-          "options": {
-            "A": "TYLOO",
-            "B": "G2",
-            "C": "PRX",
-            "D": "EDG"
-          },
-          "answer": "D",
-          "answer_text": "EDG",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-057",
-          "question": "粉丝向小测：苏弟女装造型返场的切片常被叫作什么？",
-          "options": {
-            "A": "紫色舞蹈返场",
-            "B": "牛妹归来",
-            "C": "牛葵再临",
-            "D": "苏妹堂堂返场"
-          },
-          "answer": "D",
-          "answer_text": "苏妹堂堂返场",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-065",
-          "question": "看过相关名场面的人应该知道——苏弟在洛杉矶全球冠军赛期间参与的内容类型是什么？",
-          "options": {
-            "A": "职业选手首发",
-            "B": "现场主持抽奖",
-            "C": "赛事裁判",
-            "D": "二路解说"
-          },
-          "answer": "D",
-          "answer_text": "二路解说",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-067",
-          "question": "粉丝向小测：苏弟在巴黎冠军赛相关解说切片中，涉及哪组对阵？",
-          "options": {
-            "A": "G2对MIBR、PRX对T1",
-            "B": "EDG对BLG、TYL对TE",
-            "C": "TYL对DRG、EDG对BLG",
-            "D": "T1对DRG、TH对G2"
-          },
-          "answer": "D",
-          "answer_text": "T1对DRG、TH对G2",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-075",
-          "question": "看过相关名场面的人应该知道——苏弟在《主播向前冲》里卡住的关卡是什么？",
-          "options": {
-            "A": "攀岩关",
-            "B": "鳗鱼关",
-            "C": "跳箱关",
-            "D": "平衡木关"
-          },
-          "answer": "B",
-          "answer_text": "鳗鱼关",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-080",
-          "question": "看过相关名场面的人应该知道——苏弟进入TYLOO体系后，早期参与的是哪类工作？",
-          "options": {
-            "A": "游戏赛事裁判",
-            "B": "无畏契约赛事解说",
-            "C": "CS职业团队工作",
-            "D": "俱乐部商务直播"
-          },
-          "answer": "C",
-          "answer_text": "CS职业团队工作",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-094",
-          "question": "看过相关名场面的人应该知道——苏弟会跳的出圈舞蹈梗是什么？",
-          "options": {
-            "A": "科目三",
-            "B": "紫色舞蹈",
-            "C": "马竞站舞蹈",
-            "D": "极乐净土"
-          },
-          "answer": "C",
-          "answer_text": "马竞站舞蹈",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-099",
-          "question": "看过相关名场面的人应该知道——苏弟COS陈浩南时，对应的经典台词梗是什么？",
-          "options": {
-            "A": "专业说三比零",
-            "B": "对不起，我是差人",
-            "C": "离开EDG",
-            "D": "铜锣湾只有一个浩南"
-          },
-          "answer": "D",
-          "answer_text": "铜锣湾只有一个浩南",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-104",
-          "question": "看过相关名场面的人应该知道——苏弟在瓦SOLO名场面里，铁蛋绕背想做什么却被反杀？",
-          "options": {
-            "A": "拆包",
-            "B": "刀人",
-            "C": "捡枪",
-            "D": "下包"
-          },
-          "answer": "B",
-          "answer_text": "刀人",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-114",
-          "question": "看过相关名场面的人应该知道——苏弟直播间“冷静得像牛”属于哪类内容？",
-          "options": {
-            "A": "线下招聘宣讲",
-            "B": "直播日常与弹幕互动",
-            "C": "职业选手采访",
-            "D": "赛事战术教学"
-          },
-          "answer": "B",
-          "answer_text": "直播日常与弹幕互动",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-124",
-          "question": "看过相关名场面的人应该知道——苏弟COS不死鸟时，和哪两位一起出镜？",
-          "options": {
-            "A": "猛虎王、十一锅盖",
-            "B": "XCC、JEE",
-            "C": "凯文、鲤鱼炫",
-            "D": "荔枝、迷你"
-          },
-          "answer": "A",
-          "answer_text": "猛虎王、十一锅盖",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-143",
-          "question": "看过相关名场面的人应该知道——苏弟COS花泽类后，粉丝给出的谐音外号是什么？",
-          "options": {
-            "A": "牛葵",
-            "B": "牛泽类",
-            "C": "詹姆苏",
-            "D": "牛润发"
-          },
-          "answer": "B",
-          "answer_text": "牛泽类",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-148",
-          "question": "看过相关名场面的人应该知道——苏弟女装切片中，“kami妹妹”初登场时，谁的反应也被剪进视频？",
-          "options": {
-            "A": "JEE",
-            "B": "荔枝",
-            "C": "迷你",
-            "D": "XCC"
-          },
-          "answer": "B",
-          "answer_text": "荔枝",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-153",
-          "question": "看过相关名场面的人应该知道——苏弟做Major作业时，弹幕却主要刷什么反应？",
-          "options": {
-            "A": "恭喜发财",
-            "B": "问号",
-            "C": "666",
-            "D": "开饭了"
-          },
-          "answer": "B",
-          "answer_text": "问号",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-158",
-          "question": "看过相关名场面的人应该知道——苏弟参与VCT CN赛事内容时，曾解说哪两支队伍的比赛？",
-          "options": {
-            "A": "EDG对BLG",
-            "B": "PRX对T1",
-            "C": "TYL对DRG",
-            "D": "G2对MIBR"
-          },
-          "answer": "C",
-          "answer_text": "TYL对DRG",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-173",
-          "question": "看过相关名场面的人应该知道——苏弟签约虎牙后，主要转型成什么身份？",
-          "options": {
-            "A": "CS2职业选手",
-            "B": "无畏契约主播",
-            "C": "篮球教练",
-            "D": "足球解说"
-          },
-          "answer": "B",
-          "answer_text": "无畏契约主播",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-187",
-          "question": "看过相关名场面的人应该知道——苏弟COS无畏契约角色“零”时，常被称作什么？",
-          "options": {
-            "A": "牛润发",
-            "B": "牛泽类",
-            "C": "国服第一保安",
-            "D": "国服第一狙神"
-          },
-          "answer": "C",
-          "answer_text": "国服第一保安",
-          "source_basis": "人物梗版1000题初稿",
-          "verification_status": "待逐题回看原始切片/公开来源复核"
-        },
-        {
-          "id": "Karsamzing苏弟-192",
-          "question": "看过相关名场面的人应该知道——苏弟COS梁朝伟《无间道》时，经典台词是哪句？",
-          "options": {
-            "A": "感觉不如DANK1NG",
-            "B": "对不起，我是差人",
-            "C": "我这么信任你",
-            "D": "铜锣湾只有一个浩南"
-          },
-          "answer": "B",
-          "answer_text": "对不起，我是差人",
           "source_basis": "人物梗版1000题初稿",
           "verification_status": "待逐题回看原始切片/公开来源复核"
         },
@@ -2176,4 +1350,4 @@
       ]
     }
   ]
-}
+}\n
