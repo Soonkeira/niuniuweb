@@ -14,8 +14,9 @@
   var totalLength=lengths.reduce(function(sum,n){return sum+n;},0);
   var gap=95, usable=introDuration-gap*(paths.length-1);
   var durations=lengths.map(function(n){return usable*n/totalLength;});
-  var begins=[],cursor=320;
+  var begins=[],cursor=320,animationEnd=0;
   durations.forEach(function(duration){begins.push(cursor);cursor+=duration+gap;});
+  animationEnd=cursor-gap;
   function close(){
     if(done)return;
     done=true;
@@ -46,7 +47,7 @@
     });
     if(active>=0)placePen(paths[active],lengths[active]*activeProgress);
     else if(pen)pen.style.opacity='0';
-    if(elapsed<cursor-introDuration+100){raf=requestAnimationFrame(frame);}
+    if(elapsed<animationEnd+100){raf=requestAnimationFrame(frame);}
     else{
       paths.forEach(function(path){path.style.strokeDashoffset='0';});
       if(pen)pen.style.opacity='0';
