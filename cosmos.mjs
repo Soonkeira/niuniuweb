@@ -2523,7 +2523,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         "SELECT id, level, score, correct_count, total_count, reward, result_json, started_at, completed_at FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' ORDER BY completed_at DESC LIMIT 20",
         member.id
       );
-      sendJson(res, 200, { history: rows.map((r) => ({
+      const passedRows = await db.qAll(
+        "SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80",
+        member.id
+      );
+      sendJson(res, 200, { passed_levels: passedRows.map((r) => r.level), history: rows.map((r) => ({
         id: r.id, level: r.level, score: Number(r.score), correct_count: Number(r.correct_count),
         total_count: Number(r.total_count), reward: Number(r.reward), started_at: Number(r.started_at),
         completed_at: Number(r.completed_at), result: safeJsonParse(r.result_json, {})
