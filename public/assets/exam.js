@@ -2,7 +2,7 @@
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var gate=$('examAuthGate'),main=$('examMain'),lobby=$('examLobby'),play=$('examPlay'),resultView=$('examResult'),toast=$('examToast');
-var attempt=null,answers={},index=0,history=[];
+var attempt=null,answers={},index=0,history=[],passedLevels=[];
 var levelNames={calf:'初级牛犊认证',satellite:'卫星通行证',planet:'行星通行证',star:'恒星通行证'};
 var toastTimer;
 function notify(s){toast.textContent=s;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){toast.classList.remove('show')},2600)}
@@ -13,11 +13,11 @@ function storageKey(){return attempt?'nn_exam_answers_'+attempt.id:''}
 function saveAnswers(){if(!attempt)return;try{sessionStorage.setItem(storageKey(),JSON.stringify(answers))}catch(e){}}
 function restoreAnswers(){if(!attempt)return;try{answers=JSON.parse(sessionStorage.getItem(storageKey())||'{}')||{}}catch(e){answers={}}}
 function refreshAccount(){return api('/api/member/wallet').then(function(d){$('examCoin').textContent=new Intl.NumberFormat('zh-CN').format(d.wallet.balance||0);var st=window.NNMemberUI.getState();$('examUser').textContent=st.member?(st.member.display_name||st.member.username):'牛牛宇宙居民'}).catch(function(){})}
-function loadHistory(){return api('/api/member/exam/history').then(function(d){history=d.history||[];renderHistory();renderLevelLocks()}).catch(function(){})}
+function loadHistory(){return api('/api/member/exam/history').then(function(d){history=d.history||[];passedLevels=d.passed_levels||[];renderHistory();renderLevelLocks()}).catch(function(){})}
 function renderLevelLocks(){
 var order=['calf','satellite','planet','star'],labels=['牛犊','卫星','行星'];
 var passed={calf:false,satellite:false,planet:false,star:false};
-history.forEach(function(h){if(Number(h.score)>=80)passed[h.level]=true});
+history.forEach(function(h){if(Number(h.score)>=80)passed[h.level]=true});passedLevels.forEach(function(level){passed[level]=true});
 order.forEach(function(level,i){var btn=document.querySelector('[data-level="'+level+'"]');if(!btn)return;var locked=i>0&&!passed[order[i-1]];btn.disabled=locked;btn.classList.toggle('is-locked',locked);btn.innerHTML=locked?'先通过'+labels[i-1]+'认证 <span>🔒</span>':'开始考试 <span>→</span>'});
 }
 function renderHistory(){ $('historyCount').textContent=history.length+' 场考试';$('examHistory').innerHTML=history.length?history.map(function(h){return '<div class="history-row"><span class="history-level">'+esc(levelNames[h.level]||h.level)+'</span><span class="history-score">'+Number(h.score||0)+' 分</span><span class="history-reward">+'+Number(h.reward||0)+' 牛币</span><span class="history-date">'+new Date(h.completed_at).toLocaleDateString('zh-CN')+'</span></div>'}).join(''):'<div class="history-empty">完成第一场考试后，你的认证档案会显示在这里。</div>'}
