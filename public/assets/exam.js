@@ -13,7 +13,13 @@ function storageKey(){return attempt?'nn_exam_answers_'+attempt.id:''}
 function saveAnswers(){if(!attempt)return;try{sessionStorage.setItem(storageKey(),JSON.stringify(answers))}catch(e){}}
 function restoreAnswers(){if(!attempt)return;try{answers=JSON.parse(sessionStorage.getItem(storageKey())||'{}')||{}}catch(e){answers={}}}
 function refreshAccount(){return api('/api/member/wallet').then(function(d){$('examCoin').textContent=new Intl.NumberFormat('zh-CN').format(d.wallet.balance||0);var st=window.NNMemberUI.getState();$('examUser').textContent=st.member?(st.member.display_name||st.member.username):'牛牛宇宙居民'}).catch(function(){})}
-function loadHistory(){return api('/api/member/exam/history').then(function(d){history=d.history||[];renderHistory()}).catch(function(){})}
+function loadHistory(){return api('/api/member/exam/history').then(function(d){history=d.history||[];renderHistory();renderLevelLocks()}).catch(function(){})}
+function renderLevelLocks(){
+var order=['calf','satellite','planet','star'],labels=['牛犊','卫星','行星'];
+var passed={calf:false,satellite:false,planet:false,star:false};
+history.forEach(function(h){if(Number(h.score)>=80)passed[h.level]=true});
+order.forEach(function(level,i){var btn=document.querySelector('[data-level="'+level+'"]');if(!btn)return;var locked=i>0&&!passed[order[i-1]];btn.disabled=locked;btn.classList.toggle('is-locked',locked);btn.innerHTML=locked?'先通过'+labels[i-1]+'认证 <span>🔒</span>':'开始考试 <span>→</span>'});
+}
 function renderHistory(){ $('historyCount').textContent=history.length+' 场考试';$('examHistory').innerHTML=history.length?history.map(function(h){return '<div class="history-row"><span class="history-level">'+esc(levelNames[h.level]||h.level)+'</span><span class="history-score">'+Number(h.score||0)+' 分</span><span class="history-reward">+'+Number(h.reward||0)+' 牛币</span><span class="history-date">'+new Date(h.completed_at).toLocaleDateString('zh-CN')+'</span></div>'}).join(''):'<div class="history-empty">完成第一场考试后，你的认证档案会显示在这里。</div>'}
 function cleanAttempt(a){attempt=a;index=0;restoreAnswers();$('playLevelLabel').textContent=levelNames[a.level]||'牛牛宇宙居民认证考试';renderQuestion();show('play')}
 function resume(){return api('/api/member/exam/current').then(function(d){if(d.attempt){cleanAttempt(d.attempt);notify('已恢复上次未完成的考试')}else show('lobby')}).catch(function(){show('lobby')})}
@@ -33,10 +39,11 @@ function submit(){var total=attempt.questions.length,answered=attempt.questions.
 $('submitExam').disabled=true;$('submitExam').textContent='正在判卷…';
 api('/api/member/exam/submit','POST',{attempt_id:attempt.id,answers:answers}).then(function(d){if(d.result){try{sessionStorage.removeItem(storageKey())}catch(e){}renderResult(d.result);refreshAccount();loadHistory()}}).catch(function(e){notify(e.message)}).finally(function(){$('submitExam').disabled=false;$('submitExam').textContent='提交试卷'})}
 function renderResult(r){
-show('result');$('resultScore').innerHTML=Number(r.score)+'<span>%</span>';$('resultFeedback').textContent=r.feedback;$('resultSub').textContent=r.passed?'认证通过 · '+r.level_label:'本次未通过认证，再接再厉';$('resultPersonality').textContent=r.personality;
-$('personalityCopy').textContent=r.personality_copy||'本画像根据本场答题总分及不同人物题目的正确率生成，仅代表本次考试表现。';
+show('result');$('resultScore').innerHTML=Number(r.score)+'<span>%</span>';$('resultFeedback').textContent=r.feedback;$('resultSub').textContent='答对 '+Number(r.correct_count)+' / '+Number(r.total_count)+' 题 · 准确率 '+Number(r.score)+'% · '+(r.passed?'认证通过 · '+r.level_label:'本次未通过认证，再接再厉');$('resultPersonality').textContent=r.personality;
+$('personalityCopy').textContent=r.personality_copy||'本画像根据本场答题表现随机生成，仅代表本次考试。';
 $('resultCertificate').textContent=r.certificate||'暂未获得证件';$('resultCorrect').textContent=r.correct_count;$('resultWrong').textContent=r.wrong_count;$('resultReward').textContent='+'+r.reward;
 $('resultMedal').textContent=r.passed?'证':'牛';$('resultHero').classList.toggle('perfect',!!r.perfect);
+var modal=$('personalityModal');$('personalityModalTitle').textContent=r.personality||'牛牛宇宙新居民';$('personalityModalCopy').textContent=r.personality_copy||'本场专属梗系画像已生成。';$('personalityModalScore').textContent='本场准确率 '+Number(r.score)+'% · '+Number(r.correct_count)+' / '+Number(r.total_count)+' 题';modal.hidden=false;document.body.classList.add('persona-open');
 
 $('personStats').innerHTML=(r.person_stats||[]).map(function(p){return '<div class="person-stat"><strong>'+esc(p.person)+'</strong><small>答对 '+p.correct+'/'+p.total+' · 正确率 '+p.accuracy+'%</small></div>'}).join('');
 $('reviewCount').textContent=(r.review||[]).length+' 题';
@@ -47,7 +54,10 @@ $('prevQuestion').addEventListener('click',function(){if(index>0){index--;render
 $('nextQuestion').addEventListener('click',function(){if(index<attempt.questions.length-1){index++;renderQuestion()}});
 $('submitExam').addEventListener('click',submit);
 $('backLobby').addEventListener('click',function(){if(window.confirm('退出答题界面？当前答案会保存，下次可继续。')){show('lobby');loadHistory()}});
-$('resultBack').addEventListener('click',function(){show('lobby');loadHistory()});
+$('resultBack').addEventListener('click',function(){closePersonality();show('lobby');loadHistory()});
+function closePersonality(){var modal=$('personalityModal');if(modal){modal.hidden=true;document.body.classList.remove('persona-open')}}
+document.querySelectorAll('[data-close-personality]').forEach(function(el){el.addEventListener('click',closePersonality)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closePersonality()});
 $('examLoginBtn').addEventListener('click',function(){window.NNMemberUI.openModal('login')});
 if(window.NNMemberUI){window.NNMemberUI.init({mount:'#memberNavSlot',onAuthChange:function(s){if(s&&s.logged_in){gate.hidden=true;main.hidden=false;refreshAccount();loadHistory().then(resume)}else{gate.hidden=false;main.hidden=true}}}).then(function(s){if(s.logged_in){gate.hidden=true;main.hidden=false;refreshAccount();loadHistory().then(resume)}else{gate.hidden=false;main.hidden=true}})}else{gate.hidden=false;main.hidden=true}
 })();
