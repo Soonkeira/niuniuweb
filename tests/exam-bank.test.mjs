@@ -42,7 +42,10 @@ test('题库只保留双人内容且规范化题干无重复', () => {
   const stems = new Set();
   for (const section of bank.sections) for (const q of section.questions) {
     const stem = q.question.normalize('NFKC').toLowerCase()
-      .replace(/^(考考你[:：，,]?|粉丝向小测[:：，,]?|看过相关名场面的人应该知道\\s*[-—–]{1,3}|以下关于这位主播的梗\\/事件[，,:：]?问题是[：:]?)/, '')
+      .replaceAll('看过相关名场面的人应该知道——', '')
+      .replaceAll('考考你：', '')
+      .replaceAll('粉丝向小测：', '')
+      .replaceAll('以下关于这位主播的梗/事件，问题是：', '')
       .replace(/[\\s，。！？、；：,.!?;:（）()【】\\[\\]“”"'‘’《》]/g, '');
     assert.ok(!stems.has(stem), '重复题干: ' + q.id);
     stems.add(stem);
