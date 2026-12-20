@@ -41,9 +41,10 @@ api('/api/member/exam/submit','POST',{attempt_id:attempt.id,answers:answers}).th
 function renderResult(r){
 show('result');$('resultScore').innerHTML=Number(r.score)+'<span>%</span>';$('resultFeedback').textContent=r.feedback;$('resultSub').textContent='答对 '+Number(r.correct_count)+' / '+Number(r.total_count)+' 题 · 准确率 '+Number(r.score)+'% · '+(r.passed?'认证通过 · '+r.level_label:'本次未通过认证，再接再厉');$('resultPersonality').textContent=r.personality;
 $('personalityCopy').textContent=r.personality_copy||'本画像根据本场答题表现随机生成，仅代表本次考试。';
+$('personalityBasis').textContent=r.personality_basis||'本场画像根据答题表现生成';
 $('resultCertificate').textContent=r.certificate||'暂未获得证件';$('resultCorrect').textContent=r.correct_count;$('resultWrong').textContent=r.wrong_count;$('resultReward').textContent='+'+r.reward;
 $('resultMedal').textContent=r.passed?'证':'牛';$('resultHero').classList.toggle('perfect',!!r.perfect);
-var modal=$('personalityModal');$('personalityModalTitle').textContent=r.personality||'牛牛宇宙新居民';$('personalityModalCopy').textContent=r.personality_copy||'本场专属梗系画像已生成。';$('personalityModalScore').textContent='本场准确率 '+Number(r.score)+'% · '+Number(r.correct_count)+' / '+Number(r.total_count)+' 题';modal.hidden=false;document.body.classList.add('persona-open');
+var modal=$('personalityModal');$('personalityModalTitle').textContent=r.personality||'牛牛宇宙新居民';$('personalityModalCopy').textContent=r.personality_copy||'本场专属梗系画像已生成。';$('personalityModalBasis').textContent=r.personality_basis||'根据本场答题表现生成';$('personalityModalScore').textContent='本场准确率 '+Number(r.score)+'% · '+Number(r.correct_count)+' / '+Number(r.total_count)+' 题';modal.hidden=false;document.body.classList.add('persona-open');
 
 $('personStats').innerHTML=(r.person_stats||[]).map(function(p){return '<div class="person-stat"><strong>'+esc(p.person)+'</strong><small>答对 '+p.correct+'/'+p.total+' · 正确率 '+p.accuracy+'%</small></div>'}).join('');
 $('reviewCount').textContent=(r.review||[]).length+' 题';
