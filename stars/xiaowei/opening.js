@@ -2,63 +2,57 @@
   'use strict';
   var root=document.getElementById('xwOpening');
   if(!root)return;
-  var video=document.getElementById('xwOpeningAction');
+  var action=document.getElementById('xwOpeningAction');
+  var cat=document.getElementById('xwOpeningCat');
   var skip=document.getElementById('xwOpeningSkip');
   var play=document.getElementById('xwOpeningPlay');
-  var finished=false,fadeTimer=0,watchdog=0,lastTime=0,lastProgressAt=Date.now();
+  var finished=false,watchdog=0,lastProgressAt=Date.now(),lastTime=0,phase='signature';
 
+  function clearWatchdog(){if(watchdog){clearInterval(watchdog);watchdog=0;}}
   function close(){
     if(finished)return;
-    finished=true;
-    clearTimeout(fadeTimer);
-    clearInterval(watchdog);
+    finished=true;clearWatchdog();
     root.classList.add('is-leaving');
-    if(video){video.pause();video.removeAttribute('src');}
-    fadeTimer=window.setTimeout(function(){
-      if(root.parentNode)root.parentNode.removeChild(root);
-    },950);
+    [action,cat].forEach(function(v){if(v){v.pause();}});
+    window.setTimeout(function(){if(root.parentNode)root.parentNode.removeChild(root);},1000);
   }
-  function showManualPlay(){
-    if(play)play.hidden=false;
-  }
-  function startPlayback(){
-    if(!video||finished)return;
+  function showManualPlay(){if(play)play.hidden=false;}
+  function playCurrent(){
+    var current=phase==='signature'?action:cat;
+    if(!current||finished)return;
     if(play)play.hidden=true;
-    var result=video.play();
-    if(result&&typeof result.then==='function'){
-      result.then(function(){if(play)play.hidden=true;}).catch(showManualPlay);
-    }
+    var p=current.play();
+    if(p&&typeof p.then==='function')p.then(function(){if(play)play.hidden=true;}).catch(showManualPlay);
   }
-
+  function beginCat(){
+    if(finished||phase!=='signature')return;
+    phase='cat';
+    if(action)action.pause();
+    root.classList.add('xw-opening--cat');
+    if(!cat){close();return;}
+    cat.currentTime=0;
+    playCurrent();
+  }
   if(skip)skip.addEventListener('click',close);
-  if(play)play.addEventListener('click',startPlayback);
-  document.addEventListener('keydown',function(event){
-    if(event.key==='Escape'&&!finished)close();
-    if((event.key==='Enter'||event.key===' ')&&play&&!play.hidden){event.preventDefault();startPlayback();}
+  if(play)play.addEventListener('click',playCurrent);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&!finished)close();
+    if((e.key==='Enter'||e.key===' ')&&play&&!play.hidden){e.preventDefault();playCurrent();}
   });
-
-  if(!video){close();return;}
-  video.addEventListener('ended',close,{once:true});
-  video.addEventListener('error',function(){close();},{once:true});
-  video.addEventListener('playing',function(){
-    lastTime=video.currentTime||0;
-    lastProgressAt=Date.now();
-    if(play)play.hidden=true;
+  if(!action){close();return;}
+  action.addEventListener('ended',beginCat,{once:true});
+  action.addEventListener('error',function(){showManualPlay();},{once:true});
+  cat&&cat.addEventListener('ended',close,{once:true});
+  cat&&cat.addEventListener('error',close,{once:true});
+  [action,cat].forEach(function(v){if(!v)return;
+    v.addEventListener('playing',function(){lastTime=v.currentTime||0;lastProgressAt=Date.now();if(play)play.hidden=true;});
+    v.addEventListener('timeupdate',function(){var t=v.currentTime||0;if(t>lastTime+.04){lastTime=t;lastProgressAt=Date.now();}});
+    v.addEventListener('waiting',function(){lastProgressAt=Date.now();});
   });
-  video.addEventListener('timeupdate',function(){
-    var now=video.currentTime||0;
-    if(now>lastTime+.05){lastTime=now;lastProgressAt=Date.now();}
-  });
-  video.addEventListener('stalled',function(){lastProgressAt=Date.now();});
-  video.addEventListener('waiting',function(){lastProgressAt=Date.now();});
-
-  /* Only recover from a genuinely frozen playback; never cut off a normal long signature. */
-  watchdog=window.setInterval(function(){
-    if(finished||video.paused||video.ended)return;
-    if(Date.now()-lastProgressAt>45000){
-      video.pause();
-      showManualPlay();
-    }
+  watchdog=setInterval(function(){
+    var current=phase==='signature'?action:cat;
+    if(finished||!current||current.paused||current.ended)return;
+    if(Date.now()-lastProgressAt>45000){current.pause();showManualPlay();}
   },5000);
-  startPlayback();
+  playCurrent();
 })();
