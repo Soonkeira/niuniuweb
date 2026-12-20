@@ -28,9 +28,11 @@ window.HuashengmiPlay = (() => {
     { id: 'eat', icon: '🍿', name: '干饭小能手', hint: '喂桌宠吃东西看专属吃播特效' },
     { id: 'wipe', icon: '🧻', name: '递纸巾天使', hint: '帮花生米擦一次口水' },
     { id: 'pat', icon: '🖐️', name: '摸头杀大师', hint: '在桌宠头顶来回滑动' },
-    { id: 'oracle', icon: '🎲', name: '干饭灵签师', hint: '摇一支今日干饭与幸运盲盒签' },
+    { id: 'oracle', icon: '✨', name: '桌宠抽卡师', hint: '让桌宠帮你祈愿抽出一张 3D 镭射小卡' },
     { id: 'cheer', icon: '✨', name: '首席打Call王', hint: '点亮应援棒为花生米打 Call' },
-    { id: 'drag', icon: '🐾', name: '拎起来逛街', hint: '按住拖着桌宠到处走' }
+    { id: 'drag', icon: '🐾', name: '拎起来逛街', hint: '按住拖着桌宠到处走' },
+    { id: 'checkin', icon: '📅', name: '练舞室签到员', hint: '在小卡机完成一次每日签到' },
+    { id: 'koi3', icon: '🎏', name: '连签小锦鲤', hint: '连续 3 天签到领每日锦鲤首抽' }
   ];
 
   const ORACLES = [
@@ -105,56 +107,90 @@ window.HuashengmiPlay = (() => {
     submit: '好东西快交出来！切片、美图、表情包和直播间新梗都收～'
   };
 
-  // ---------- 本地存档 ----------
-  const store = {
-    form: 'peanut',
-    mini: window.matchMedia('(max-width: 900px)').matches,
-    walk: false,
-    walkInitV2: true,
-    danceMode: false,
-    danceSpeed: 1,
-    unlocked3500: false,
-    badges: [],
-    xp: 0,
-    hunger: 82,
-    mood: 86,
-    feeds: 0,
-    wipes: 0,
-    pats: 0,
-    bgmVol: 0.05,
-    bgmVolCustomV5: false,
-    bgmLoopOne: false,
-    bgmNoiseVol: 0.28,
-    bgmMutedByUser: false,
-    saidPages: {}
-  };
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    if (raw && typeof raw === 'object') {
-      if (raw.unlocked3500 === true) store.unlocked3500 = true;
-      if (FORMS.some(f => f.id === raw.form && (!f.hidden || store.unlocked3500))) store.form = raw.form;
-      if (typeof raw.mini === 'boolean') store.mini = raw.mini;
-      if (raw.walkInitV2 === true && typeof raw.walk === 'boolean') store.walk = raw.walk;
-      if (typeof raw.danceMode === 'boolean') store.danceMode = raw.danceMode;
-      if ([0.5, 1, 1.5, 2].includes(raw.danceSpeed)) store.danceSpeed = raw.danceSpeed;
-      if (Array.isArray(raw.badges)) store.badges = [...new Set(raw.badges)].filter(id => BADGES.some(b => b.id === id));
-      store.xp = Math.max(0, Number(raw.xp) || 0);
-      store.hunger = Math.min(100, Math.max(10, Number(raw.hunger ?? 82)));
-      store.mood = Math.min(100, Math.max(10, Number(raw.mood ?? 86)));
-      store.feeds = Math.max(0, Number(raw.feeds) || 0);
-      store.wipes = Math.max(0, Number(raw.wipes) || 0);
-      store.pats = Math.max(0, Number(raw.pats) || 0);
-      if (raw.bgmVolCustomV5 === true && typeof raw.bgmVol === 'number') {
-        store.bgmVol = Math.min(1, Math.max(0, raw.bgmVol));
-        store.bgmVolCustomV5 = true;
+  // ---------- 本地存档（账号进度按水友身份隔离，音量偏好保留设备级） ----------
+  const profile = window.HuashengmiProfile || null;
+
+  function createDefaultStore() {
+    return {
+      form: 'peanut',
+      mini: window.matchMedia('(max-width: 900px)').matches,
+      walk: false,
+      walkInitV2: true,
+      danceMode: false,
+      danceSpeed: 1,
+      unlocked3500: false,
+      badges: [],
+      xp: 0,
+      hunger: 82,
+      mood: 86,
+      feeds: 0,
+      wipes: 0,
+      pats: 0,
+      bgmVol: 0.05,
+      bgmVolCustomV5: false,
+      bgmLoopOne: false,
+      bgmNoiseVol: 0.28,
+      bgmMutedByUser: false,
+      saidPages: {}
+    };
+  }
+
+  const store = createDefaultStore();
+
+  function hydrateStore() {
+    const prevBgm = {
+      bgmVol: store.bgmVol,
+      bgmVolCustomV5: store.bgmVolCustomV5,
+      bgmLoopOne: store.bgmLoopOne,
+      bgmNoiseVol: store.bgmNoiseVol,
+      bgmMutedByUser: store.bgmMutedByUser
+    };
+    Object.assign(store, createDefaultStore(), prevBgm);
+    try {
+      const raw = profile
+        ? profile.read('pet', null)
+        : JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      if (raw && typeof raw === 'object') {
+        if (raw.unlocked3500 === true) store.unlocked3500 = true;
+        if (FORMS.some(f => f.id === raw.form && (!f.hidden || store.unlocked3500))) store.form = raw.form;
+        if (typeof raw.mini === 'boolean') store.mini = raw.mini;
+        if (raw.walkInitV2 === true && typeof raw.walk === 'boolean') store.walk = raw.walk;
+        if (typeof raw.danceMode === 'boolean') store.danceMode = raw.danceMode;
+        if ([0.5, 1, 1.5, 2].includes(raw.danceSpeed)) store.danceSpeed = raw.danceSpeed;
+        if (Array.isArray(raw.badges)) store.badges = [...new Set(raw.badges)].filter(id => BADGES.some(b => b.id === id));
+        store.xp = Math.max(0, Number(raw.xp) || 0);
+        store.hunger = Math.min(100, Math.max(10, Number(raw.hunger ?? 82)));
+        store.mood = Math.min(100, Math.max(10, Number(raw.mood ?? 86)));
+        store.feeds = Math.max(0, Number(raw.feeds) || 0);
+        store.wipes = Math.max(0, Number(raw.wipes) || 0);
+        store.pats = Math.max(0, Number(raw.pats) || 0);
+        if (raw.saidPages && typeof raw.saidPages === 'object') store.saidPages = Object.assign({}, raw.saidPages);
       }
-      if (typeof raw.bgmLoopOne === 'boolean') store.bgmLoopOne = raw.bgmLoopOne;
-      if (typeof raw.bgmNoiseVol === 'number') store.bgmNoiseVol = Math.min(1, Math.max(0, raw.bgmNoiseVol));
-      if (typeof raw.bgmMutedByUser === 'boolean') store.bgmMutedByUser = raw.bgmMutedByUser;
-    }
-  } catch {}
+      const bgmRaw = profile ? (profile.readDevice('bgm', null) || raw) : raw;
+      if (bgmRaw && typeof bgmRaw === 'object') {
+        if (bgmRaw.bgmVolCustomV5 === true && typeof bgmRaw.bgmVol === 'number') {
+          store.bgmVol = Math.min(1, Math.max(0, bgmRaw.bgmVol));
+          store.bgmVolCustomV5 = true;
+        }
+        if (typeof bgmRaw.bgmLoopOne === 'boolean') store.bgmLoopOne = bgmRaw.bgmLoopOne;
+        if (typeof bgmRaw.bgmNoiseVol === 'number') store.bgmNoiseVol = Math.min(1, Math.max(0, bgmRaw.bgmNoiseVol));
+        if (typeof bgmRaw.bgmMutedByUser === 'boolean') store.bgmMutedByUser = bgmRaw.bgmMutedByUser;
+      }
+    } catch {}
+  }
+
+  hydrateStore();
+
   function saveStore() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch {}
+    try {
+      if (profile) {
+        const { bgmVol, bgmVolCustomV5, bgmLoopOne, bgmNoiseVol, bgmMutedByUser, ...accountPart } = store;
+        profile.write('pet', accountPart);
+        profile.writeDevice('bgm', { bgmVol, bgmVolCustomV5, bgmLoopOne, bgmNoiseVol, bgmMutedByUser });
+      } else {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      }
+    } catch {}
   }
 
   let notifyToast = msg => {
@@ -592,14 +628,18 @@ window.HuashengmiPlay = (() => {
     emitWave(1050);
   }
 
-  // ---------- 新增趣味功能 1：今日干饭 / 运势盲盒签 ----------
+  // ---------- 新增趣味功能 1：桌宠祈愿抽小卡（联动原神风全屏流星抽卡特效） ----------
   function rollOracle() {
     if (store.mini) setMini(false);
     if (isEating) return;
     if (isSleeping) clearDeskSleepVisual();
     setPose('oracle', 1300);
-    spawnFx(['🎲', '✨', '🌟', '🍀']);
+    spawnFx(['✨', '🌟', '🎴', '💛']);
     earnBadge('oracle');
+    if (typeof window.HuashengmiStudio?.drawWish === 'function' && window.HuashengmiStudio.drawWish(1)) {
+      say('✨ 3500 祈愿启动！流星划过，帮你召唤一张练舞室小卡～', 4600);
+      return;
+    }
     addXp(5);
     const slip = pick(ORACLES);
     say(slip, 6200);
@@ -903,6 +943,12 @@ window.HuashengmiPlay = (() => {
   }
 
   function renderDex() {
+    const dexProfile = document.getElementById('dexProfileBadge');
+    if (dexProfile && profile) {
+      const st = profile.getState();
+      dexProfile.textContent = st.loggedIn ? `🐾 已绑定 ${st.label}` : '🐾 游客本地档案（登录主站可分账号保存）';
+      dexProfile.classList.toggle('is-member', Boolean(st.loggedIn));
+    }
     if (!dexDialog) return;
     const { cur, next } = currentLevel();
     document.getElementById('dexLvTitle').textContent = cur.title;
@@ -1417,7 +1463,7 @@ window.HuashengmiPlay = (() => {
     try {
       const player = (media && typeof media.player === 'function') ? media.player(src) : new Audio(src);
       welcomeAudio = player;
-      player.volume = typeof siteConfig.bgm?.welcomeVolume === 'number' ? siteConfig.bgm.welcomeVolume : 0.8;
+      player.volume = typeof siteConfig.bgm?.welcomeVolume === 'number' ? siteConfig.bgm.welcomeVolume : 0.15;
       player.onended = () => {
         if (seq !== welcomePlaySeq || welcomeAudio !== player) return;
         remaining -= 1;
@@ -1854,6 +1900,15 @@ window.HuashengmiPlay = (() => {
       });
     });
 
+    profile?.onChange?.((snap, reason) => {
+      if (reason === 'identity' || reason === 'import') {
+        hydrateStore();
+        updateDexBar();
+        setForm(store.form, false);
+        if (dexDialog && dexDialog.open) renderDex();
+      }
+    });
+
     setInterval(() => {
       if (document.hidden || store.mini || store.danceMode) return;
       store.hunger = Math.max(20, store.hunger - 2);
@@ -1865,6 +1920,7 @@ window.HuashengmiPlay = (() => {
   return {
     init,
     addXp,
+    earnBadge,
     unlock3500,
     say,
     syncApprovedTracks(list) {
