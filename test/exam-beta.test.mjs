@@ -18,3 +18,8 @@ test('研究生与传统题库独立，缺失、误配时均不能开考；填�
  assert.deepEqual(publicQuestions([q]),[{id:'v4-grad-test',type:'fill',person:undefined,question:'测试',options:undefined,topic:undefined}]);
  }finally{fs.rmSync(dir,{recursive:true})}
 });
+
+test('研究生多空题只返回空数和分值，不泄漏逐空答案',()=>{
+ const q={id:'v4-grad-blank',type:'fill',points:4,blanks:[{accepted_answers:['甲']},{accepted_answers:['乙']}]};
+ const [pub]=publicQuestions([q]);assert.equal(pub.blank_count,2);assert.equal(pub.points,4);assert.equal(pub.blanks,undefined);assert.equal(JSON.stringify(pub).includes('甲'),false);
+});

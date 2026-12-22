@@ -127,3 +127,11 @@ test('通关亲亲支持减少动态效果、跳过；已完成成绩不重复�
   await pending;assert.equal(f.get('examResult').hidden,false);assert.equal(f.get('betelDialog').open,false);
  }
 });
+
+test('研究生多空输入支持部分作答并正确提交数组',async()=>{
+ const q=[{...questions[0],type:'fill',blank_count:2,points:4,options:undefined}];
+ const f=fixture(new Map(),false,false,true,true,false,{id:'graduate-v2-fixture',level:'graduate',questions:q});await flush();f.level.onclick();await f.verify();
+ f.get('fillAnswer0').value='甲';f.get('fillAnswer0').oninput();assert.equal(f.get('ringCount').textContent,'1 / 1');
+ await f.get('submitExam').onclick();const pending=f.get('confirmSubmit').onclick();await flush();f.runTimers(900);await pending;
+ const payload=JSON.parse(f.apiCalls.find(c=>c.url.endsWith('/submit')).opts.body);assert.deepEqual(payload.answers[q[0].id],['甲','']);
+});

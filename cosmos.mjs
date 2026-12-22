@@ -1,4 +1,4 @@
-import { LEVELS, prerequisites, draw, grade, normalizeResponse, responseCorrect, responseText, questionType } from './exam-engine.mjs';
+import { LEVELS, prerequisites, drawResident, drawGraduate, earnedPoints, grade, normalizeResponse, responseCorrect, responseText, questionType } from './exam-engine.mjs';
 import { passwordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
@@ -3277,30 +3277,37 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const stored = JSON.parse(current.questions_json || '[]');
         sendJson(res, 200, { attempt: {
           id: current.id, level: current.level, started_at: Number(current.started_at), expires_at: Number(current.expires_at),
-          questions: publicQuestions(stored)
+          paper:stored[0]?.paper, questions: publicQuestions(stored)
         }, resumed: true });
         return true;
       }
+      const graduatePaper=String(body.paper||'');
+      if(key==='graduate'&&!['A','B','C'].includes(graduatePaper)){sendJson(res,400,{error:'请选择 A、B 或 C 卷'});return true;}
       if (!checkRateLimit(`m:${member.id}`, 'exam_start', 6, 60 * 60 * 1000) || !checkRateLimit(ip,'exam_start_ip',30,60*60*1000)) {
         sendJson(res, 429, { error: '新开考试过于频繁，请稍后再试' }); return true;
       }
       let pool;
       try { pool=key==='graduate'?loadPrivateExamPool(process.env.NNCM_GRAD_EXAM_BANK_PATH||'',__cosmosDir,[uploadsDir],'graduate'):loadPrivateExamPool(process.env.NNCM_EXAM_BANK_PATH,__cosmosDir,[uploadsDir]); }
       catch { sendJson(res,503,{error:key==='graduate'?'研究生准入考试题库尚未开放，请等待通知':'内测题库尚未配置或校验失败，请联系维护者'});return true; }
-      let chosen;
-      try { chosen = key==='graduate'?['single','multi','judge','fill'].flatMap((type,i)=>draw(pool.filter(q=>questionType(q)===type),[30,10,10,10][i])):draw(pool, level.count); }
-      catch { sendJson(res,503,{error:'有效题目数量不足'}); return true; }
       const nowMs = Date.now();
       const attemptId = crypto.randomUUID();
       const expiresAt = nowMs + 4 * 60 * 60 * 1000;
       const started = await db.withTx(async tx=>{
         await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
         const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
-        if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),questions:publicQuestions(JSON.parse(pending.questions_json))},resumed:true};
+        if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),paper:JSON.parse(pending.questions_json)[0]?.paper,questions:publicQuestions(JSON.parse(pending.questions_json))},resumed:true};
+        let chosen;
+        try {
+          if(key==='graduate')chosen=drawGraduate(pool,graduatePaper);
+          else {
+            const rows=await tx.qAll("SELECT DISTINCT ON (level) level, questions_json FROM member_exam_attempts WHERE member_id = ? AND level IN ('calf','satellite','planet','star') ORDER BY level, started_at, id", member.id);
+            chosen=drawResident(pool,key,rows.map(r=>({level:r.level,questions:JSON.parse(r.questions_json||'[]')})));
+          }
+        } catch { return {error:'有效未重复题目数量不足，请联系维护者',status:503}; }
         await tx.qRun("INSERT INTO member_exam_attempts (id, member_id, level, questions_json, status, total_count, started_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",attemptId,member.id,key,JSON.stringify(chosen),level.count,nowMs,expiresAt);
-        return {attempt:{id:attemptId,level:key,started_at:nowMs,expires_at:expiresAt,questions:publicQuestions(chosen)},resumed:false};
+        return {attempt:{id:attemptId,level:key,started_at:nowMs,expires_at:expiresAt,paper:chosen[0]?.paper,questions:publicQuestions(chosen)},resumed:false};
       });
-      sendJson(res,200,started);
+      sendJson(res,started.status||200,started);
       return true;
     }
 
@@ -3331,7 +3338,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           return {
             id: q.id, person: q.person, question: q.question, options: q.options,
             user_answer: validSelected, user_text: responseText(q,validSelected), type: questionType(q), correct_answer: q.answer, correct_text: q.answer_text,
-            is_correct: correct, topic:q.topic, source_url:q.source_url, ...(Array.isArray(q.source_urls)?{source_urls:q.source_urls}:{})
+            is_correct: correct, ...(Number.isFinite(q.points)?{points:q.points,earned_points:earnedPoints(q,validSelected)}:{}), topic:q.topic, source_url:q.source_url, ...(Array.isArray(q.source_urls)?{source_urls:q.source_urls}:{})
           };
         });
         const correctCount = review.filter((q) => q.is_correct).length;
@@ -3383,6 +3390,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           else rewardNote = '该等级' + (perfect ? '首通与满分' : '首次通关') + '奖励已领取，本次仅记录成绩与复盘';
         }
         const resultPayload = {
+          ...(questions[0]?.paper?{paper:questions[0].paper}:{}),
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, reward_note: rewardNote, passed, perfect,
