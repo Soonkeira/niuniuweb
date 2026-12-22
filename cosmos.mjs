@@ -1,5 +1,5 @@
-import { LEVELS, prerequisites, drawResident, drawGraduate, earnedPoints, grade, normalizeResponse, responseCorrect, responseText, questionType } from './exam-engine.mjs';
-import { passwordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
+import { LEVELS, prerequisites, drawResident, drawGraduate, earnedPoints, normalizeCandidate, fillMarks, grade, normalizeResponse, responseCorrect, responseText, questionType } from './exam-engine.mjs';
+import { levelPasswordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
 import { createMediaPipeline } from './media-pipeline.mjs';
@@ -3235,8 +3235,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    function allowBetaPassword(member, body) {
-      const status = passwordStatus(body?.password);
+    function allowBetaPassword(member, body, level) {
+      const status = levelPasswordStatus(level,body?.password);
       if(status===503){sendJson(res,503,{error:'牛牛考试内测尚未配置，请联系维护者'});return false;}
       // Enforce throttling before successful access too; never log submitted passwords.
       const memberOk=checkRateLimit(`m:${member.id}`,'exam_beta_verify',12,15*60*1000);
@@ -3253,9 +3253,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const member=await getMemberFromReq(req);
       if(!member){sendJson(res,401,{error:'请先登录水友账号'});return true;}
       const body=await readJsonBody(req,8*1024);
-      if(!allowBetaPassword(member,body))return true;
-      const row=await db.qGet("SELECT result_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",String(body.attempt_id||''),member.id);
+      const row=await db.qGet("SELECT level, result_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",String(body.attempt_id||''),member.id);
       if(!row){sendJson(res,404,{error:'考试记录不存在'});return true;}
+      if(!allowBetaPassword(member,body,row.level))return true;
       sendJson(res,200,{result:safeJsonParse(row.result_json,{})});return true;
     }
 
@@ -3263,10 +3263,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
       const body = await readJsonBody(req, 8 * 1024);
-      if(!allowBetaPassword(member,body))return true;
       const key = String(body.level || '');
       const level = Object.hasOwn(LEVELS,key) ? LEVELS[key] : null;
       if (!level) { sendJson(res, 400, { error: '考试等级无效' }); return true; }
+      if(!allowBetaPassword(member,body,key))return true;
       const passedRows = await db.qAll("SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80", member.id);
       if (!prerequisites(key, passedRows.map(r=>r.level))) { sendJson(res,403,{error:'请先通过前一级认证'}); return true; }
       const current = await db.qGet(
@@ -3274,6 +3274,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         member.id, Date.now()
       );
       if (current) {
+        if(current.level!==key){sendJson(res,409,{error:'请返回大厅，使用原考试级别密码续考'});return true;}
         const stored = JSON.parse(current.questions_json || '[]');
         sendJson(res, 200, { attempt: {
           id: current.id, level: current.level, started_at: Number(current.started_at), expires_at: Number(current.expires_at),
@@ -3295,6 +3296,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const started = await db.withTx(async tx=>{
         await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
         const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
+        if(pending&&pending.level!==key)return {error:'请返回大厅，使用原考试级别密码续考',status:409};
         if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),paper:JSON.parse(pending.questions_json)[0]?.paper,questions:publicQuestions(JSON.parse(pending.questions_json))},resumed:true};
         let chosen;
         try {
@@ -3320,10 +3322,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const body = await readJsonBody(req, 64 * 1024);
       const attemptId = String(body.attempt_id || '').trim();
       if (!/^[0-9a-f-]{36}$/i.test(attemptId)) { sendJson(res, 400, { error: '考试记录无效' }); return true; }
-      if(passwordStatus(body.password)!==200){sendJson(res,403,{error:'请返回大厅重新验证内测密码'});return true;}
       const result = await db.withTx(async (tx) => {
         const attempt = await tx.qGet('SELECT * FROM member_exam_attempts WHERE id = ? AND member_id = ? FOR UPDATE', attemptId, member.id);
         if (!attempt) return { error: '找不到这场考试，请重新进入考试大厅', status: 404 };
+        if(levelPasswordStatus(attempt.level,body.password)!==200)return {error:'请返回大厅重新验证对应考试密码',status:403};
         if (attempt.status === 'completed') return { result: safeJsonParse(attempt.result_json, {}), already_completed: true };
         if (Number(attempt.expires_at) < Date.now()) return { error: '本场考试已超时，请重新开始', status: 410 };
         const questions = JSON.parse(attempt.questions_json || '[]');
@@ -3332,12 +3334,15 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         if (!meta || !questions.length) return { error: '考试数据异常，请联系管理员', status: 500 };
         if (questions.some(q=>!isCurrentQuestion(q)||q.id.startsWith('v4-grad-')!==(attempt.level==='graduate'))) return {error:'题库已更新，请返回大厅重新开始',status:410};
         if (questions.some(q=>normalizeResponse(q,answers[q.id])===null)) return {error:'请完成全部题目后交卷',status:400};
+        const formalPaper=attempt.level==='graduate'&&questions.length===28&&questions.every(q=>Number.isFinite(q.points));
+        const candidate=formalPaper?normalizeCandidate(body.candidate):null;
+        if(formalPaper&&!candidate)return {error:'请填写姓名（可用昵称）和数字直播间号',status:400};
         const review = questions.map((q) => {
           const validSelected = normalizeResponse(q,answers[q.id]);
           const correct = responseCorrect(q,validSelected);
           return {
             id: q.id, person: q.person, question: q.question, options: q.options,
-            user_answer: validSelected, user_text: responseText(q,validSelected), type: questionType(q), correct_answer: q.answer, correct_text: q.answer_text,
+            user_answer: validSelected, user_text: responseText(q,validSelected), type: questionType(q), correct_answer: q.answer, correct_text: q.answer_text, ...(Array.isArray(q.blanks)?{blank_marks:fillMarks(q,validSelected)}:{}),
             is_correct: correct, ...(Number.isFinite(q.points)?{points:q.points,earned_points:earnedPoints(q,validSelected)}:{}), topic:q.topic, source_url:q.source_url, ...(Array.isArray(q.source_urls)?{source_urls:q.source_urls}:{})
           };
         });
@@ -3390,7 +3395,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           else rewardNote = '该等级' + (perfect ? '首通与满分' : '首次通关') + '奖励已领取，本次仅记录成绩与复盘';
         }
         const resultPayload = {
-          ...(questions[0]?.paper?{paper:questions[0].paper}:{}),
+          ...(questions[0]?.paper?{paper:questions[0].paper}:{}), ...(candidate?{candidate}:{}),
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, reward_note: rewardNote, passed, perfect,

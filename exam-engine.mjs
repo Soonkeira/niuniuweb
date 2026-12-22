@@ -13,6 +13,16 @@ export function prerequisites(level,passed){let index=LEVEL_ORDER.indexOf(level)
 export function shuffle(input){const a=[...input];for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a;}
 export const questionType=q=>q.type||'single';
 export const normalizeFill=s=>String(s??'').normalize('NFKC').trim().toLowerCase().replace(/[\s\p{P}]/gu,'');
+export function normalizeCandidate(value){
+ if(!value||typeof value.name!=='string'||typeof value.room!=='string')return null;
+ const name=value.name.trim(),room=value.room.trim();
+ if(!name||name.length>30||/[\p{Cc}\p{Cf}]/u.test(name)||!/^\d{1,20}$/.test(room))return null;
+ return {name,room};
+}
+export function fillMarks(q,value){
+ if(questionType(q)!=='fill'||!Array.isArray(q.blanks))return undefined;
+ return q.blanks.map((b,i)=>({answer:b.answer_text,correct:b.accepted_answers.some(a=>normalizeFill(a)===normalizeFill(value?.[i]))}));
+}
 export function normalizeResponse(q,value){
  const type=questionType(q);
  if(type==='fill'&&Array.isArray(q.blanks))return Array.isArray(value)&&value.length===q.blanks.length&&value.every(v=>typeof v==='string'&&v.trim().length<=120)&&value.some(normalizeFill)?value.map(v=>v.trim()):null;

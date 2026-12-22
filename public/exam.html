@@ -86,6 +86,7 @@
     <div class="arena-comment" id="arenaComment" role="status" aria-live="polite"><span aria-hidden="true">▸</span><span id="arenaMessage">蛋牛双线已就位，准备开播！</span></div>
     
    </div>
+   <section id="gradPaperLive" class="graduate-paper" hidden aria-label="研究生考试试卷"></section>
    <div class="arena-sheet"><div class="arena-sheet-heading"><strong>本场答题卡</strong><button type="button" id="jumpMarked">存疑题 <b id="markedCount">0</b> 道 ↗</button></div><div id="answerMap" class="answer-map" aria-label="答题卡"></div><p><span class="sheet-done">■</span> 已答 <span class="sheet-mark">★</span> 存疑 <span class="sheet-current">□</span> 当前题 · 点击题号可跳转</p></div>
    <p class="play-tip">连答开启后，首次选题会自动跳到下一道未答题；随时可关闭。陪考反馈与答案正误无关。答题与标记会保存在本机，交卷后才公布答案。键盘 A–D 选项，←/→ 切题，M 标记；多选题选完手动切题，填空题输入答案即可。</p>
   </section>
@@ -95,7 +96,8 @@
    <div class="result-stats"><article><span>答对</span><strong id="resultCorrect">0</strong></article><article><span>答错</span><strong id="resultWrong">0</strong></article><article><span>本场获得牛币</span><strong id="resultReward">0</strong></article></div>
    <section class="exam-panel"><div class="panel-title"><div><h2>本场粉丝人格分析</h2></div></div><p id="personalityCopy" class="personality-copy"></p><div id="resultPortraitPanel" class="result-portrait-panel" hidden><img id="resultPortraitImage" alt="本场专属粉丝画像"><button class="exam-secondary" id="viewPortraitArt">放大画像</button></div><div id="fanTypeCard" class="fan-type-card" hidden></div><div class="fan-debrief" id="fanDebrief" aria-label="本场蛋牛战报"></div><div id="personStats" class="person-stats"></div><div id="topicStats" class="person-stats topic-stats"></div><button id="openPortrait" class="exam-secondary">查看我的蛋牛画像</button></section>
    <section class="exam-panel" id="clipRecap" hidden><div class="panel-title"><div><h2 id="clipRecapTitle">补档放映室</h2><p class="personality-copy">从本场错题挑选的切片，补完再挑战。</p></div></div><div class="clip-recap-list" id="clipRecapList"></div></section>
-   <section class="exam-panel review-panel"><div class="panel-title"><div><h2>逐题复盘</h2></div><div><button class="exam-secondary" id="wrongOnly">只看错题</button> <span id="reviewCount">0 题</span></div></div><div id="reviewList" class="review-list"></div></section>
+   <section id="gradedPaperSection" class="graded-paper-section" hidden><div class="graded-paper-actions"><h2>批改后的完整试卷</h2><button type="button" class="exam-secondary" id="printGraduatePaper">打印 / 保存 PDF</button></div><div id="gradPaperMarked" class="graduate-paper"></div></section>
+   <section class="exam-panel review-panel" id="classicReviewPanel"><div class="panel-title"><div><h2>逐题复盘</h2></div><div><button class="exam-secondary" id="wrongOnly">只看错题</button> <span id="reviewCount">0 题</span></div></div><div id="reviewList" class="review-list"></div></section>
    <div class="result-actions"><button class="exam-primary" id="resultBack">返回考试大厅</button><button class="exam-secondary" id="nextLevel" hidden>挑战下一级 →</button><a class="exam-secondary" href="/wallet">查看牛币账本</a></div>
   </section>
  </div>

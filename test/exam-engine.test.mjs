@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bank} from './exam-fixture.mjs';
-import {validateBank,draw,grade,prerequisites,LEVELS,PEOPLE,chooseOutfit,LEVEL_ORDER,normalizeResponse,responseCorrect,responseText,drawResident,drawGraduate,earnedPoints} from '../exam-engine.mjs';
+import {normalizeCandidate,fillMarks,validateBank,draw,grade,prerequisites,LEVELS,PEOPLE,chooseOutfit,LEVEL_ORDER,normalizeResponse,responseCorrect,responseText,drawResident,drawGraduate,earnedPoints} from '../exam-engine.mjs';
 const pool=validateBank(bank);
 test('source-linked two-core bank metadata matches actual contents',()=>{assert.equal(pool.length,bank.total_questions);assert.deepEqual(PEOPLE.map(p=>pool.filter(q=>q.person===p).length),PEOPLE.map(p=>bank.sections.find(s=>s.person===p).count));assert.ok(PEOPLE.every(p=>pool.filter(q=>q.person===p).length>=LEVELS.star.count/2));assert.ok(pool.every(q=>!q.question.includes('鲤鱼炫')&&q.source_url));assert.ok(pool.length>=200);assert.ok(pool.every(q=>!q.question.toLowerCase().includes(q.answer_text.toLowerCase())));assert.equal(new Set(pool.map(q=>q.fact_id)).size,pool.length);assert.ok(pool.every(q=>q.source_type==='provided_clip_list'?q.source_rating>=4:q.source_type==='public_index'&&q.source_rating===null));});
 test('all four levels balance both sources and shuffle choices without changing answers',()=>{for(const {count} of Object.values(LEVELS).slice(0,4)){for(let i=0;i<25;i++){const chosen=draw(pool,count);assert.equal(chosen.length,count);assert.equal(new Set(chosen.map(q=>q.id)).size,count);assert.deepEqual(PEOPLE.map(p=>chosen.filter(q=>q.person===p).length),[count/2,count/2]);assert.ok(chosen.every(q=>q.options[q.answer]===q.answer_text));}}});
@@ -65,4 +65,12 @@ test('三套卷题目和知识点不重复：不同 paper 只抽该卷',()=>{
  const rows=['A','B','C'].flatMap(p=>Array.from({length:28},(_,i)=>({paper:p,order:i+1,id:p+i,type:'fill'})));
  const all=['A','B','C'].flatMap(p=>{const paper=drawGraduate(rows,p);assert.equal(paper.length,28);assert.ok(paper.every(q=>q.paper===p));assert.deepEqual(paper,drawGraduate(rows,p));return paper});
  assert.equal(new Set(all.map(q=>q.id)).size,84);
+});
+
+test('卷面姓名和直播间号验证，逐空批注与部分得分一致',()=>{
+ assert.deepEqual(normalizeCandidate({name:' 水友 ',room:' 00123 '}),{name:'水友',room:'00123'});
+ assert.equal(normalizeCandidate({name:'',room:'12'}),null);assert.equal(normalizeCandidate({name:'水友',room:'abc'}),null);
+ const q={type:'fill',points:4,blanks:[{answer_text:'甲',accepted_answers:['甲']},{answer_text:'乙',accepted_answers:['乙']}]};
+ assert.deepEqual(fillMarks(q,['甲','错']),[{answer:'甲',correct:true},{answer:'乙',correct:false}]);
+ assert.equal(earnedPoints(q,['甲','错']),2);
 });

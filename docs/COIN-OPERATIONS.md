@@ -69,9 +69,9 @@
 
 ### 考试中心内测配置
 
-1. 在部署环境（Docker Compose 的私有 .env 文件）设置 NNCM_EXAM_BETA_PASSWORD 为测试群约定的密码。未配置时考试入口拒绝访问。
+1. 在部署环境（Docker Compose 的私有 .env 文件）设置 NNCM_EXAM_BETA_PASSWORD 为前四级密码、NNCM_GRAD_EXAM_BETA_PASSWORD 为研究生专用密码（彼此独立）。未配置时考试入口拒绝访问。
 2. 将私下交付的 4.3 版（200 道、蛋牛各 100 道）精修题库 JSON 放到 `${DATA_DIR}/exam-private/exam-bank.json`（容器内 /data/exam-private/exam-bank.json），确保服务进程可读（Compose 容器以 node 用户运行），不得放入 public、uploads 或 Git 仓库。非 Compose 部署使用 NNCM_EXAM_BANK_PATH 指定应用根目录之外的绝对路径。
-3. 更换统一密码时只修改私有环境变量 NNCM_EXAM_BETA_PASSWORD，不将密码写入代码、公开仓库或日志。重启服务。开始/继续考试与历史错题回顾均须验证密码，答题过程中无需重复输入。内测仅防止未获知共享密码的用户直接获取试题，不保证防止已获授权用户转发截图。旧版本公开 Git 历史不受此措施影响。
+3. 更换密码时分别修改私有环境变量 NNCM_EXAM_BETA_PASSWORD 和 NNCM_GRAD_EXAM_BETA_PASSWORD，不将密码写入代码、公开仓库或日志。重启服务。开始/继续考试与历史错题回顾均须验证密码，答题过程中无需重复输入。内测仅防止未获知共享密码的用户直接获取试题，不保证防止已获授权用户转发截图。旧版本公开 Git 历史不受此措施影响。
 
 - 发布自检：`node --test test/exam-beta.test.mjs test/exam-engine.test.mjs test/exam-interaction.test.mjs`，使用虚构题库；正式题库由维护者私下部署。
 - 未通过演出：炸牛粪后显示原创蛋总肖像、槟榔投掷、一次暖色闪光，再显示成绩；支持跳过与减少动态效果。
@@ -83,3 +83,5 @@
 
 ### 居民前四级首次抽题
 首次发卷即记录（含未通过或过期试卷），按账号排除其他等级首卷已出现题目；四卷合计 120 道，每位主播 60 道。旧记录保留，重考仍正常随机，已发首卷不重抽。数据库会员行锁保证并发开考不会产生重叠首卷。
+
+研究生正式试卷由考生在卷面填写姓名（允许昵称）及直播间号；整卷作答、逐题批注与总分、人格评语均可打印为 PDF。身份字段只保存在个人完成记录，历史摘要不返回，查看原卷须使用研究生密码。

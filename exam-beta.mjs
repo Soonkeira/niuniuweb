@@ -9,10 +9,13 @@ export function passwordStatus(provided, configured=process.env.NNCM_EXAM_BETA_P
  if(typeof provided!=='string'||provided.length>128||!crypto.timingSafeEqual(hash(provided),hash(configured)))return 403;
  return 200;
 }
+export function levelPasswordStatus(level,provided,env=process.env){
+ return passwordStatus(provided,level==='graduate'?(env.NNCM_GRAD_EXAM_BETA_PASSWORD||''):(env.NNCM_EXAM_BETA_PASSWORD||''));
+}
 export const isCurrentQuestion=q=>typeof q?.id==='string'&&q.id.startsWith('v4-');
 export function publicQuestions(questions){return questions.map(({id,person,question,options,topic,type,points,blanks})=>({id,person,question,options,topic,...(type?{type}:{}),...(points?{points}:{}),...(Array.isArray(blanks)?{blank_count:blanks.length}:{})}));}
 export function pendingMetadata(row){return row?{id:row.id,level:row.level,started_at:Number(row.started_at),expires_at:Number(row.expires_at)}:null}
-export function publicHistoryResult(result){if(!result||typeof result!=='object')return {};const {review,...summary}=result;return summary;}
+export function publicHistoryResult(result){if(!result||typeof result!=='object')return {};const {review,candidate,...summary}=result;return summary;}
 const cached=new Map();
 export function loadPrivateExamPool(file=process.env.NNCM_EXAM_BANK_PATH, appDir=process.cwd(), forbiddenDirs=[],kind='resident'){
  if(!file||!path.isAbsolute(file))throw Error('Private bank path required');
