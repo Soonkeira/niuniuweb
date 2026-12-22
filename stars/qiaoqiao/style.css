@@ -1008,6 +1008,7 @@ label {
   .print {
     order: -1;
     min-height: 0;
+    width: 84%;
     height: clamp(165px, 53vw, 285px);
     margin: 21px 8% 0;
     transform: rotate(2deg);
