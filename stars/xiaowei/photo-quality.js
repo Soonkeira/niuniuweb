@@ -29,7 +29,7 @@
     }
     const view=options.hd || Boolean(img.closest('#viewer,#galleryViewer,#lightbox')) || ['full','lightboxImage','portrait','picked'].includes(img.id);
     const isHero=options.hero||Boolean(img.closest('#photos'));
-    const rows=(view||isHero)?[entry[2]]:[entry[0],entry[2]];
+    const rows=(view||isHero)?[entry[2]]:entry;
     const candidates=[...new Map(rows.map(row=>[row[0],row])).values()].map(row=>dir+row[0]+' '+row[1]+'w').join(', ');
 
     const sz=view?'100vw':sizesFor(img,entry,options);
@@ -126,7 +126,7 @@
   }
   let raf=0;
   const queued=new Set();
-  function queue(img){if(controlled.has(img))return;queued.add(img);if(!raf)raf=requestAnimationFrame(flush);}
+  function queue(img){if(controlled.has(img)||!photo(img.getAttribute('src')))return;queued.add(img);if(!raf)raf=requestAnimationFrame(flush);}
   function flush(){
     raf=0;
     // Batch layout reads before changing any responsive image attributes.
@@ -156,7 +156,8 @@
       }
     });
     observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['src','href','poster']});
-    addEventListener('resize',()=>document.querySelectorAll('img').forEach(queue),{passive:true});
+    let resizeTimer;
+    addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(!document.hidden)document.querySelectorAll('img').forEach(queue)},150)},{passive:true});
     document.addEventListener('error',e=>{
       const img=e.target;
       if(img instanceof HTMLImageElement&&known.has(img)&&img.hasAttribute('srcset')){
