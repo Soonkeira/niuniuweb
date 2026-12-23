@@ -20,3 +20,6 @@ nav[aria-label="玩法切换"] button{white-space:nowrap}
 :host{display:block;min-width:0;contain:layout style}main{min-height:0;margin:0;max-width:none}[hidden]{display:none!important}
 
 :host,main{text-align:left}
+
+/* Prevent inherited outer section alignment crossing the shadow boundary. */
+:host,main{text-align:left}
