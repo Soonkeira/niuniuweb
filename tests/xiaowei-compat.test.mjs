@@ -50,3 +50,11 @@ test('club embed does not hide the injected cozy home',()=>{
  assert.ok(frame.includes('legacy/embed.css?v=20261223-cozy1'));
  assert.match(read('stars/xiaowei/legacy/cozy-home.js'),/root\.prepend\(room\)/);
 });
+
+test('photo optimization keeps frame whitelist and invalidates changed script',()=>{
+ assert.ok(frame.includes('photo-quality.js?v=20261223-photo2'));
+ const src=read('stars/xiaowei/photo-quality.js');
+ assert.match(src,/\(!known\.has\(img\)&&!photo\(img\.getAttribute\('src'\)\)\)/);
+ assert.match(src,/clearTimeout\(resizeTimer\)/);
+ assert.doesNotThrow(()=>new vm.Script(src));
+});
