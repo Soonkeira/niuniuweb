@@ -126,7 +126,7 @@
   }
   let raf=0;
   const queued=new Set();
-  function queue(img){if(controlled.has(img)||!photo(img.getAttribute('src')))return;queued.add(img);if(!raf)raf=requestAnimationFrame(flush);}
+  function queue(img){if(controlled.has(img)||(!known.has(img)&&!photo(img.getAttribute('src'))))return;queued.add(img);if(!raf)raf=requestAnimationFrame(flush);}
   function flush(){
     raf=0;
     // Batch layout reads before changing any responsive image attributes.
