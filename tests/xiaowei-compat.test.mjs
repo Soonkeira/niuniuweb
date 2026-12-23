@@ -42,3 +42,11 @@ test('note decorations escape authors and reject unverified or invalid cosmetics
  assert.doesNotMatch(render({...n,member_verified:0}),/xw-frame|xw-nick/);
  assert.doesNotMatch(render({...n,cosmetics:[{category:'frame',item_id:'evil"'}]}),/evil/);
 });
+
+test('club embed does not hide the injected cozy home',()=>{
+ const css=read('stars/xiaowei/legacy/embed.css');
+ const rule=css.split('\n').find(line=>line.startsWith('html[data-embed="club"] #wonderland>'));
+ assert.ok(rule?.includes(':not(#cozy-home)'));
+ assert.ok(frame.includes('legacy/embed.css?v=20261223-cozy1'));
+ assert.match(read('stars/xiaowei/legacy/cozy-home.js'),/root\.prepend\(room\)/);
+});
