@@ -132,10 +132,15 @@
   function renderCanvas(now, dt) {
     if (!ctx || !cw || !ch) return;
     ctx.clearRect(0, 0, cw, ch);
+    var attraction = (!motionPaused && activeItem) ? { x: activeItem.px / (ow || 1) * cw, y: activeItem.py / (oh || 1) * ch } : null;
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i];
       if (!motionPaused) {
         p.x += p.vx * (dt * 0.06); p.y += p.vy * (dt * 0.06);
+        if (attraction && (i % 4 === 0)) {
+          p.x += (attraction.x - p.x) * 0.0045;
+          p.y += (attraction.y - p.y) * 0.0045;
+        }
         if (p.y < -6) { p.y = ch + 6; p.x = Math.random() * cw; }
         if (p.x < -6) p.x = cw + 6;
         if (p.x > cw + 6) p.x = -6;
@@ -170,6 +175,32 @@
   var ow = 1000, oh = 520;
   var orrerySvg = orreryWrap ? orreryWrap.querySelector('.orrery-svg') : null;
   var orreryCamera = document.getElementById('orreryCamera');
+  var orbitArc = null;
+  if (orrerySvg) {
+    orbitArc = orrerySvg.querySelector('.orbit-focus-arc');
+    if (!orbitArc) {
+      orbitArc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      orbitArc.setAttribute('class', 'orbit-focus-arc');
+      orrerySvg.appendChild(orbitArc);
+    }
+  }
+  function updateFocusArc(focus, mob) {
+    if (!orbitArc) return;
+    if (!focus) {
+      if (orbitArc._on) { orbitArc._on = false; orbitArc.classList.remove('is-on'); }
+      return;
+    }
+    var rx, ry;
+    if (focus.isCore) { rx = mob ? 0.145 : 0.072; ry = mob ? 0.088 : 0.056; }
+    else { rx = mob ? Math.min(0.43, focus.rx * 1.04) : focus.rx; ry = mob ? Math.min(0.44, focus.ry * 1.12) : focus.ry; }
+    var srx = rx * 1000, sry = ry * 580, a = focus.angle, delta = 0.42;
+    var x1 = 500 + Math.cos(a - delta) * srx, y1 = 290 + Math.sin(a - delta) * sry;
+    var x2 = 500 + Math.cos(a + delta) * srx, y2 = 290 + Math.sin(a + delta) * sry;
+    orbitArc.setAttribute('d', 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'A' + srx.toFixed(1) + ' ' + sry.toFixed(1) + ' 0 0 1 ' + x2.toFixed(1) + ' ' + y2.toFixed(1));
+    orbitArc.style.stroke = focus.star.accent_color || '#FFD9A8';
+    if (!orbitArc._on) { orbitArc._on = true; orbitArc.classList.add('is-on'); }
+  }
+
   var warpEl = document.getElementById('v3Warp');
   var warpNameEl = document.getElementById('v3WarpName');
   var hoverItem = null, activeItem = null;
@@ -332,6 +363,7 @@
     if (!item) return;
     if (activeItem === item && !opts.restore) return;
     activeItem = item;
+    item.motionScale = 0;
     if (!opts.restore) {
       try { sessionStorage.setItem('nn-cosmos-last-star', item.star.slug); } catch (e) {}
     }
@@ -348,6 +380,7 @@
   }
   function setHover(item) {
     hoverItem = item || null;
+    if (hoverItem) hoverItem.motionScale = 0;
     syncNodeFocus();
   }
   function animateWarp(item, external) {
@@ -447,6 +480,7 @@
       item.px = x; item.py = y;
       item.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(-50%,-50%)';
     }
+    updateFocusArc(focus, mob);
     labelTick++;
     if (labelTick % 7 === 0) resolveLabelCollisions(focus);
   }

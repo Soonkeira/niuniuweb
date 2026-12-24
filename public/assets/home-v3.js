@@ -16,6 +16,7 @@
     });
   }
   function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+  function clampN(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function rafThrottle(fn) {
     var pending = false, lastArgs = null;
     return function () {
@@ -142,16 +143,27 @@
     }
     function animateOpen(trigger) {
       if (reduceMotion || !dlg.animate) return;
-      dlg.animate([
-        { opacity: 0, transform: 'translateX(-50%) translateY(-8px) scale(.84)' },
-        { opacity: 1, transform: 'translateX(-50%) translateY(0) scale(1.015)', offset: .7 },
-        { opacity: 1, transform: 'translateX(-50%) translateY(0) scale(1)' }
-      ], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      var fr = dlg.getBoundingClientRect();
       var r = originRect(trigger);
-      if (r) {
-        var lx = (r.left + r.width / 2) / window.innerWidth * 100;
-        dlg.style.transformOrigin = lx.toFixed(1) + '% 0%';
+      if (!fr.width || !r) {
+        dlg.animate([
+          { opacity: 0, transform: 'translateX(-50%) translateY(-8px) scale(.84)' },
+          { opacity: 1, transform: 'translateX(-50%) translateY(0) scale(1.015)', offset: .7 },
+          { opacity: 1, transform: 'translateX(-50%) translateY(0) scale(1)' }
+        ], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+        return;
       }
+      var ox = (r.left + r.width / 2) - fr.left;
+      var oy = (r.top + r.height / 2) - fr.top;
+      var sx = Math.max(0.1, r.width / fr.width);
+      var sy = Math.max(0.05, r.height / fr.height);
+      try {
+        dlg.animate([
+          { transform: 'translateX(-50%) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')', borderRadius: '999px', opacity: .3, offset: 0 },
+          { transform: 'translateX(-50%) scale(1.025,' + Math.max(1, 1 + (1 - sy) * 0.05).toFixed(3) + ')', borderRadius: '22px', opacity: 1, offset: .72 },
+          { transform: 'translateX(-50%) scale(1)', borderRadius: '20px', opacity: 1 }
+        ], { duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)', transformOrigin: ox.toFixed(1) + 'px ' + oy.toFixed(1) + 'px' });
+      } catch (e) {}
     }
     ['cmdOpenBtn', 'mobCmdBtn'].forEach(function (id) {
       var btn = document.getElementById(id);
@@ -189,13 +201,13 @@
     function move(e) {
       if (!dragging) return;
       lastY = e.clientY;
-      curDy = Math.max(0, lastY - startY);
-      if (curDy > 4) moved = true;
+      var raw = lastY - startY;
+      curDy = raw >= 0 ? raw : raw * 0.16; // rubber-band when pulling up past top
+      if (Math.abs(raw) > 4) moved = true;
       drawer.style.transform = 'translateY(' + curDy + 'px)';
-      if (curDy > 0) {
-        var veil = document.getElementById('hpVeil');
-        if (veil) veil.style.opacity = String(clamp(1 - curDy / 420, 0.12, 1));
-      }
+      var veil = document.getElementById('hpVeil');
+      if (veil) veil.style.opacity = String(clamp(1 - Math.max(0, curDy) / 420, 0.12, 1));
+      if (e.cancelable) e.preventDefault();
     }
     function up() {
       if (!dragging) return;
@@ -206,7 +218,7 @@
       if (veil) veil.style.opacity = '';
       var dt = Math.max(1, performance.now() - startT);
       var vy = curDy / dt;
-      if (moved && (curDy > 96 || vy > 0.55)) {
+      if (moved && (curDy > 96 || (curDy > 0 && vy > 0.55))) {
         var closeBtn = document.getElementById('hpDrawerClose');
         if (closeBtn) closeBtn.click();
       }
@@ -442,11 +454,18 @@
       }
       return list;
     }
+    var lastQueueN = 0;
     function updateMore() {
       if (!moreBtn) return;
       var n = queue.length;
-      if (n > 0) { moreBtn.hidden = false; moreBtn.textContent = '接下来 ' + n + ' 条'; }
-      else { moreBtn.hidden = true; }
+      if (n > 0) {
+        moreBtn.hidden = false;
+        moreBtn.textContent = '接下来 ' + n + ' 条';
+        if (n > lastQueueN && !reduceMotion && moreBtn.animate && lastQueueN > 0) {
+          try { moreBtn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' }); } catch (e) {}
+        }
+      } else { moreBtn.hidden = true; }
+      lastQueueN = n;
     }
     function eventHref(ev) {
       if (ev.href) return ev.href;
@@ -487,7 +506,25 @@
       var tagTxt = ev.tag || '此刻现场';
       if (ev.kind === 'chat' && ev.ts && (now - ev.ts > 5 * 60 * 1000)) tagTxt = '最近动态 · ' + fmtClock(ev.ts);
       if (ev.kind === 'chat' && dock.dataset.liveRooms === '0' && !(ev.ts && now - ev.ts > 5 * 60 * 1000)) tagTxt = '此刻现场';
+      function morphDock(prevRect) {
+        if (!animate || reduceMotion || !dock.animate || !prevRect || !prevRect.width) return;
+        var nr = dock.getBoundingClientRect();
+        if (!nr.width || (Math.abs(nr.width - prevRect.width) < 4 && Math.abs(nr.height - prevRect.height) < 2)) return;
+        var w0 = prevRect.width, h0 = prevRect.height, w1 = nr.width, h1 = nr.height;
+        dock.style.width = w0 + 'px'; dock.style.height = h0 + 'px'; dock.style.overflow = 'hidden';
+        var clear = function () { dock.style.width = ''; dock.style.height = ''; dock.style.overflow = ''; };
+        try {
+          var an = dock.animate([
+            { width: w0 + 'px', height: h0 + 'px', borderRadius: '999px' },
+            { width: (w1 + (w1 - w0) * 0.06) + 'px', height: (h1 + (h1 - h0) * 0.08) + 'px', borderRadius: '999px', offset: 0.68 },
+            { width: w1 + 'px', height: h1 + 'px', borderRadius: '999px' }
+          ], { duration: 440, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+          an.onfinish = clear;
+          setTimeout(function () { if (dock.style.width) clear(); }, 620);
+        } catch (e) { clear(); }
+      }
       function apply() {
+        var prevRect = dock.getBoundingClientRect();
         dock.setAttribute('data-kind', ev.kind || 'idle');
         if (tagEl) tagEl.textContent = tagTxt;
         track.innerHTML = body;
@@ -495,6 +532,7 @@
         track.classList.remove('is-swap');
         updateMore();
         lastSwapAt = Date.now();
+        morphDock(prevRect);
         if (ev.liveChange && ev.slug && window.__NN_STARMAP__) window.__NN_STARMAP__.pulse(ev.slug);
         if (ev.gift && ev.slug) setTimeout(function () { flyGiftToStar(ev.slug); }, 120);
       }
@@ -602,65 +640,398 @@
     }, opts.duration || 3200);
   };
 
-  /* ================= 10. Worlds: Poster wall ↔ Orbit ring（Wave 3） ================= */
+  /* ================= 10. Worlds: Poster wall ↔ Acrylic Orbit × Carousel Ring 融合 ================= */
   (function worldsModule() {
     var box = document.getElementById('worldsShowcase');
     var switchEl = document.getElementById('worldModeSwitch');
     var hintEl = document.getElementById('worldModeHint');
     if (!box || !switchEl) return;
+    var reduce = HV3.reduceMotion;
     var mode = 'poster';
-    var slugs = [];
-    var ringPos = 0, ringActive = 0, frontSlug = '';
-    var dragging = false, dragStartX = 0, dragStartPos = 0, dragMoved = false, lastX = 0, lastT = 0, vel = 0, suppressClick = false;
-    function visibleCards() { return $$('.poster-card', box).filter(function (c) { return !c.hidden; }); }
+    var items = [], planetsBySlug = {};
+    var activeIndex = 0, frontSlug = '';
+    var angle = 0;
+    var spring = { x: 0, to: 0, v: 0 };
+    var springActive = false, playing = false;
+    var zoom = 1, tiltX = 0, tiltY = 0;
+    var dragging = false, dragId = null, dragStartX = 0, dragStartAngle = 0, dragMoved = false, samples = [];
+    var suppressClick = false, suppressTimer = null;
+    var raf = 0, lastTick = 0, visible = true, wheelAcc = 0, wheelTimer = 0;
+    var ui = null;
+
     function mod(n, m) { return ((n % m) + m) % m; }
+    function clampN(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function escAttr(v) { return HV3.esc(v).replace(/\n/g, ' '); }
+    function visibleCards() { return $$('.poster-card', box).filter(function (c) { return !c.hidden; }); }
+    function stepDeg() { return items.length ? 360 / items.length : 45; }
     function setHint() {
       if (!hintEl) return;
-      hintEl.textContent = mode === 'orbit' ? '拖动旋转 · ← → 切换 · 点击正面卡片进入星球' : '四列海报墙 · 点击进入主播星球';
+      hintEl.textContent = mode === 'orbit'
+        ? '拖拽旋转 / 甩动惯性 · 滚轮切换 · Shift+滚轮缩放 · ← → 切换 · 点击正面卡片进入'
+        : '四列海报墙 · 点击进入主播星球';
     }
-    function layoutOrbit(pos) {
-      var list = visibleCards(), n = list.length;
+    function ensureUi() {
+      if (ui) return ui;
+      ui = document.createElement('div');
+      ui.className = 'v3-orbit-ui';
+      ui.id = 'v3OrbitUi';
+      ui.hidden = true;
+      ui.innerHTML =
+        '<div class="v3-orbit-meta">' +
+          '<span class="v3-orbit-name" id="v3OrbitName"></span>' +
+          '<span class="v3-orbit-tag mono" id="v3OrbitTag"></span>' +
+          '<span class="v3-orbit-progress"><i id="v3OrbitProgress"></i></span>' +
+        '</div>' +
+        '<div class="v3-orbit-controls" role="group" aria-label="星际探索控制">' +
+          '<button type="button" data-orbit-act="prev" aria-label="上一位主播" title="上一位主播">‹</button>' +
+          '<button type="button" data-orbit-act="play" id="v3OrbitPlay" aria-label="自动巡航" aria-pressed="false" title="自动巡航">▶</button>' +
+          '<button type="button" data-orbit-act="next" aria-label="下一位主播" title="下一位主播">›</button>' +
+          '<span class="v3-orbit-index mono" id="v3OrbitIndex">01 / 08</span>' +
+          '<button type="button" data-orbit-act="reset" aria-label="复位缩放与视角" title="复位缩放与视角">↺</button>' +
+        '</div>' +
+        '<div class="v3-orbit-dots" id="v3OrbitDots" role="tablist" aria-label="主播星球"></div>';
+      ui.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      ui.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var actBtn = e.target.closest('[data-orbit-act]');
+        if (actBtn) {
+          var act = actBtn.getAttribute('data-orbit-act');
+          if (act === 'prev') { stopAuto(); goTo(activeIndex - 1); }
+          else if (act === 'next') { stopAuto(); goTo(activeIndex + 1); }
+          else if (act === 'play') { togglePlay(); }
+          else if (act === 'reset') { resetView(); }
+          return;
+        }
+        var dot = e.target.closest('[data-orbit-dot]');
+        if (dot) { stopAuto(); goTo(Number(dot.getAttribute('data-orbit-dot'))); }
+      });
+      ui.addEventListener('keydown', function (e) { e.stopPropagation(); });
+      box.appendChild(ui);
+      return ui;
+    }
+    function renderDots() {
+      if (!ui) return;
+      var wrap = document.getElementById('v3OrbitDots');
+      if (!wrap) return;
+      wrap.innerHTML = items.map(function (c, i) {
+        var nm = (c.querySelector('.poster-name') || {}).textContent || '';
+        return '<button type="button" role="tab" data-orbit-dot="' + i + '" aria-label="聚焦 ' + escAttr(nm) + '" title="' + escAttr(nm) + '"></button>';
+      }).join('');
+    }
+    function updateUi() {
+      if (!ui) return;
+      var n = items.length;
       if (!n) return;
+      activeIndex = mod(activeIndex, n);
+      var card = items[activeIndex];
+      var slug = card ? card.dataset.slug : '';
+      var star = planetsBySlug[slug] || {};
+      var nameEl = document.getElementById('v3OrbitName');
+      if (nameEl) {
+        var nm = HV3.cleanName(star.name || (card && card.querySelector('.poster-name') ? card.querySelector('.poster-name').textContent : ''));
+        nameEl.textContent = nm;
+      }
+      var tagEl = document.getElementById('v3OrbitTag');
+      if (tagEl) tagEl.textContent = (star.category || '') + (star.live && star.live.live_status === 'ON' ? ' · 直播中' : ' · 休息中');
+      var idxEl = document.getElementById('v3OrbitIndex');
+      if (idxEl) idxEl.textContent = String(activeIndex + 1).padStart(2, '0') + ' / ' + String(n).padStart(2, '0');
+      var prog = document.getElementById('v3OrbitProgress');
+      if (prog) prog.style.width = (((activeIndex + 1) / n) * 100).toFixed(1) + '%';
+      var playBtn = document.getElementById('v3OrbitPlay');
+      if (playBtn) {
+        playBtn.textContent = playing ? '❚❚' : '▶';
+        playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        playBtn.setAttribute('aria-label', playing ? '暂停自动巡航' : '自动巡航');
+        playBtn.title = playing ? '暂停自动巡航' : '自动巡航';
+      }
+      $$('[data-orbit-dot]', ui).forEach(function (d, i) {
+        var on = i === activeIndex;
+        d.classList.toggle('is-on', on);
+        d.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    function setActive(idx, force) {
+      var n = items.length;
+      if (!n) return;
+      idx = mod(idx, n);
+      if (!force && idx === activeIndex) return;
+      activeIndex = idx;
+      items.forEach(function (c, i) {
+        c.classList.toggle('is-front', i === idx);
+        if (i === idx) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current');
+      });
+      frontSlug = items[idx] ? items[idx].dataset.slug : '';
+      updateUi();
+    }
+    function applyGridVars() {
+      var grid = box.querySelector('.poster-grid');
+      if (!grid) return;
+      grid.style.setProperty('--ring-zoom', zoom.toFixed(3));
+      grid.style.setProperty('--ring-tx', tiltX.toFixed(2) + 'deg');
+      grid.style.setProperty('--ring-ty', tiltY.toFixed(2) + 'deg');
+    }
+    function applyRing() {
+      var n = items.length;
+      if (!n) return;
+      applyGridVars();
       var w = box.clientWidth || 1200;
       var mob = window.innerWidth <= 720;
-      var R = Math.min(mob ? 190 : 330, w * (mob ? 0.46 : 0.30));
-      var step = (Math.PI * 2) / n;
-      list.forEach(function (card, i) {
-        var rel = ((i - pos) % n + n) % n;
-        if (rel > n / 2) rel -= n;
-        var theta = rel * step;
-        var depth = Math.cos(theta);
-        var x = Math.sin(theta) * R;
-        var z = depth * R * 0.48;
-        var sc = (mob ? 0.7 : 0.76) + (depth + 1) * 0.12;
-        var rot = Math.sin(theta) * (mob ? 18 : 26);
-        var op = depth < -0.5 ? 0.3 : Math.min(1, 0.5 + (depth + 1) * 0.25);
-        var ty = (1 - depth) * 12;
-        card.style.zIndex = String(Math.round((depth + 1) * 100) + 10);
-        card.style.opacity = op.toFixed(2);
-        card.style.filter = depth < -0.2 ? 'saturate(.82) brightness(.9)' : '';
-        card.style.pointerEvents = 'auto';
-        var isFront = i === ringActive;
-        card.classList.toggle('is-front', isFront);
-        card.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + (ty + 14).toFixed(1) + 'px,' + z.toFixed(1) + 'px) rotateY(' + (-rot).toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
+      var R = Math.min(mob ? 176 : 350, w * (mob ? 0.42 : 0.30));
+      var step = 360 / n;
+      items.forEach(function (card, i) {
+        var thetaDeg = i * step + angle;
+        var rad = thetaDeg * Math.PI / 180;
+        var sin = Math.sin(rad), depth = Math.cos(rad);
+        var front = i === activeIndex;
+        var x = sin * R;
+        var y = Math.sin(2 * rad) * (mob ? 4 : 9) + (1 - depth) * (mob ? 6 : 12);
+        var z = depth * R * 0.55;
+        var scale = (0.70 + 0.30 * depth) * (front ? 1.04 : 1) * (mob ? 0.92 : 1);
+        var rotY = (-sin * 24) + thetaDeg * 0.18;
+        var rotZ = -sin * 2.2;
+        card.style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,' + z.toFixed(2) + 'px) rotateY(' + rotY.toFixed(2) + 'deg) rotateZ(' + rotZ.toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
+        card.style.zIndex = String(100 + Math.round(depth * 300) + (front ? 3 : 0));
+        card.style.setProperty('--mat-op', (0.25 + depth * 0.75).toFixed(3));
+        card.style.setProperty('--mat-blur', (front ? 0 : Math.max(0, (1 - depth) * 1.55)).toFixed(2) + 'px');
+        card.style.setProperty('--mat-bright', (0.61 + depth * 0.49 + (front ? 0.045 : 0)).toFixed(3));
+        card.style.setProperty('--txt-op', clampN((depth - 0.54) / 0.33, 0, 1).toFixed(3));
+        card.style.setProperty('--rim-op', clampN((depth - 0.15) * 0.9, 0, 1).toFixed(3));
+        card.classList.toggle('is-front', front);
+        card.classList.toggle('is-back', depth < -0.25);
       });
-      frontSlug = list[ringActive] ? list[ringActive].dataset.slug : '';
     }
-    function goTo(index) {
-      var list = visibleCards(), n = list.length;
+    function syncActiveFromAngle() {
+      var n = items.length;
       if (!n) return;
-      ringActive = mod(index, n);
-      var target = ringActive;
-      while (target - ringPos > n / 2) target -= n;
-      while (target - ringPos < -n / 2) target += n;
-      ringPos = target;
-      layoutOrbit(ringPos);
+      var idx = mod(Math.round(-angle / stepDeg()), n);
+      if (idx !== activeIndex) setActive(idx, true);
     }
+    function stopAuto() {
+      if (!playing) return;
+      playing = false;
+      updateUi();
+    }
+    function nearestEquiv(targetDeg) {
+      while (targetDeg - angle > 180) targetDeg -= 360;
+      while (targetDeg - angle < -180) targetDeg += 360;
+      return targetDeg;
+    }
+    function goTo(index, instant) {
+      var n = items.length;
+      if (!n) return;
+      index = mod(index, n);
+      var to = nearestEquiv(-index * stepDeg());
+      setActive(index, true);
+      if (reduce || instant) {
+        angle = to; spring.x = to; spring.to = to; spring.v = 0; springActive = false;
+        applyRing();
+        return;
+      }
+      spring.x = angle; spring.v = 0; spring.to = to; springActive = true;
+      wake();
+    }
+    function resetView() {
+      zoom = 1; tiltX = 0; tiltY = 0;
+      springActive = false; spring.x = angle; spring.v = 0;
+      applyRing();
+    }
+    function togglePlay() {
+      if (reduce) { playing = false; updateUi(); return; }
+      if (playing) {
+        playing = false;
+        updateUi();
+        goTo(activeIndex); // Acrylic Orbit: pausing settles back onto the current card
+        return;
+      }
+      playing = true; springActive = false; spring.x = angle; spring.v = 0;
+      updateUi();
+      wake();
+    }
+    function tick(now) {
+      raf = 0;
+      if (!visible || document.hidden || mode !== 'orbit') return;
+      var dt = Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000));
+      lastTick = now;
+      if (!dragging) {
+        if (springActive) {
+          var sub = Math.max(1, Math.ceil(dt / 0.004)), h = dt / sub;
+          for (var s = 0; s < sub; s++) {
+            var acc = -120 * (spring.x - spring.to) - 17 * spring.v;
+            spring.v += acc * h;
+            spring.x += spring.v * h;
+          }
+          angle = spring.x;
+          if (Math.abs(spring.x - spring.to) < 0.05 && Math.abs(spring.v) < 0.6) {
+            angle = spring.to; spring.x = spring.to; spring.v = 0; springActive = false;
+          }
+        } else if (playing) {
+          angle += 9.5 * dt;
+          if (angle > 360) { angle -= 360; spring.x = angle; }
+          syncActiveFromAngle();
+        }
+      }
+      applyRing();
+      if (springActive || playing) wake();
+    }
+    function wake() {
+      if (raf || mode !== 'orbit' || !visible || document.hidden) return;
+      lastTick = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+
+    /* ----- pointer drag + inertia (Carousel Ring spring 120/17, Acrylic velocity smoothing) ----- */
+    function velocityDegPerSec() {
+      if (samples.length < 2) return 0;
+      var now = performance.now();
+      var first = samples[0], last = samples[samples.length - 1];
+      for (var i = 0; i < samples.length; i++) { if (now - samples[i].t <= 110) { first = samples[i]; break; } }
+      var dt = (last.t - first.t) / 1000;
+      if (dt < 0.008) return 0;
+      return ((last.x - first.x) / dt) * 1.18;
+    }
+    function onDragMove(e) {
+      if (!dragging || e.pointerId !== dragId) return;
+      var dx = e.clientX - dragStartX;
+      if (Math.abs(dx) > 4) dragMoved = true;
+      angle = dragStartAngle + dx * 1.18;
+      spring.x = angle;
+      samples.push({ x: e.clientX, t: performance.now() });
+      if (samples.length > 8) samples.shift();
+      var n = items.length;
+      if (n) setActive(mod(Math.round(-angle / (360 / n)), n), false);
+      applyRing();
+      if (e.cancelable && e.pointerType !== 'mouse') e.preventDefault();
+    }
+    function removeDragListeners() {
+      window.removeEventListener('pointermove', onDragMove);
+      window.removeEventListener('pointerup', onDragEnd);
+      window.removeEventListener('pointercancel', onDragEnd);
+    }
+    function onDragEnd(e) {
+      if (!dragging) return;
+      dragging = false;
+      removeDragListeners();
+      box.classList.remove('is-dragging');
+      if (dragMoved) {
+        suppressClick = true;
+        clearTimeout(suppressTimer);
+        suppressTimer = setTimeout(function () { suppressClick = false; }, 140);
+        if (!items.length) return;
+        if (reduce) {
+          var idx0 = mod(Math.round(-angle / stepDeg()), items.length);
+          goTo(idx0, true);
+          return;
+        }
+        var vel = velocityDegPerSec();
+        var projected = angle + vel * 0.16 * 1.4;
+        var target = Math.round(projected / stepDeg()) * stepDeg();
+        spring.x = angle; spring.v = vel; spring.to = target; springActive = true;
+        setActive(mod(Math.round(-target / stepDeg()), items.length), true);
+        wake();
+      }
+    }
+    box.addEventListener('pointerdown', function (e) {
+      if (mode !== 'orbit' || e.button !== 0) return;
+      if (e.target.closest && e.target.closest('.v3-orbit-ui')) return;
+      if (!items.length) return;
+      stopAuto();
+      dragging = true; dragId = e.pointerId;
+      dragStartX = e.clientX; dragStartAngle = angle; dragMoved = false;
+      samples = [{ x: e.clientX, t: performance.now() }];
+      springActive = false; spring.x = angle; spring.v = 0;
+      box.classList.add('is-dragging');
+      window.addEventListener('pointermove', onDragMove, { passive: false });
+      window.addEventListener('pointerup', onDragEnd);
+      window.addEventListener('pointercancel', onDragEnd);
+    });
+    box.addEventListener('dragstart', function (e) { if (mode === 'orbit') e.preventDefault(); });
+
+    /* ----- click / keyboard / wheel / tilt ----- */
+    box.addEventListener('click', function (e) {
+      if (mode !== 'orbit') return;
+      if (e.target.closest && e.target.closest('.v3-orbit-ui')) return;
+      if (suppressClick) {
+        e.preventDefault(); e.stopPropagation(); suppressClick = false;
+        return;
+      }
+      var card = e.target.closest('.poster-card');
+      if (!card) return;
+      var idx = items.indexOf(card);
+      if (idx >= 0 && idx !== activeIndex) {
+        e.preventDefault(); e.stopPropagation();
+        stopAuto();
+        goTo(idx);
+      }
+    }, true);
+    box.addEventListener('keydown', function (e) {
+      if (mode !== 'orbit') return;
+      if (e.target.closest && e.target.closest('.v3-orbit-ui')) return;
+      var n = items.length;
+      if (!n) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); stopAuto(); goTo(activeIndex + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); stopAuto(); goTo(activeIndex - 1); }
+      else if (e.key === 'Home') { e.preventDefault(); stopAuto(); goTo(0); }
+      else if (e.key === 'End') { e.preventDefault(); stopAuto(); goTo(n - 1); }
+      else if (e.key === ' ' || e.key === 'Enter') {
+        if (e.target.closest && e.target.closest('a,button')) return;
+        e.preventDefault(); togglePlay();
+      }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoom = clampN(zoom * 1.08, 0.72, 1.24); applyRing(); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoom = clampN(zoom / 1.08, 0.72, 1.24); applyRing(); }
+      else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); resetView(); }
+    });
+    box.addEventListener('focusin', function (e) {
+      if (mode !== 'orbit') return;
+      var card = e.target.closest ? e.target.closest('.poster-card') : null;
+      if (!card) return;
+      var idx = items.indexOf(card);
+      if (idx >= 0 && idx !== activeIndex) { stopAuto(); goTo(idx); }
+    });
+    box.addEventListener('wheel', function (e) {
+      if (mode !== 'orbit') return;
+      if (e.ctrlKey || e.metaKey) return;
+      if (e.target.closest && e.target.closest('.v3-orbit-ui')) return;
+      e.preventDefault();
+      if (e.shiftKey) {
+        zoom = clampN(zoom * Math.exp(-e.deltaY * 0.0012), 0.72, 1.24);
+        applyRing();
+        return;
+      }
+      var delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (!delta) return;
+      wheelAcc += delta;
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(function () { wheelAcc = 0; }, 180);
+      if (Math.abs(wheelAcc) >= 24) {
+        var dir = wheelAcc > 0 ? 1 : -1;
+        wheelAcc = 0;
+        stopAuto();
+        goTo(activeIndex + dir);
+      }
+    }, { passive: false });
+    if (HV3.finePointer) {
+      box.addEventListener('pointermove', function (e) {
+        if (mode !== 'orbit' || dragging || e.pointerType !== 'mouse' || reduce) return;
+        var r = box.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        tiltX = (0.5 - (e.clientY - r.top) / r.height) * 2.6;
+        tiltY = ((e.clientX - r.left) / r.width - 0.5) * 3.2;
+        applyGridVars();
+      });
+      box.addEventListener('pointerleave', function () {
+        if (mode !== 'orbit') return;
+        tiltX = 0; tiltY = 0;
+        applyGridVars();
+      });
+    }
+
+    /* ----- mode switch + FLIP formation ----- */
     function setMode(next) {
       if (next === mode) return;
       var list = visibleCards();
       var oldRects = {};
       list.forEach(function (c) { var r = c.getBoundingClientRect(); oldRects[c.dataset.slug] = { x: r.left, y: r.top, w: r.width, h: r.height }; });
+      stopAuto();
       mode = next;
       box.classList.toggle('is-orbit', mode === 'orbit');
       box.classList.toggle('is-poster', mode === 'poster');
@@ -670,23 +1041,53 @@
         b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
       if (mode === 'orbit') {
-        var idx = frontSlug ? slugs.indexOf(frontSlug) : 0;
-        ringActive = idx >= 0 ? idx : 0;
-        ringPos = ringActive;
-        layoutOrbit(ringPos);
+        items = visibleCards();
+        ensureUi();
+        if (items.length) {
+          renderDots();
+          ui.hidden = false;
+          var idx = frontSlug ? items.findIndex(function (c) { return c.dataset.slug === frontSlug; }) : 0;
+          activeIndex = idx >= 0 ? idx : 0;
+          angle = -activeIndex * stepDeg();
+          spring = { x: angle, to: angle, v: 0 }; springActive = false;
+          zoom = 1; tiltX = 0; tiltY = 0;
+          setActive(activeIndex, true);
+          applyRing();
+          wake();
+        } else {
+          ui.hidden = true;
+        }
       } else {
-        list.forEach(function (c) {
-          c.style.transform = ''; c.style.opacity = ''; c.style.zIndex = ''; c.style.filter = ''; c.style.pointerEvents = '';
-          c.classList.remove('is-front');
+        springActive = false; playing = false; dragging = false;
+        removeDragListeners();
+        box.classList.remove('is-dragging');
+        zoom = 1; tiltX = 0; tiltY = 0;
+        items.forEach(function (c) {
+          c.style.transform = ''; c.style.zIndex = ''; c.style.opacity = ''; c.style.filter = '';
+          ['--mat-op', '--mat-blur', '--mat-bright', '--txt-op', '--rim-op'].forEach(function (p) { c.style.removeProperty(p); });
+          c.classList.remove('is-front', 'is-back');
+          c.removeAttribute('aria-current');
         });
+        var grid = box.querySelector('.poster-grid');
+        if (grid) {
+          ['--ring-zoom', '--ring-tx', '--ring-ty'].forEach(function (p) { grid.style.removeProperty(p); });
+        }
+        if (ui) ui.hidden = true;
       }
-      if (!reduceMotion) {
+      if (!reduce) {
         list.forEach(function (c) {
-          var o = oldRects[c.dataset.slug]; if (!o) return;
-          var r = c.getBoundingClientRect(); if (!r.width) return;
+          var o = oldRects[c.dataset.slug];
+          if (!o) return;
+          var r = c.getBoundingClientRect();
+          if (!r.width) return;
           var dx = o.x - r.left, dy = o.y - r.top, sx = o.w / r.width, sy = o.h / r.height;
           if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || Math.abs(sx - 1) > 0.02) {
-            try { c.animate([{ transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')' }, { transform: 'none' }], { duration: 440, easing: 'cubic-bezier(.16,1,.3,1)' }); } catch (e) {}
+            try {
+              c.animate([
+                { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')' },
+                { transform: 'none' }
+              ], { duration: 460, easing: 'cubic-bezier(.16,1,.3,1)' });
+            } catch (e) {}
           }
         });
       }
@@ -699,79 +1100,42 @@
     });
     box.classList.add('is-poster');
     box.setAttribute('data-mode', 'poster');
+    setHint();
 
-    box.addEventListener('click', function (e) {
-      if (mode !== 'orbit') return;
-      var card = e.target.closest('.poster-card');
-      if (!card) return;
-      if (suppressClick) { e.preventDefault(); e.stopPropagation(); suppressClick = false; return; }
-      var list = visibleCards();
-      var idx = list.indexOf(card);
-      if (idx >= 0 && idx !== ringActive) {
-        e.preventDefault(); e.stopPropagation();
-        goTo(idx);
-      }
-    }, true);
-    box.addEventListener('pointerdown', function (e) {
-      if (mode !== 'orbit' || e.button !== 0) return;
-      if (e.target.closest('.poster-sub a')) return;
-      dragging = true; dragMoved = false; dragStartX = e.clientX; dragStartPos = ringPos;
-      lastX = e.clientX; lastT = performance.now(); vel = 0;
-      box.classList.add('is-dragging');
-      try { box.setPointerCapture(e.pointerId); } catch (err) {}
-    });
-    box.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
-      var dx = e.clientX - dragStartX;
-      if (Math.abs(dx) > 5) dragMoved = true;
-      var denom = window.innerWidth <= 720 ? 92 : 118;
-      ringPos = dragStartPos - dx / denom;
-      layoutOrbit(ringPos);
-      var now = performance.now(), dt = Math.max(8, now - lastT);
-      vel = -((e.clientX - lastX) / dt) * denom;
-      lastX = e.clientX; lastT = now;
-    });
-    function endDrag() {
-      if (!dragging) return;
-      dragging = false;
-      box.classList.remove('is-dragging');
-      if (dragMoved) {
-        suppressClick = true;
-        setTimeout(function () { suppressClick = false; }, 90);
-        var list = visibleCards(), n = list.length;
-        if (n) {
-          var projected = ringPos + clamp(vel * 140, -3, 3);
-          var target = Math.round(projected);
-          ringActive = mod(target, n);
-          ringPos = target;
-          layoutOrbit(ringPos);
-        }
-      }
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        visible = !!(entries[0] && entries[0].isIntersecting);
+        if (visible && mode === 'orbit') wake();
+      }, { threshold: 0.04 });
+      io.observe(box);
     }
-    box.addEventListener('pointerup', endDrag);
-    box.addEventListener('pointercancel', endDrag);
-    box.addEventListener('keydown', function (e) {
-      if (mode !== 'orbit') return;
-      if (e.key === 'ArrowRight') { e.preventDefault(); goTo(ringActive + 1); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(ringActive - 1); }
-      else if (e.key === 'Home') { e.preventDefault(); goTo(0); }
-      else if (e.key === 'End') { e.preventDefault(); goTo(visibleCards().length - 1); }
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && mode === 'orbit') { if (playing || springActive) wake(); }
     });
     window.addEventListener('resize', function () {
-      if (mode === 'orbit') layoutOrbit(ringPos);
+      if (mode === 'orbit') applyRing();
     });
+
     HV3.worldsUpdated = function (newSlugs, planets) {
-      slugs = newSlugs || [];
+      planetsBySlug = {};
+      (planets || []).forEach(function (s) { planetsBySlug[s.slug] = s; });
+      items = visibleCards();
       if (mode === 'orbit') {
-        var idx = frontSlug ? slugs.indexOf(frontSlug) : 0;
-        ringActive = idx >= 0 ? idx : 0;
-        ringPos = ringActive;
-        layoutOrbit(ringPos);
-      } else {
-        visibleCards().forEach(function (c) { c.classList.remove('is-front'); });
+        ensureUi();
+        renderDots();
+        if (!items.length) { ui.hidden = true; return; }
+        ui.hidden = false;
+        var idx = frontSlug ? items.findIndex(function (c) { return c.dataset.slug === frontSlug; }) : 0;
+        activeIndex = idx >= 0 ? idx : 0;
+        angle = -activeIndex * stepDeg();
+        spring = { x: angle, to: angle, v: 0 }; springActive = false;
+        setActive(activeIndex, true);
+        applyRing();
+        wake();
       }
     };
     HV3.worldsSetMode = setMode;
+    HV3.worldsState = function () { return { mode: mode, activeIndex: activeIndex, frontSlug: frontSlug, angle: angle, playing: playing, zoom: zoom, items: items.length }; };
   })();
 
   /* ================= 11. Family: loupe + fold + local stamp（Wave 3） ================= */
@@ -789,7 +1153,13 @@
           folded = true; io.disconnect();
           var paper = stage.querySelector('.scroll-paper');
           if (paper && paper.animate) {
-            try { paper.animate([{ transform: 'perspective(1500px) rotateX(-5deg) translateY(16px)' }, { transform: 'perspective(1500px) rotateX(0) translateY(0)' }], { duration: 680, easing: 'cubic-bezier(.16,1,.3,1)' }); } catch (e) {}
+            try {
+              paper.animate([
+                { transform: 'perspective(1600px) rotateY(-14deg) translateX(-12px)', transformOrigin: '0% 50%' },
+                { transform: 'perspective(1600px) rotateY(1.4deg) translateX(0)', transformOrigin: '0% 50%', offset: 0.72 },
+                { transform: 'none', transformOrigin: '0% 50%' }
+              ], { duration: 780, easing: 'cubic-bezier(.16,1,.3,1)' });
+            } catch (e) {}
           }
         });
       }, { threshold: 0.25 });
@@ -865,25 +1235,60 @@
         stampBtn.setAttribute('aria-pressed', done ? 'true' : 'false');
       }
       foot.appendChild(stampBtn);
-      stampBtn.addEventListener('click', function () {
+      var pressing = false, pressStart = 0, pressRaf = 0, suppressStampClick = 0;
+      function cancelPress() {
+        if (pressRaf) { cancelAnimationFrame(pressRaf); pressRaf = 0; }
+        stampBtn.classList.remove('is-charging');
+        stampBtn.style.removeProperty('--charge');
+        pressing = false;
+      }
+      function doStamp(p) {
+        p = clampN(p, 0, 1);
         if (stored[todayKey]) {
-          stampMark.classList.remove('is-bounce');
-          void stampMark.offsetWidth;
-          stampMark.classList.add('is-bounce');
+          stampMark.classList.remove('is-bounce'); void stampMark.offsetWidth; stampMark.classList.add('is-bounce');
           HV3.toast('今日已盖下星印 · 本机共收藏 ' + dates.length + ' 枚纪念章');
           return;
         }
         stored[todayKey] = 1;
         dates = Object.keys(stored).filter(function (k) { return stored[k]; }).sort();
         try { safeStore('nn-family-stamps-v1', JSON.stringify(stored)); } catch (e) {}
+        stampMark.style.setProperty('--ink', (0.62 + p * 0.38).toFixed(2));
         syncStampUi();
         if (!reduceMotion) {
-          stampMark.classList.remove('is-stamping');
-          void stampMark.offsetWidth;
+          stampMark.classList.remove('is-stamping'); void stampMark.offsetWidth;
           stampMark.classList.add('is-stamping');
           setTimeout(function () { stampMark.classList.remove('is-stamping'); }, 560);
         }
-        HV3.toast('星印已盖下 · 本机纪念章（仅保存在此浏览器）');
+        HV3.toast('星印已盖下 · 本机纪念章（仅保存在此浏览器）' + (p > 0.78 ? ' · 用力盖章 ✦' : ''));
+      }
+      stampBtn.addEventListener('pointerdown', function (e) {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (stored[todayKey]) return;
+        pressing = true; pressStart = performance.now();
+        stampBtn.classList.add('is-charging');
+        stampBtn.style.setProperty('--charge', '0');
+        function charge(now) {
+          if (!pressing) return;
+          var p = clampN((now - pressStart) / 900, 0, 1);
+          stampBtn.style.setProperty('--charge', p.toFixed(2));
+          pressRaf = requestAnimationFrame(charge);
+        }
+        pressRaf = requestAnimationFrame(charge);
+      });
+      function releasePress(commit) {
+        if (!pressing) return;
+        var held = performance.now() - pressStart;
+        var p = clampN(held / 900, 0, 1);
+        cancelPress();
+        suppressStampClick = Date.now() + 300;
+        if (commit) doStamp(p);
+      }
+      stampBtn.addEventListener('pointerup', function () { releasePress(true); });
+      stampBtn.addEventListener('pointercancel', function () { releasePress(false); });
+      stampBtn.addEventListener('pointerleave', function () { if (pressing) releasePress(false); });
+      stampBtn.addEventListener('click', function (e) {
+        if (Date.now() < suppressStampClick) { e.preventDefault(); return; }
+        doStamp(0.55);
       });
       syncStampUi();
     }
@@ -900,7 +1305,7 @@
     var prevBtn = document.getElementById('galPrev');
     var nextBtn = document.getElementById('galNext');
     if (!stage || !strip) return;
-    var active = 0, stackDrag = null, suppressClick = false;
+    var active = 0, stackDrag = null, suppressClick = false, fanHover = -1;
     function items() { return $$('.cg-item', strip); }
     function syncModeBtns() {
       if (!modeSwitch) return;
@@ -920,11 +1325,27 @@
         var x = 0, y = 0, rot = 0, sc = 1, z = 1, op = 1, filter = '';
         if (mode === 'fan') {
           var mid = (n - 1) / 2, off = i - mid;
-          x = off * (mob ? 30 : 54);
+          var spacing = mob ? 30 : 54;
+          x = off * spacing;
           y = Math.abs(off) * 7 + 2;
           rot = off * (mob ? 5 : 8);
           sc = 1 - Math.abs(off) * 0.025;
           z = Math.round(20 - Math.abs(off));
+          if (fanHover >= 0 && fanHover < n) {
+            var hoff = fanHover - mid;
+            if (i === fanHover) {
+              x = off * spacing; y = Math.abs(off) * 7 - 10; rot = off * (mob ? 3.5 : 4.5); sc = 1.09; z = 60;
+            } else {
+              var dir = i < fanHover ? -1 : 1;
+              var dist = Math.abs(i - fanHover);
+              var push = Math.max(0, (mob ? 10 : 18) - dist * 4);
+              x = off * spacing + dir * push;
+              y = Math.abs(off) * 7 + 4 + dist * 2;
+              rot = off * (mob ? 5 : 8) + dir * 3.5;
+              sc = (1 - Math.abs(off) * 0.025) * (1 - Math.min(0.08, dist * 0.028));
+              z = Math.round(20 - Math.abs(off)) - dist;
+            }
+          }
         } else {
           var depth = rel;
           x = 0; y = depth * 8; rot = depth === 0 ? 0 : (depth % 2 ? 2.2 : -2.2);
@@ -942,7 +1363,7 @@
       });
       if (ctrl) ctrl.hidden = mode !== 'stack';
       if (posEl) posEl.textContent = (active + 1) + ' / ' + n;
-      if (hintEl) hintEl.textContent = mode === 'stack' ? '拖动顶卡或 ← → 切换 · 点击封面查看' : '点击封面放大 · 右上角保存原图';
+      if (hintEl) hintEl.textContent = mode === 'stack' ? '拖动顶卡甩出或 ← → 切换 · 点击封面查看' : '滑过扇形预览邻卡让位 · 点击封面放大 · 右上角保存原图';
     }
     function setGalMode(mode) {
       stage.dataset.mode = mode;
@@ -963,12 +1384,26 @@
       if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
     });
+    strip.addEventListener('pointermove', function (e) {
+      if ((stage.dataset.mode || 'fan') !== 'fan' || e.pointerType === 'touch') return;
+      var list = items(), n = list.length;
+      if (!n) return;
+      var sr = strip.getBoundingClientRect();
+      if (e.clientY < sr.top - 18 || e.clientY > sr.bottom + 18) return;
+      var mob = window.innerWidth <= 720, spacing = mob ? 30 : 54, mid = (n - 1) / 2;
+      var idx = Math.round((e.clientX - (sr.left + sr.width / 2)) / spacing + mid);
+      idx = Math.max(0, Math.min(n - 1, idx));
+      if (idx !== fanHover) { fanHover = idx; layoutGal(); }
+    });
+    strip.addEventListener('pointerleave', function () {
+      if (fanHover !== -1) { fanHover = -1; layoutGal(); }
+    });
     // Drag top card in stack mode
     strip.addEventListener('pointerdown', function (e) {
       if ((stage.dataset.mode || 'fan') !== 'stack' || e.button !== 0) return;
       var item = e.target.closest('.cg-item.is-top');
       if (!item || e.target.closest('.v3-gal-save')) return;
-      stackDrag = { item: item, startX: e.clientX, startY: e.clientY, x: 0, dx: 0, moved: false, id: e.pointerId };
+      stackDrag = { item: item, startX: e.clientX, startY: e.clientY, x: 0, dx: 0, moved: false, id: e.pointerId, vx: 0, lastX: e.clientX, lastT: performance.now() };
       strip.classList.add('is-dragging');
       try { strip.setPointerCapture(e.pointerId); } catch (err) {}
     });
@@ -977,6 +1412,9 @@
       var dx = e.clientX - stackDrag.startX, dy = e.clientY - stackDrag.startY;
       if (Math.abs(dx) > 6) stackDrag.moved = true;
       stackDrag.dx = dx;
+      var now = performance.now(), dt = Math.max(6, now - stackDrag.lastT);
+      stackDrag.vx = (e.clientX - stackDrag.lastX) / dt;
+      stackDrag.lastX = e.clientX; stackDrag.lastT = now;
       stackDrag.item.style.transform = 'translate(-50%,-50%) translate3d(' + dx.toFixed(1) + 'px,' + (dy * 0.35).toFixed(1) + 'px,0) rotate(' + (dx * 0.045).toFixed(2) + 'deg) scale(1.03)';
       stackDrag.item.style.transition = 'none';
       e.preventDefault();
@@ -990,8 +1428,8 @@
         suppressClick = true;
         setTimeout(function () { suppressClick = false; }, 90);
       }
-      if (Math.abs(d.dx) > 64) {
-        var dir = d.dx > 0 ? 1 : -1;
+      if (Math.abs(d.dx) > 64 || (Math.abs(d.dx) > 22 && Math.abs(d.vx || 0) > 0.45)) {
+        var dir = Math.abs(d.dx) > 12 ? (d.dx > 0 ? 1 : -1) : ((d.vx || 0) > 0 ? 1 : -1);
         if (d.item.animate && !reduceMotion) {
           try {
             var out = d.item.animate([

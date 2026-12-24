@@ -8,11 +8,11 @@
 | 区块 | 锚点 | 数据来源 | 说明 |
 | --- | --- | --- | --- |
 | 全局导航 | — | 静态 + `NNMemberUI` | 液态玻璃 Dock、弹性标签、弹性展开搜索（复用原命令面板数据）、日/夜主题（`localStorage.nn-theme`）、移动端底部弹性抽屉 |
-| 宇宙星图 | `#cosmosStage` | `/api/cosmos/home` → `stars[]` | 十位主播星体 + 你追我赶的实时数据；hover 局部高亮并暂停目标星体；点击镜头聚焦 + 信息卡自星体生长；进入内部站点前播放 640ms 跃迁转场；`sessionStorage` 记录最后选中星体与滚动位置用于返回恢复；气泡/标签/信息卡碰撞避让 |
+| 宇宙星图 | `#cosmosStage` | `/api/cosmos/home` → `stars[]` | 十位主播星体 + 实时数据；hover 在 SVG 轨道上绘制局部弧段高亮并瞬时冻结目标星体，星尘粒子向选中星体聚拢；点击镜头聚焦 + 信息卡自星体生长；进入内部站点前播放 640ms 跃迁转场；`sessionStorage` 记录最后选中星体与滚动位置用于返回恢复；直播/休眠状态过渡、气泡/标签/信息卡碰撞避让 |
 | 全站公告栏 | `#siteNoticeBar` | `site_notice` | 沿用主站全宽公告条（可关闭，关闭状态存 `localStorage`）；存在公告条时动态岛不重复播报同一公告 |
 | 实时事件动态岛 | `#stagePulseDock` | `pulse.chats/gifts`、`stars[].live.live_status` 刷新差值、`highlights.clips/notes` 新条目 | 按类型形变；队列去重/优先级/过期/未读；无直播时明确显示直播休眠与最近动态并标注时间；礼物触发星光粒子飞向星体；存在全宽公告条时不重复播报 |
 | 今日脉搏 | `#hub` | `telemetry`、`site_stats`、`boss_duel` | 仅当数值实际变化时触发 odometer 滚动；老板 vs 员工比例条保留 |
-| 主播世界 | `#worlds` | `stars[]` | 海报墙（4 列响应式）+ 星际探索环（拖拽惯性、吸附、← → / Home / End、前后层级）；分类筛选与搜索 FLIP 平滑重排 |
+| 主播世界 | `#worlds` | `stars[]` | 海报墙（4 列响应式）+ 星际探索环（Acrylic Orbit × Carousel Ring 融合：亚克力材质层/景深模糊、弹簧 120/17 物理、拖拽惯性/吸附、滚轮逐卡、Shift+滚轮缩放、自动巡航/暂停回正、指针倾斜、← → Home End、圆点/前一后一/复位控件）；分类筛选与搜索 FLIP 平滑重排 |
 | 全员纪念画卷 | `#family` | `stars[]` + `/assets/niuniu-family.jpg` | 3D 展卷、原版合影点击放大、指针 2.6× 局部放大镜、星印落款、本机纪念章打卡（`localStorage.nn-family-stamps-v1`，不宣称云同步） |
 | 宇宙放映厅 | `#cinema` | `highlights.clips`、`highlights.gallery` | 编辑式精选切片卡（真实外链）+ B 站全站切片弹窗；写真扇形展开/卡片堆叠与拖拽甩卡；保存原图触发真实下载并调用 `POST /api/cosmos/gallery/<id>/download` |
 | 水友星光应援墙 | `#wall` | `highlights.notes`、`POST /api/cosmos/submit/wall`、`POST /api/cosmos/wall/<id>/like` | 独立全宽便签墙（无嵌套滚动）、星座筛选、140 字计数环、快捷表情、提交成功纸飞机飞向对应星体、真实点赞（成功后才 +1；本机 `localStorage.nn-wall-liked-v1` 记住已点亮展示状态） |
