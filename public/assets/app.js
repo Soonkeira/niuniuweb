@@ -216,6 +216,7 @@
   }
   function userCellHTML(uid, nick, avatar, roomScope, clickable, verified, isAnon, cosmetics) {
     var label = nick || '神秘水友';
+    if(isAnon)cosmetics=[];
     var canClick = Boolean(uid) && clickable !== false;
     var inner = avatarHTML(avatar, label, 'av-28', !!isAnon, cosmetics) + '<span class="u-nick'+cosmeticClass(cosmetics,'nickname')+'" title="' + esc(label) + '">' + esc(label) + verifiedDotHTML(verified) + '</span>';
     if (!canClick) return '<div class="u-cell">' + inner + '</div>';
@@ -231,6 +232,57 @@
   function clearDataCache() {
     dataCache = Object.create(null);
     dataCacheOrder = [];
+  }
+  var SITE_NOTICE_DISMISS_KEY = 'nncm_site_notice_dismissed_v1';
+  function safeSiteNoticeUrl(raw) {
+    var s = String(raw || '').trim();
+    return /^(#|\/(?!\/)|https?:\/\/)/i.test(s) ? s : '';
+  }
+  function renderSiteNotice(notice) {
+    var el = document.getElementById('siteNoticeBar');
+    if (!el) return;
+    if (!notice || !notice.enabled || !notice.text) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    var ver = String(notice.updated_at || notice.text);
+    if (notice.dismissible !== false) {
+      try {
+        if (localStorage.getItem(SITE_NOTICE_DISMISS_KEY) === ver) {
+          el.hidden = true;
+          el.innerHTML = '';
+          return;
+        }
+      } catch (e) {}
+    }
+    var tone = notice.tone === 'warn' || notice.tone === 'alert' ? notice.tone : 'info';
+    var href = safeSiteNoticeUrl(notice.link);
+    var isExt = /^https?:\/\//i.test(href);
+    el.className = 'site-notice-bar is-' + tone;
+    el.innerHTML =
+      '<div class="wrap site-notice-in">' +
+        '<div class="site-notice-body">' +
+          '<span class="site-notice-tag">' + esc(notice.tag || '全站公告') + '</span>' +
+          '<span class="site-notice-text">' + esc(notice.text) + '</span>' +
+          (href ? ('<a class="site-notice-link" href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(notice.link_text || '查看详情') + ' →</a>') : '') +
+        '</div>' +
+        (notice.dismissible !== false ? '<button type="button" class="site-notice-close" id="siteNoticeCloseBtn" aria-label="关闭公告" title="关闭公告">✕</button>' : '') +
+      '</div>';
+    el.hidden = false;
+    var btn = document.getElementById('siteNoticeCloseBtn');
+    if (btn) {
+      btn.onclick = function () {
+        el.hidden = true;
+        try { localStorage.setItem(SITE_NOTICE_DISMISS_KEY, ver); } catch (e) {}
+      };
+    }
+  }
+  function loadSiteNotice() {
+    fetch('api/cosmos/site-notice', { cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && 'notice' in d) renderSiteNotice(d.notice); })
+      .catch(function () {});
   }
   function syncAdminViewBanner() {
     var el = document.getElementById('adminViewBanner');
@@ -4338,9 +4390,10 @@
       var list = '<ul class="um-list">' + C.items.map(function (c) {
         var rTag = c.room_nick ? '<span class="um-room">' + esc(c.room_nick) + '</span>' : '';
         var canClick = Boolean(c.uid) && c.clickable !== false;
+        var cosmetics=c.anonymous?[]:c.cosmetics,decorated=avatarHTML(c.avatar,c.nick,'av-20',!!c.anonymous,cosmetics)+'<span class="cm-author-name'+cosmeticClass(cosmetics,'nickname')+'">'+esc(c.nick||'神秘水友')+verifiedDotHTML(c.verified)+'</span>';
         var uBtn = canClick
-          ? '<button type="button" class="link-btn" style="font-size:12px;margin-right:6px" data-action="view-user" data-uid="' + esc(c.uid) + '" data-nick="' + esc(c.nick) + '" data-avatar="' + esc(safeAvatar(c.avatar)) + '" data-room="" data-range="' + esc(C.range) + '">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</button>'
-          : '<span style="color:var(--muted);margin-right:6px">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</span>';
+          ? '<button type="button" class="link-btn cm-author" data-action="view-user" data-uid="'+esc(c.uid)+'" data-nick="'+esc(c.nick)+'" data-avatar="'+esc(safeAvatar(c.avatar))+'" data-room="" data-range="'+esc(C.range)+'">'+decorated+'</button>'
+          : '<span class="cm-author">'+decorated+'</span>';
         return '<li><span class="um-time">' + esc(fmtMDHM(c.ts)) + '</span><span class="um-detail">' + uBtn + highlightHTML(c.content || '', C.q.trim()) + rTag + '</span></li>';
       }).join('') + '</ul>';
       body = '<div class="um-body">' +
@@ -5607,6 +5660,7 @@
 
     state.route = { name: '__init__' };
     onRouteChange();
+    loadSiteNotice();
 
     if (window.NNMemberUI && typeof window.NNMemberUI.init === 'function') {
       window.NNMemberUI.init({

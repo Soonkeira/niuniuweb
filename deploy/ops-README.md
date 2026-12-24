@@ -9,14 +9,20 @@
 ├── src/                 # 代码（仓库根目录全部内容，含 stars/、public/、deploy/）
 ├── releases/            # 从目标镜像提取的只读前端快照，保留在 src 之外
 ├── pgdata/              # PostgreSQL 16 持久化数据目录
-├── data/                # 上传文件（uploads/，含 bili_cache/、previews/、thumbs/）、私有题库（exam-private/）及历史归档
+├── data/                # 上传文件（uploads/，含 bili_cache/、previews/、thumbs/）、持久化配置（config.json）、私有题库（exam-private/）及历史归档
 ├── backups/             # PostgreSQL 逻辑热备（niuniu-*.sql.gz，默认保留 7 天）
 └── caddy/
     ├── data/            # Caddy 证书与状态
     └── config/          # Caddy 配置缓存
 ```
 
-`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
+`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`（居民）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生）、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
+
+### 生产直播间配置持久化（`config-loader.mjs`）
+
+- `api` 与 `collector` 启动时统一按 `NNCM_CONFIG_PATH` → `${DATA_DIR}/config.json`（容器内 `/data/config.json`）→ 应用目录 `config.json` 顺序读取直播间列表。
+- **生产持久化路径**：将真实 `config.json` 长期保存于 `/opt/niuniu/data/config.json`（权限 `644`，容器内 `node` 用户可读），这样同步 `/opt/niuniu/src` 时即使未保留源目录 `config.json` 也不会丢配置。
+- **生产强制防呆**：在 `NODE_ENV=production` 下，禁止静默回退到 `config.example.json` 或加载示例占位房间（`100001`/`100002`/`示例主播*`）；缺少有效配置时，`deploy/deploy.sh` 在构建前即拒绝发布，应用启动与 `deploy/check-release.mjs` 也会直接失败。
 
 ### 私有题库文件（不入库、不进 `public/` 或 `uploads/`）
 
@@ -25,8 +31,10 @@
 | 文件路径（宿主机） | 容器内路径 / 环境变量 | 用途 |
 | :--- | :--- | :--- |
 | `${DATA_DIR}/exam-private/exam-bank.json` | `NNCM_EXAM_BANK_PATH=/data/exam-private/exam-bank.json` | 居民认证考试 4.3+ 双核主干题库 |
-| `${DATA_DIR}/exam-private/graduate-bank.json` | `NNCM_GRAD_EXAM_BANK_PATH=/data/exam-private/graduate-bank.json` | 第五阶研究生准入考试独立题库（未放文件时自动隐藏/拒绝开考） |
+| `${DATA_DIR}/exam-private/graduate-bank.json` | `NNCM_GRAD_EXAM_BANK_PATH=/data/exam-private/graduate-bank.json` | 第五阶研究生准入考试独立 4.5 版题库（A/B/C 共 84 题；缺少有效题库或专用密码时不开放） |
 | `${DATA_DIR}/exam-private/qiaoqiao-quiz-bank.json` | `/data/exam-private/qiaoqiao-quiz-bank.json`（按 `DATA_DIR` 解析） | 乔乔站每日一考服务端私有题库（旧公开路径 `/stars/qiaoqiao/quiz-bank.json` 由 Caddy 与 API 双重返回 404） |
+
+两个密码分别在私密 `deploy/.env` 配置，不得提交实际值。更新环境配置后，以现有镜像重新创建 API 容器使环境生效（`docker compose up -d --no-build --pull never --force-recreate api`），再验证考试入口和历史复盘。
 
 ### 媒体缩略图派生与回填（`media-pipeline.mjs` / `media-backfill.mjs`）
 

@@ -45,6 +45,12 @@
     var frame=cosmeticClass(n.cosmetics,'frame'),nick=cosmeticClass(n.cosmetics,'nickname');
     return (frame?'<span class="nnc-wall-avatar'+frame+'">'+esc(String(n.nick||'牛').slice(0,1))+'</span>':'')+'<span class="nnc-wall-nick'+nick+'">@'+esc(n.nick)+'</span>';
   }
+  function pulseAuthor(n){
+    var frame=cosmeticClass(n.cosmetics,'frame'),nick=cosmeticClass(n.cosmetics,'nickname');
+    var label=esc(n.nick||'神秘水友'),first=esc(Array.from(n.nick||'牛')[0]||'牛');
+    var avatar=typeof n.avatar==='string'&&n.avatar.startsWith('/api/avatar?u=')?'<img src="'+esc(n.avatar)+'" alt="" loading="lazy" decoding="async" onerror="this.remove()">':'';
+    return '<span class="pulse-author">'+(frame?'<span class="nnc-wall-avatar'+frame+'">'+first+avatar+'</span>':'')+'<b class="'+nick+'">'+label+'</b></span>';
+  }
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -533,7 +539,12 @@
       }).join('') + '</div>';
   }
 
-  /* ---------- 主播专区：小红书错落双列 + 实时筛选 ---------- */
+  /* ---------- 主播专区：固定展示顺序 + 实时筛选 ---------- */
+  var WORLD_ORDER = [
+    'kevin', 'liyuxuan', 'qiaoqiao', 'liaoliao',
+    'xiaowei', 'bangbang', 'huashengmi', 'xiaoshuang',
+  ];
+
   var MASONRY_SIZE = {
     liyuxuan: 'is-tall',
     liaoliao: 'is-med',
@@ -619,7 +630,13 @@
   function renderWorlds(opts) {
     var box = document.getElementById('worldsShowcase');
     if (!box) return;
-    var planets = starsData.filter(function (s) { return !s.is_core; });
+    var planets = starsData.filter(function (s) { return !s.is_core; }).sort(function (a, b) {
+      var ia = WORLD_ORDER.indexOf(a.slug);
+      var ib = WORLD_ORDER.indexOf(b.slug);
+      if (ia < 0) ia = 999;
+      if (ib < 0) ib = 999;
+      return ia - ib;
+    });
     var q = worldQuery.trim().toLowerCase();
     var filtered = planets.filter(function (s) {
       if (worldFilter === 'live' && !(s.live && s.live.live_status === 'ON')) return false;
@@ -746,12 +763,12 @@
     if (cur.kind === 'gift') {
       track.innerHTML = '<a class="pulse-dock-item" href="' + roomHref + '">' +
         '<span class="pd-room">' + esc(d.star_name || '直播间') + '</span>' +
-        '<span><b>' + esc(d.nick) + '</b> 送出 <b>' + esc(d.item_name) + ' ×' + esc(d.count) + '</b></span>' +
+        '<span>' + pulseAuthor(d) + ' 送出 <b>' + esc(d.item_name) + ' ×' + esc(d.count) + '</b></span>' +
       '</a>';
     } else {
       track.innerHTML = '<a class="pulse-dock-item" href="' + roomHref + '">' +
         '<span class="pd-room">' + esc(d.star_name || '直播间') + '</span>' +
-        '<span><b>' + esc(d.nick) + '：</b>' + esc(d.content) + '</span>' +
+        '<span>' + pulseAuthor(d) + '：' + esc(d.content) + '</span>' +
       '</a>';
     }
   }
@@ -829,7 +846,7 @@
     b.style.left = best.x.toFixed(1) + 'px';
     b.style.top = best.y.toFixed(1) + 'px';
     b.innerHTML =
-      '<div class="live-bubble-head"><span class="live-bubble-dot" style="background:' + esc(ch.accent_color || '#FF6A1A') + '"></span><span>' + esc(ch.star_name || '') + ' · ' + esc(ch.nick) + '</span></div>' +
+      '<div class="live-bubble-head"><span class="live-bubble-dot" style="background:' + esc(ch.accent_color || '#FF6A1A') + '"></span><span>' + esc(ch.star_name || '') + ' · </span>' + pulseAuthor(ch) + '</div>' +
       '<div class="live-bubble-txt">' + esc(ch.content) + '</div>';
     layer.appendChild(b);
     var rec = { el: b, roomId: ridStr, x: best.x, y: best.y, createdAt: now };
@@ -1772,6 +1789,52 @@
     }
   }
 
+  var SITE_NOTICE_DISMISS_KEY = 'nncm_site_notice_dismissed_v1';
+  function safeNoticeUrl(raw) {
+    var s = String(raw || '').trim();
+    return /^(#|\/(?!\/)|https?:\/\/)/i.test(s) ? s : '';
+  }
+  function renderSiteNotice(notice) {
+    var el = document.getElementById('siteNoticeBar');
+    if (!el) return;
+    if (!notice || !notice.enabled || !notice.text) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    var ver = String(notice.updated_at || notice.text);
+    if (notice.dismissible !== false) {
+      try {
+        if (localStorage.getItem(SITE_NOTICE_DISMISS_KEY) === ver) {
+          el.hidden = true;
+          el.innerHTML = '';
+          return;
+        }
+      } catch (e) {}
+    }
+    var tone = notice.tone === 'warn' || notice.tone === 'alert' ? notice.tone : 'info';
+    var href = safeNoticeUrl(notice.link);
+    var isExt = /^https?:\/\//i.test(href);
+    el.className = 'site-notice-bar is-' + tone;
+    el.innerHTML =
+      '<div class="site-notice-in">' +
+        '<div class="site-notice-body">' +
+          '<span class="site-notice-tag">' + esc(notice.tag || '全站公告') + '</span>' +
+          '<span class="site-notice-text">' + esc(notice.text) + '</span>' +
+          (href ? ('<a class="site-notice-link" href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(notice.link_text || '查看详情') + ' →</a>') : '') +
+        '</div>' +
+        (notice.dismissible !== false ? '<button type="button" class="site-notice-close" id="siteNoticeCloseBtn" aria-label="关闭公告" title="关闭公告">✕</button>' : '') +
+      '</div>';
+    el.hidden = false;
+    var btn = document.getElementById('siteNoticeCloseBtn');
+    if (btn) {
+      btn.onclick = function () {
+        el.hidden = true;
+        try { localStorage.setItem(SITE_NOTICE_DISMISS_KEY, ver); } catch (e) {}
+      };
+    }
+  }
+
   function loadHome(initial) {
     var reqP = (initial && window.__COSMOS_PREFETCH__) ? window.__COSMOS_PREFETCH__ : fetch('/api/cosmos/home', { cache: 'no-store' });
     if (initial) window.__COSMOS_PREFETCH__ = null;
@@ -1785,6 +1848,7 @@
         try { window.dispatchEvent(new CustomEvent('cosmos:data', { detail: d })); } catch (e) {}
         renderTelemetry(d.telemetry);
         renderSiteStats(d.site_stats);
+        renderSiteNotice(d.site_notice);
         if (initial || !nodeEls.length) {
           buildOrrery(starsData);
           buildMobileCosmos(starsData);

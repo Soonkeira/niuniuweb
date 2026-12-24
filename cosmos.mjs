@@ -1,5 +1,5 @@
-import { LEVELS, prerequisites, draw, grade, normalizeResponse, responseCorrect, responseText, questionType } from './exam-engine.mjs';
-import { passwordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
+import { LEVELS, prerequisites, drawResident, drawGraduate, earnedPoints, normalizeCandidate, fillMarks, grade, normalizeResponse, responseCorrect, responseText, questionType } from './exam-engine.mjs';
+import { levelPasswordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
 import { createMediaPipeline } from './media-pipeline.mjs';
@@ -418,6 +418,38 @@ export function sanitizeNoticeLink(raw) {
   if (!s) return '';
   if (/^(#|\/(?!\/)|https?:\/\/)/i.test(s)) return s;
   return '';
+}
+
+const SITE_NOTICE_TONES = new Set(['info', 'warn', 'alert']);
+export function normalizeSiteNotice(raw) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const toneRaw = String(obj.tone || '').trim();
+  const tone = SITE_NOTICE_TONES.has(toneRaw) ? toneRaw : 'info';
+  const tag = safeStr(obj.tag, 20) || '全站公告';
+  const text = safeStr(obj.text, 240);
+  const link = sanitizeNoticeLink(obj.link);
+  const link_text = link ? (safeStr(obj.link_text, 24) || '查看详情') : '';
+  const enabled = Boolean(obj.enabled) && Boolean(text);
+  const dismissible = obj.dismissible !== false;
+  const updatedNum = Number(obj.updated_at);
+  const updated_at = Number.isFinite(updatedNum) && updatedNum > 0 ? Math.trunc(updatedNum) : 0;
+  const updated_by = safeStr(obj.updated_by, 32);
+  return { enabled, tone, tag, text, link, link_text, dismissible, updated_at, updated_by };
+}
+
+export function publicSiteNotice(notice) {
+  const n = normalizeSiteNotice(notice);
+  if (!n.enabled || !n.text) return null;
+  return {
+    enabled: true,
+    tone: n.tone,
+    tag: n.tag,
+    text: n.text,
+    link: n.link,
+    link_text: n.link_text,
+    dismissible: n.dismissible,
+    updated_at: n.updated_at,
+  };
 }
 
 async function readResponseBufferBounded(upstream, maxBytes) {
@@ -1272,6 +1304,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     globalThis.__nnQuizTestLbFlight = null;
     if (opts.cosmeticsOnly) {
       privacyCache.delete('members');
+      globalThis.__nnCoinLbCache?.clear();
       if (opts.clearHome !== false) invalidateHomeCache();
       notifyPrivacyChange({ cosmeticsOnly: true });
       return;
@@ -1569,7 +1602,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at, COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category))
             FROM member_cosmetics c JOIN member_users u ON u.id=c.member_id
             WHERE c.member_id=wall_notes.member_id AND c.equipped=1 AND u.disabled=0
-              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public'), '[]'::json) AS cosmetics
+              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public' AND u.huya_uid IS NOT NULL AND u.huya_uid <> ''
+              AND NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid=u.huya_uid)), '[]'::json) AS cosmetics
         FROM wall_notes WHERE status = 'approved'
         ORDER BY pinned DESC, created_at DESC LIMIT 12
       `),
@@ -1709,14 +1743,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       };
     };
 
-    const [contributors, siteStats] = await Promise.all([
+    const [contributors, siteStats, siteNotice] = await Promise.all([
       buildContributorsList(stars),
       getSiteVisitStats(),
+      getSiteNotice(),
     ]);
 
     const home = {
       generated_at: overview?.generated_at ?? Date.now(),
       site_stats: siteStats,
+      site_notice: publicSiteNotice(siteNotice),
       telemetry: {
         live_seconds: Number(T.live_seconds) || 0,
         chats: Number(T.chats) || 0,
@@ -1775,7 +1811,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         SELECT id, nick, content, pinned, likes, member_verified, created_at, COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category))
             FROM member_cosmetics c JOIN member_users u ON u.id=c.member_id
             WHERE c.member_id=wall_notes.member_id AND c.equipped=1 AND u.disabled=0
-              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public'), '[]'::json) AS cosmetics
+              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public' AND u.huya_uid IS NOT NULL AND u.huya_uid <> ''
+              AND NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid=u.huya_uid)), '[]'::json) AS cosmetics
         FROM wall_notes WHERE star_slug = ? AND status = 'approved'
         ORDER BY pinned DESC, created_at DESC LIMIT 100
       `, cleanSlug),
@@ -2639,9 +2676,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
   const homeCache = new SnapshotCache('home',1,3000);
   const starCache = new SnapshotCache('star',16,3000);
+  const siteNoticeCache = new SnapshotCache('site_notice',1,3000);
+  async function getSiteNotice() {
+    try {
+      return await siteNoticeCache.get('current', 15000, async () => {
+        const row = await db.qGet("SELECT value FROM meta WHERE key = 'site_notice'");
+        const parsed = row && row.value ? safeJsonParse(row.value, null) : null;
+        return normalizeSiteNotice(parsed);
+      });
+    } catch {
+      return normalizeSiteNotice(null);
+    }
+  }
   function invalidateHomeCache() {
     homeCache.clear();
     starCache.clear(); // sibling navigation also uses the roster
+    siteNoticeCache.clear();
   }
 
   // 小课堂首次访问时建表并种子初始化。并发请求共享同一次初始化，失败后可重试。
@@ -3615,7 +3665,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return true;
       }
       const rows = await db.qAll(`
-        SELECT w.balance, w.total_earned, u.username, u.display_name, u.leaderboard_visibility
+        SELECT w.balance, w.total_earned, u.username, u.display_name, u.leaderboard_visibility,
+          CASE WHEN u.huya_uid IS NOT NULL AND u.huya_uid <> '' AND u.profile_public=1 AND u.leaderboard_visibility='public' THEN
+            COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category)) FROM member_cosmetics c WHERE c.member_id=u.id AND c.equipped=1), '[]'::json) ELSE '[]'::json END AS cosmetics
         FROM member_wallets w
         JOIN member_users u ON u.id = w.member_id
         WHERE u.disabled = 0 AND u.leaderboard_visibility IN ('public', 'masked')
@@ -3633,6 +3685,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           balance: Number(r.balance) || 0,
           total_earned: Number(r.total_earned) || 0,
           visibility: r.leaderboard_visibility,
+          cosmetics: r.leaderboard_visibility === 'public' && Array.isArray(r.cosmetics) ? r.cosmetics : [],
         };
       }) };
       coinLbCache.set(limit, { exp: nowMs + 30 * 1000, payload });
@@ -3804,7 +3857,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       );
       const passedRows = await db.qAll("SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80", member.id);
       let graduateAvailable=false;
-      try { loadPrivateExamPool(process.env.NNCM_GRAD_EXAM_BANK_PATH||'',__cosmosDir,[uploadsDir],'graduate'); graduateAvailable=true; } catch {}
+      if (levelPasswordStatus('graduate', undefined) !== 503) {
+        try { loadPrivateExamPool(process.env.NNCM_GRAD_EXAM_BANK_PATH||'',__cosmosDir,[uploadsDir],'graduate'); graduateAvailable=true; } catch {}
+      }
       sendJson(res, 200, { graduate_available: graduateAvailable, passed_levels: passedRows.map(r=>r.level), history: rows.map((r) => ({
         id: r.id, level: r.level, score: Number(r.score), correct_count: Number(r.correct_count),
         total_count: Number(r.total_count), reward: Number(r.reward), started_at: Number(r.started_at),
@@ -3813,27 +3868,35 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    function allowBetaPassword(member, body) {
-      const status = passwordStatus(body?.password);
-      if(status===503){sendJson(res,503,{error:'牛牛考试内测尚未配置，请联系维护者'});return false;}
+    function betaPasswordError(member, body, level) {
+      const status = levelPasswordStatus(level,body?.password);
+      if(status===503)return {status:503,error:'牛牛考试内测尚未配置，请联系维护者'};
       // Enforce throttling before successful access too; never log submitted passwords.
       const memberOk=checkRateLimit(`m:${member.id}`,'exam_beta_verify',12,15*60*1000);
       const ipOk=checkRateLimit(ip,'exam_beta_verify_ip',40,15*60*1000);
-      if(!memberOk||!ipOk){sendJson(res,429,{error:'验证过于频繁，请15分钟后重试'});return false;}
+      if(!memberOk||!ipOk)return {status:429,error:'验证过于频繁，请15分钟后重试'};
       if(status!==200){
         const m=checkRateLimit(`m:${member.id}`,'exam_beta_failed',5,15*60*1000);
         const i=checkRateLimit(ip,'exam_beta_failed_ip',20,15*60*1000);
-        sendJson(res,m&&i?403:429,{error:m&&i?'内测密码不正确':'尝试次数过多，请15分钟后重试'});return false;
+        return {status:m&&i?403:429,error:m&&i?'内测密码不正确':'尝试次数过多，请15分钟后重试'};
       }
+      return null;
+    }
+    function allowBetaPassword(member,body,level){
+      const failure=betaPasswordError(member,body,level);
+      if(failure){sendJson(res,failure.status,failure);return false;}
       return true;
     }
     if (pathname === '/api/member/exam/review' && req.method === 'POST') {
       const member=await getMemberFromReq(req);
       if(!member){sendJson(res,401,{error:'请先登录水友账号'});return true;}
+      if (!checkRateLimit(`m:${member.id}`, 'exam_review', 20, 60*60*1000) || !checkRateLimit(ip, 'exam_review_ip', 60, 60*60*1000)) { sendJson(res,429,{error:'复盘请求过于频繁，请稍后再试'});return true; }
       const body=await readJsonBody(req,8*1024);
-      if(!allowBetaPassword(member,body))return true;
-      const row=await db.qGet("SELECT result_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",String(body.attempt_id||''),member.id);
+      const attemptId=String(body.attempt_id||'');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)) { sendJson(res,400,{error:'考试记录编号无效'});return true; }
+      const row=await db.qGet("SELECT level, result_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",attemptId,member.id);
       if(!row){sendJson(res,404,{error:'考试记录不存在'});return true;}
+      if(!allowBetaPassword(member,body,row.level))return true;
       sendJson(res,200,{result:safeJsonParse(row.result_json,{})});return true;
     }
 
@@ -3841,10 +3904,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
       const body = await readJsonBody(req, 8 * 1024);
-      if(!allowBetaPassword(member,body))return true;
       const key = String(body.level || '');
       const level = Object.hasOwn(LEVELS,key) ? LEVELS[key] : null;
       if (!level) { sendJson(res, 400, { error: '考试等级无效' }); return true; }
+      if(!allowBetaPassword(member,body,key))return true;
       const passedRows = await db.qAll("SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80", member.id);
       if (!prerequisites(key, passedRows.map(r=>r.level))) { sendJson(res,403,{error:'请先通过前一级认证'}); return true; }
       const current = await db.qGet(
@@ -3852,33 +3915,42 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         member.id, Date.now()
       );
       if (current) {
+        if(current.level!==key){sendJson(res,409,{error:'请返回大厅，使用原考试级别密码续考'});return true;}
         const stored = JSON.parse(current.questions_json || '[]');
         sendJson(res, 200, { attempt: {
           id: current.id, level: current.level, started_at: Number(current.started_at), expires_at: Number(current.expires_at),
-          questions: publicQuestions(stored)
+          paper:stored[0]?.paper, questions: publicQuestions(stored)
         }, resumed: true });
         return true;
       }
+      const graduatePaper=String(body.paper||'');
+      if(key==='graduate'&&!['A','B','C'].includes(graduatePaper)){sendJson(res,400,{error:'请选择 A、B 或 C 卷'});return true;}
       if (!checkRateLimit(`m:${member.id}`, 'exam_start', 6, 60 * 60 * 1000) || !checkRateLimit(ip,'exam_start_ip',30,60*60*1000)) {
         sendJson(res, 429, { error: '新开考试过于频繁，请稍后再试' }); return true;
       }
       let pool;
       try { pool=key==='graduate'?loadPrivateExamPool(process.env.NNCM_GRAD_EXAM_BANK_PATH||'',__cosmosDir,[uploadsDir],'graduate'):loadPrivateExamPool(process.env.NNCM_EXAM_BANK_PATH,__cosmosDir,[uploadsDir]); }
       catch { sendJson(res,503,{error:key==='graduate'?'研究生准入考试题库尚未开放，请等待通知':'内测题库尚未配置或校验失败，请联系维护者'});return true; }
-      let chosen;
-      try { chosen = key==='graduate'?['single','multi','judge','fill'].flatMap((type,i)=>draw(pool.filter(q=>questionType(q)===type),[30,10,10,10][i])):draw(pool, level.count); }
-      catch { sendJson(res,503,{error:'有效题目数量不足'}); return true; }
       const nowMs = Date.now();
       const attemptId = crypto.randomUUID();
       const expiresAt = nowMs + 4 * 60 * 60 * 1000;
       const started = await db.withTx(async tx=>{
         await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
         const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
-        if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),questions:publicQuestions(JSON.parse(pending.questions_json))},resumed:true};
+        if(pending&&pending.level!==key)return {error:'请返回大厅，使用原考试级别密码续考',status:409};
+        if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),paper:JSON.parse(pending.questions_json)[0]?.paper,questions:publicQuestions(JSON.parse(pending.questions_json))},resumed:true};
+        let chosen;
+        try {
+          if(key==='graduate')chosen=drawGraduate(pool,graduatePaper);
+          else {
+            const rows=await tx.qAll("SELECT DISTINCT ON (level) level, questions_json FROM member_exam_attempts WHERE member_id = ? AND level IN ('calf','satellite','planet','star') AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY level, started_at, id", member.id);
+            chosen=drawResident(pool,key,rows.map(r=>({level:r.level,questions:JSON.parse(r.questions_json||'[]')})));
+          }
+        } catch { return {error:'有效未重复题目数量不足，请联系维护者',status:503}; }
         await tx.qRun("INSERT INTO member_exam_attempts (id, member_id, level, questions_json, status, total_count, started_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",attemptId,member.id,key,JSON.stringify(chosen),level.count,nowMs,expiresAt);
-        return {attempt:{id:attemptId,level:key,started_at:nowMs,expires_at:expiresAt,questions:publicQuestions(chosen)},resumed:false};
+        return {attempt:{id:attemptId,level:key,started_at:nowMs,expires_at:expiresAt,paper:chosen[0]?.paper,questions:publicQuestions(chosen)},resumed:false};
       });
-      sendJson(res,200,started);
+      sendJson(res,started.status||200,started);
       return true;
     }
 
@@ -3891,10 +3963,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const body = await readJsonBody(req, 64 * 1024);
       const attemptId = String(body.attempt_id || '').trim();
       if (!/^[0-9a-f-]{36}$/i.test(attemptId)) { sendJson(res, 400, { error: '考试记录无效' }); return true; }
-      if (!allowBetaPassword(member, body)) return true;
       const result = await db.withTx(async (tx) => {
         const attempt = await tx.qGet('SELECT * FROM member_exam_attempts WHERE id = ? AND member_id = ? FOR UPDATE', attemptId, member.id);
         if (!attempt) return { error: '找不到这场考试，请重新进入考试大厅', status: 404 };
+        const passwordFailure=betaPasswordError(member,body,attempt.level);
+        if(passwordFailure)return passwordFailure;
         if (attempt.status === 'completed') return { result: safeJsonParse(attempt.result_json, {}), already_completed: true };
         if (Number(attempt.expires_at) < Date.now()) return { error: '本场考试已超时，请重新开始', status: 410 };
         const questions = JSON.parse(attempt.questions_json || '[]');
@@ -3903,13 +3976,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         if (!meta || !questions.length) return { error: '考试数据异常，请联系管理员', status: 500 };
         if (questions.some(q=>!isCurrentQuestion(q)||q.id.startsWith('v4-grad-')!==(attempt.level==='graduate'))) return {error:'题库已更新，请返回大厅重新开始',status:410};
         if (questions.some(q=>normalizeResponse(q,answers[q.id])===null)) return {error:'请完成全部题目后交卷',status:400};
+        const formalPaper=attempt.level==='graduate'&&questions.length===28&&questions.every(q=>Number.isFinite(q.points));
+        const candidate=formalPaper?normalizeCandidate(body.candidate):null;
+        if(formalPaper&&!candidate)return {error:'请填写姓名（可用昵称）和数字直播间号',status:400};
         const review = questions.map((q) => {
           const validSelected = normalizeResponse(q,answers[q.id]);
           const correct = responseCorrect(q,validSelected);
           return {
             id: q.id, person: q.person, question: q.question, options: q.options,
-            user_answer: validSelected, user_text: responseText(q,validSelected), type: questionType(q), correct_answer: q.answer, correct_text: q.answer_text,
-            is_correct: correct, topic:q.topic, source_url:q.source_url, ...(Array.isArray(q.source_urls)?{source_urls:q.source_urls}:{})
+            user_answer: validSelected, user_text: responseText(q,validSelected), type: questionType(q), correct_answer: q.answer, correct_text: q.answer_text, ...(Array.isArray(q.blanks)?{blank_marks:fillMarks(q,validSelected)}:{}),
+            is_correct: correct, ...(Number.isFinite(q.points)?{points:q.points,earned_points:earnedPoints(q,validSelected)}:{}), topic:q.topic, source_url:q.source_url, ...(Array.isArray(q.source_urls)?{source_urls:q.source_urls}:{})
           };
         });
         const correctCount = review.filter((q) => q.is_correct).length;
@@ -3961,6 +4037,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           else rewardNote = '该等级' + (perfect ? '首通与满分' : '首次通关') + '奖励已领取，本次仅记录成绩与复盘';
         }
         const resultPayload = {
+          ...(questions[0]?.paper?{paper:questions[0].paper}:{}), ...(candidate?{candidate}:{}),
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, reward_note: rewardNote, passed, perfect,
@@ -4550,6 +4627,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // ===== 公开接口 =====
+    if (pathname === '/api/cosmos/site-notice' && req.method === 'GET') {
+      const notice = publicSiteNotice(await getSiteNotice());
+      sendJson(res, 200, { notice }, { 'Cache-Control': 'public, max-age=15' });
+      return true;
+    }
+
     if (pathname === '/api/cosmos/home' && req.method === 'GET') {
       const visit = recordSiteVisit(req, ip).catch(() => {});
       const day = beijingDayStr(Date.now());
@@ -5292,6 +5375,61 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       invalidatePrivacyState({ clearHome: true, bumpEpoch: true });
       await addAudit(admin, 'unhide_uid', 'privacy', uid, '取消隐私隐藏');
       sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    // 总站长专属：全站顶部公告栏（首页 / 与数据中心 /data 同步展示）
+    if (pathname === '/api/admin/site-notice' && req.method === 'GET') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可查看全站公告设置' }); return true; }
+      const notice = await getSiteNotice();
+      sendJson(res, 200, { notice });
+      return true;
+    }
+
+    if (pathname === '/api/admin/site-notice' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可修改全站公告' }); return true; }
+      const body = await readJsonBody(req, 16 * 1024);
+      const rawTone = String(body.tone || 'info').trim();
+      if (!SITE_NOTICE_TONES.has(rawTone)) {
+        sendJson(res, 400, { error: '无效的公告样式，仅支持 info、warn 或 alert' });
+        return true;
+      }
+      const rawLink = String(body.link ?? '').trim();
+      const cleanLink = sanitizeNoticeLink(rawLink);
+      if (rawLink && !cleanLink) {
+        sendJson(res, 400, { error: '跳转链接仅支持站内路径（/ 或 #）或 http(s):// 链接' });
+        return true;
+      }
+      const text = safeStr(body.text, 240);
+      const enabled = Boolean(body.enabled);
+      if (enabled && !text) {
+        sendJson(res, 400, { error: '开启公告时请填写公告正文' });
+        return true;
+      }
+      const next = normalizeSiteNotice({
+        enabled,
+        tone: rawTone,
+        tag: safeStr(body.tag, 20) || '全站公告',
+        text,
+        link: cleanLink,
+        link_text: safeStr(body.link_text, 24),
+        dismissible: body.dismissible !== false,
+        updated_at: Date.now(),
+        updated_by: admin.display_name || admin.username || 'admin',
+      });
+      await db.qRun(
+        "INSERT INTO meta (key, value) VALUES ('site_notice', ?) ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value",
+        JSON.stringify(next)
+      );
+      await addAudit(
+        admin,
+        'update_site_notice',
+        'site',
+        'site_notice',
+        `${next.enabled ? 'on' : 'off'}|${next.tone}|${next.tag}:${next.text.slice(0, 80)}`
+      );
+      invalidateHomeCache();
+      sendJson(res, 200, { ok: true, notice: next });
       return true;
     }
 
