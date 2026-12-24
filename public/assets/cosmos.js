@@ -1601,6 +1601,9 @@
 
   var lastCamStr = '', lastBgStr = '';
   function updateCamera(dt) {
+    var parMoving = Math.abs(pointerParTarget.x - pointerPar.x) > 0.0005 || Math.abs(pointerParTarget.y - pointerPar.y) > 0.0005;
+    var camMoving = Math.abs(camTarget.scale - cam.scale) > 0.0002 || Math.abs(camTarget.tx - cam.tx) > 0.05 || Math.abs(camTarget.ty - cam.ty) > 0.05;
+    if (!parMoving && !camMoving && !activeItem && !jumping) return;
     pointerPar.x += (pointerParTarget.x - pointerPar.x) * 0.06;
     pointerPar.y += (pointerParTarget.y - pointerPar.y) * 0.06;
     var k = jumping ? 0.18 : Math.min(0.2, Math.max(0.03, dt * 0.0058));

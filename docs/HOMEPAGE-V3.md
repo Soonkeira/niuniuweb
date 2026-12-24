@@ -9,7 +9,8 @@
 | --- | --- | --- | --- |
 | 全局导航 | — | 静态 + `NNMemberUI` | 液态玻璃 Dock、弹性标签、弹性展开搜索（复用原命令面板数据）、日/夜主题（`localStorage.nn-theme`）、移动端底部弹性抽屉 |
 | 宇宙星图 | `#cosmosStage` | `/api/cosmos/home` → `stars[]` | 十位主播星体 + 你追我赶的实时数据；hover 局部高亮并暂停目标星体；点击镜头聚焦 + 信息卡自星体生长；进入内部站点前播放 640ms 跃迁转场；`sessionStorage` 记录最后选中星体与滚动位置用于返回恢复；气泡/标签/信息卡碰撞避让 |
-| 实时事件动态岛 | `#stagePulseDock` | `site_notice`、`pulse.chats/gifts`、`stars[].live.live_status` 刷新差值、`highlights.clips/notes` 新条目 | 按类型形变；队列去重/优先级/过期/未读；无直播时明确显示直播休眠与最近动态并标注时间；礼物触发星光粒子飞向星体 |
+| 全站公告栏 | `#siteNoticeBar` | `site_notice` | 沿用主站全宽公告条（可关闭，关闭状态存 `localStorage`）；存在公告条时动态岛不重复播报同一公告 |
+| 实时事件动态岛 | `#stagePulseDock` | `pulse.chats/gifts`、`stars[].live.live_status` 刷新差值、`highlights.clips/notes` 新条目 | 按类型形变；队列去重/优先级/过期/未读；无直播时明确显示直播休眠与最近动态并标注时间；礼物触发星光粒子飞向星体；存在全宽公告条时不重复播报 |
 | 今日脉搏 | `#hub` | `telemetry`、`site_stats`、`boss_duel` | 仅当数值实际变化时触发 odometer 滚动；老板 vs 员工比例条保留 |
 | 主播世界 | `#worlds` | `stars[]` | 海报墙（4 列响应式）+ 星际探索环（拖拽惯性、吸附、← → / Home / End、前后层级）；分类筛选与搜索 FLIP 平滑重排 |
 | 全员纪念画卷 | `#family` | `stars[]` + `/assets/niuniu-family.jpg` | 3D 展卷、原版合影点击放大、指针 2.6× 局部放大镜、星印落款、本机纪念章打卡（`localStorage.nn-family-stamps-v1`，不宣称云同步） |

@@ -375,7 +375,7 @@
     function buildEvents(d, prev) {
       var list = [], now = Date.now();
       var notice = d.site_notice;
-      if (notice && notice.enabled && notice.text) {
+      if (notice && notice.enabled && notice.text && !document.getElementById('siteNoticeBar')) {
         list.push({
           key: 'notice:' + (notice.updated_at || 0) + ':' + hashStr(notice.text),
           kind: 'notice', tag: notice.tag || '全站公告', priority: 96, ts: notice.updated_at || now, ttl: 0, pinned: true,
