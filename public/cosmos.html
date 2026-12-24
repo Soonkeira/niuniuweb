@@ -3,8 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#F5F5F7">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F5F5F7" id="metaThemeColor">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem("nn-theme");
+    if (t !== "dark" && t !== "light") t = "light";
+    document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+})();
+</script>
 <title>牛牛宇宙 · NIUNIU COSMOS</title>
 <meta name="description" content="牛牛宇宙（NIUNIU COSMOS）：牛牛传媒实时虎牙数据中心与主播专属独立内容站。">
 <link rel="icon" type="image/png" href="/assets/logo.png?v=__V_LOGO__">
@@ -25,6 +34,7 @@
 </script>
 <link rel="stylesheet" href="/assets/cosmos.css?v=__V_COSMOS_CSS__">
 <link rel="stylesheet" href="/assets/home-pro.css?v=__V_HOME_PRO_CSS__">
+<link rel="stylesheet" href="/assets/home-v3.css?v=__V_HOME_V3_CSS__">
 </head>
 <body>
 
@@ -39,12 +49,16 @@
     <nav class="hp-nav" id="hpNav" aria-label="页面导览">
       <span class="hp-nav-pill" id="hpNavPill" aria-hidden="true"></span>
       <a class="hp-link is-on" href="#cosmosStage" data-hp="star">星图</a>
-      <a class="hp-link" href="#worlds" data-hp="worlds">主播专区</a>
-      <a class="hp-link" href="#cinema" data-hp="cinema">应援墙</a>
+      <a class="hp-link" href="#worlds" data-hp="worlds">主播世界</a>
+      <a class="hp-link" href="#wall" data-hp="wall">应援墙</a>
       <a class="hp-link" href="#builders" data-hp="builders">建造者</a>
     </nav>
   </div>
   <div class="tb-right">
+    <button type="button" class="hp-theme-toggle" id="themeToggle" aria-label="切换到夜间模式" title="日间 / 夜间主题">
+      <svg class="v3-tb-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+      <svg class="v3-tb-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 14.6A8.2 8.2 0 1 1 9.4 3.8a6.8 6.8 0 0 0 10.8 10.8z"/><path d="M17.4 4.6l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9z" class="v3-moon-star"/></svg>
+    </button>
     <button type="button" class="cmd-trigger hp-cmd" id="cmdOpenBtn" aria-label="打开快捷搜索面板">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       <span class="hp-cmd-txt">搜索</span>
@@ -95,9 +109,17 @@
               <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>
               <span><b>居民认证考试</b><em>蛋牛联考 · 五级认证</em></span>
             </a>
+            <a class="hp-panel-item" href="#family">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5c3-1.2 5.3-.8 8 .9 2.7-1.7 5-2.1 8-.9v11c-3-1.2-5.3-.8-8 .9-2.7-1.7-5-2.1-8-.9z"/><path d="M12 7.4v11"/></svg>
+              <span><b>全员纪念画卷</b><em>原版合影 · 星印落款</em></span>
+            </a>
             <a class="hp-panel-item" href="#cinema">
               <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.2l5 2.8-5 2.8z"/></svg>
-              <span><b>B 站切片</b><em>热门切片 · 应援墙</em></span>
+              <span><b>宇宙放映厅</b><em>热门切片 · 高清写真</em></span>
+            </a>
+            <a class="hp-panel-item" href="#wall">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.7 5.6 6.1.8-4.5 4.2 1.2 6-5.5-3-5.5 3 1.2-6L3.2 9.9l6.1-.8L12 3.5z"/></svg>
+              <span><b>星光应援墙</b><em>主题便签 · 点亮星球</em></span>
             </a>
             <a class="hp-panel-item" href="/admin">
               <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
@@ -134,16 +156,18 @@
 <!-- 移动端抽屉菜单 -->
 <div class="hp-veil" id="hpVeil" hidden></div>
 <aside class="hp-drawer" id="hpDrawer" aria-label="移动端菜单" hidden>
+  <span class="v3-sheet-handle" aria-hidden="true"></span>
   <div class="hp-drawer-head">
     <div class="hp-drawer-brand"><img src="/assets/logo.png?v=__V_LOGO__" alt="" width="30" height="30"><span>牛牛宇宙 · 菜单</span></div>
     <button type="button" class="hp-drawer-close" id="hpDrawerClose" aria-label="关闭菜单">✕</button>
   </div>
   <nav class="hp-drawer-nav" aria-label="页面导览">
     <a href="#cosmosStage" data-drawer-close><i>01</i><span>星图首页</span><em>回到宇宙星图</em></a>
-    <a href="#worlds" data-drawer-close><i>02</i><span>主播专区</span><em>八座星球海报</em></a>
-    <a href="#family" data-drawer-close><i>03</i><span>全家福</span><em>全员纪念画卷</em></a>
-    <a href="#cinema" data-drawer-close><i>04</i><span>切片与应援墙</span><em>B 站切片 · 星光便签</em></a>
-    <a href="#builders" data-drawer-close><i>05</i><span>宇宙建造者</span><em>共建者与星球</em></a>
+    <a href="#worlds" data-drawer-close><i>02</i><span>主播世界</span><em>海报墙 · 星际探索</em></a>
+    <a href="#family" data-drawer-close><i>03</i><span>纪念画卷</span><em>全员纪念册</em></a>
+    <a href="#cinema" data-drawer-close><i>04</i><span>宇宙放映厅</span><em>切片 · 写真与二创</em></a>
+    <a href="#wall" data-drawer-close><i>05</i><span>星光应援墙</span><em>主题便签 · 点亮星球</em></a>
+    <a href="#builders" data-drawer-close><i>06</i><span>宇宙建造者</span><em>共建者与星球</em></a>
   </nav>
   <div class="hp-drawer-group">
     <div class="hp-panel-k">数据与战报</div>
@@ -164,6 +188,8 @@
     <div class="cosmos-scrim"></div>
   </div>
   <canvas class="cosmos-canvas" id="cosmosCanvas" aria-hidden="true"></canvas>
+  <div class="v3-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="v3-warp" id="v3Warp" aria-hidden="true"><span class="v3-warp-core"></span><span class="v3-warp-lines"></span><span class="v3-warp-name" id="v3WarpName"></span></div>
 
   <div class="stage-corner-left">
     <h1 class="stage-h1">牛牛宇宙</h1>
@@ -188,6 +214,7 @@
   </div>
 
   <div class="orrery-wrap" id="orreryWrap">
+    <div class="orrery-camera" id="orreryCamera">
     <svg class="orrery-svg" viewBox="0 0 1000 580" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
         <radialGradient id="binaryAura" cx="50%" cy="50%" r="50%">
@@ -209,6 +236,7 @@
     </svg>
     <div class="orrery-nodes" id="orreryNodes"></div>
     <div class="live-bubble-layer" id="liveBubbleLayer" aria-hidden="true"></div>
+    </div>
     <div class="star-card-shell" id="starPopover" hidden></div>
   </div>
 
@@ -216,18 +244,19 @@
 
   <!-- 底部实时高能快讯轨 + 向下导览 -->
   <div class="stage-bottom-dock">
-    <div class="pulse-dock" id="stagePulseDock" aria-label="牛牛宇宙实时快讯">
-      <span class="pulse-dock-tag"><span class="pulse-dot"></span>此刻现场</span>
-      <div class="pulse-dock-track" id="pulseDockTrack">
+    <div class="pulse-dock v3-island" id="stagePulseDock" data-kind="idle" role="status" aria-live="polite" aria-label="牛牛宇宙实时事件动态岛">
+      <span class="v3-island-type" id="islandType"><i class="v3-island-dot"></i><span id="islandTag">此刻现场</span></span>
+      <div class="pulse-dock-track v3-island-body" id="pulseDockTrack">
         <span class="pulse-dock-item">正在同步全公会最新弹幕与高能礼物…</span>
       </div>
+      <button type="button" class="v3-island-more" id="islandMore" hidden>有新事件</button>
     </div>
     <a class="stage-scroll-cue" href="#mainStart" aria-label="向下查看战报总览与主播专区">
       <span>向下探索</span>
       <svg class="ni-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
     </a>
   </div>
-  <div class="stage-horizon" aria-hidden="true"></div>
+  <div class="stage-horizon" aria-hidden="true"><span class="v3-horizon-glow"></span><span class="v3-horizon-stars"></span></div>
 </section>
 
 <!-- ==================== 主站内容 ==================== -->
@@ -282,6 +311,13 @@
           <input type="search" class="filter-inp" id="worldSearchInp" aria-label="按主播名、房间号或粉丝牌查找主播" placeholder="搜主播名 / 房间号 / 粉丝牌…">
         </div>
       </div>
+      <div class="v3-worlds-toolbar">
+        <div class="v3-mode-switch" id="worldModeSwitch" role="tablist" aria-label="主播浏览模式">
+          <button type="button" class="v3-mode-btn is-on" data-mode="poster" role="tab" aria-selected="true">海报墙</button>
+          <button type="button" class="v3-mode-btn" data-mode="orbit" role="tab" aria-selected="false">星际探索</button>
+        </div>
+        <span class="v3-worlds-hint" id="worldModeHint">四列海报墙 · 点击进入主播星球</span>
+      </div>
       <div class="worlds-showcase" id="worldsShowcase"></div>
     </section>
 
@@ -328,12 +364,12 @@
       <div class="scroll-hint"><span class="mono">←</span> 拖动 / 横向滚动 展开画卷 <span class="mono">→</span></div>
     </section>
 
-    <!-- [04] B站热门切片分享卡 × 星光应援墙 -->
+    <!-- [04] 宇宙放映厅：B站热门切片 × 高清写真与二创 -->
     <section class="sec" id="cinema">
       <div class="head-row">
         <div>
-          <h2 class="h1">B站切片精选与星光应援墙</h2>
-          <div class="eyebrow">04 · 热门切片 × 各主播主题色星光便签</div>
+          <h2 class="h1">宇宙放映厅</h2>
+          <div class="eyebrow">04 · 热门切片 × 高清写真与二创</div>
         </div>
         <div class="head-acts">
           <button type="button" class="btn btn-outline" id="openAllClipsBtn">逛全部切片</button>
@@ -341,41 +377,81 @@
         </div>
       </div>
 
-      <div class="bento-grid cinema-grid">
-        <!-- 左 7 列：B站微信风格分享卡网格 + 精选画廊条 -->
-        <div class="bento span-7 cinema-bento">
-          <div class="bento-kicker">
-            <span>B站最新切片 · 点击卡片直达原片</span>
-            <span class="badge badge-bili" id="cinemaNowBadge"><span class="dot"></span>定时自动同步</span>
-          </div>
-          <div class="bili-filter-row" id="biliFilterRow" role="group" aria-label="按主播筛选 B站切片"></div>
-          <div class="bili-card-grid" id="cinemaStage"></div>
-          <div class="cinema-gal-head">
-            <span>最新上架写真与二创</span>
-            <span class="mono" style="color:var(--ink-3)">点击看大图</span>
-          </div>
-          <div class="cinema-gal-strip" id="cinemaGalStrip"></div>
+      <div class="bento cinema-bento v3-cinema-bento">
+        <div class="bento-kicker">
+          <span>B站最新切片 · 点击卡片直达原片</span>
+          <span class="badge badge-bili" id="cinemaNowBadge"><span class="dot"></span>定时自动同步</span>
         </div>
+        <div class="bili-filter-row" id="biliFilterRow" role="group" aria-label="按主播筛选 B站切片"></div>
+        <div class="bili-card-grid v3-cinema-grid" id="cinemaStage"></div>
+        <div class="v3-gal-head">
+          <span class="v3-gal-title">最新上架写真与二创</span>
+          <div class="v3-gal-tools">
+            <div class="v3-mode-switch v3-gal-mode-switch" id="galModeSwitch" role="tablist" aria-label="写真浏览方式">
+              <button type="button" class="v3-mode-btn is-on" data-gal-mode="fan" role="tab" aria-selected="true">扇形展开</button>
+              <button type="button" class="v3-mode-btn" data-gal-mode="stack" role="tab" aria-selected="false">卡片堆叠</button>
+            </div>
+            <span class="v3-gal-hint mono" id="galHint">点击封面放大 · 支持保存原图</span>
+          </div>
+        </div>
+        <div class="v3-gal-stage" id="v3GalStage" data-mode="fan">
+          <div class="cinema-gal-strip" id="cinemaGalStrip"></div>
+          <div class="v3-gal-ctrl" id="galCtrl" hidden>
+            <button type="button" class="v3-round-btn" id="galPrev" aria-label="上一张">‹</button>
+            <span class="v3-gal-pos mono" id="galPos">1 / 6</span>
+            <button type="button" class="v3-round-btn" id="galNext" aria-label="下一张">›</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
-        <!-- 右 5 列：实时水友应援墙 + 首页快捷留言表单 -->
-        <div class="bento span-5 wall-bento hp-wall-board">
+    <!-- [05] 水友星光应援墙 -->
+    <section class="sec" id="wall">
+      <div class="head-row">
+        <div>
+          <h2 class="h1">水友星光应援墙</h2>
+          <div class="eyebrow">05 · 十二张主题便签 · 点亮各自星球</div>
+        </div>
+        <div class="head-acts">
+          <span class="v3-wall-stat mono" id="wallStatChip">实时收录</span>
+        </div>
+      </div>
+
+      <div class="bento wall-bento v3-wall-section hp-wall-board">
+        <div class="v3-wall-top">
           <div class="bento-kicker">
             <span>星光应援墙</span>
             <span class="mono" id="wallCountHint" style="color:var(--ink-2)">实时收录</span>
           </div>
           <div class="wall-constellation" id="wallConstellation" role="group" aria-label="按主播筛选星光便签"></div>
-          <div class="wall-feed" id="wallFeed"></div>
-          <form class="wall-quick-form" id="quickWallForm">
+        </div>
+        <div class="v3-wall-main">
+          <div class="wall-feed v3-wall-feed" id="wallFeed"></div>
+          <form class="wall-quick-form v3-wall-form" id="quickWallForm">
             <div class="wqf-title">顺手留下一句应援，一起点亮牛牛宇宙</div>
             <div class="wqf-row">
               <select class="wqf-inp" id="wqfStar" aria-label="选择主播"></select>
               <input class="wqf-inp" id="wqfNick" aria-label="你的水友昵称" type="text" maxlength="20" placeholder="你的水友昵称" required>
             </div>
             <div class="wqf-row wqf-row-msg">
-              <input class="wqf-inp" id="wqfContent" aria-label="应援留言" type="text" maxlength="140" placeholder="写一句夸夸、接梗或应援…" required>
+              <div class="v3-wqf-input-wrap">
+                <input class="wqf-inp" id="wqfContent" aria-label="应援留言" type="text" maxlength="140" placeholder="写一句夸夸、接梗或应援…" required>
+                <span class="v3-count-ring" id="wqfCountRing" aria-hidden="true">
+                  <svg viewBox="0 0 34 34"><circle class="v3-cr-bg" cx="17" cy="17" r="13"/><circle class="v3-cr-fg" id="wqfCountFg" cx="17" cy="17" r="13"/></svg>
+                  <b id="wqfCount">0/140</b>
+                </span>
+              </div>
               <button type="submit" class="btn btn-cta" id="wqfSubmitBtn">发送应援</button>
             </div>
+            <div class="v3-emoji-row" id="wqfEmojiRow" role="group" aria-label="快捷表情">
+              <button type="button" data-emoji="❤️" aria-label="插入爱心">❤️</button>
+              <button type="button" data-emoji="✨" aria-label="插入星光">✨</button>
+              <button type="button" data-emoji="🔥" aria-label="插入火焰">🔥</button>
+              <button type="button" data-emoji="🥳" aria-label="插入庆祝">🥳</button>
+              <button type="button" data-emoji="🫶" aria-label="插入比心">🫶</button>
+            </div>
             <div class="wqf-msg" id="wqfFeedback" aria-live="polite"></div>
+            <div class="v3-wall-retry" id="wqfRetryWrap" hidden><button type="button" class="v3-retry-btn" id="wqfRetryBtn">重试上次发送</button></div>
           </form>
         </div>
       </div>
@@ -386,7 +462,7 @@
       <div class="head-row">
         <div>
           <h2 class="h1">宇宙建造者</h2>
-          <div class="eyebrow">05 · 把星球一颗颗造出来的人</div>
+          <div class="eyebrow">06 · 把星球一颗颗造出来的人</div>
         </div>
         <div class="head-acts">
           <a class="btn btn-outline" href="https://github.com/Soonkeira/niuniuweb/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">共建指南</a>
@@ -407,6 +483,10 @@
           <div class="bento-kicker">
             <span>星系建造进度 · 欢迎持续接力</span>
             <span class="badge badge-accent" id="claimProgressBadge">-- / 8</span>
+          </div>
+          <div class="v3-claim-ring-wrap">
+            <div class="v3-claim-ring" id="claimRing" role="img" aria-label="星系建造进度"></div>
+            <div class="v3-claim-ring-copy"><b id="claimRingPct">--%</b><span>星球已点亮共建</span></div>
           </div>
           <div class="claim-bar-wrap" aria-hidden="true"><div class="claim-bar-fill" id="claimBarFill" style="width:12.5%"></div></div>
           <div class="claim-roster" id="claimRoster"></div>
@@ -496,5 +576,6 @@
 <script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
 <script defer src="/assets/cosmos.js?v=__V_COSMOS_JS__"></script>
 <script defer src="/assets/home-pro.js?v=__V_HOME_PRO_JS__"></script>
+<script defer src="/assets/home-v3.js?v=__V_HOME_V3_JS__"></script>
 </body>
 </html>

@@ -93,9 +93,20 @@
     if (!nav || !pill || !link) return;
     var r = link.getBoundingClientRect();
     var nr = nav.getBoundingClientRect();
-    pill.style.width = r.width.toFixed(1) + 'px';
-    pill.style.transform = 'translateX(' + (r.left - nr.left).toFixed(1) + 'px)';
+    var next = { x: r.left - nr.left, w: r.width };
+    var prev = pillGeom;
+    pill.style.width = next.w.toFixed(1) + 'px';
+    pill.style.transform = 'translateX(' + next.x.toFixed(1) + 'px)';
+    if (prev && !reduceMotion && pill.animate && (Math.abs(prev.x - next.x) > 1 || Math.abs(prev.w - next.w) > 1)) {
+      pill.animate([
+        { transform: 'translateX(' + prev.x.toFixed(1) + 'px)', width: prev.w.toFixed(1) + 'px' },
+        { transform: 'translateX(' + ((prev.x + next.x) / 2).toFixed(1) + 'px)', width: (Math.max(prev.w, next.w) + Math.min(12, Math.abs(next.x - prev.x) * 0.15)).toFixed(1) + 'px', offset: 0.55 },
+        { transform: 'translateX(' + next.x.toFixed(1) + 'px)', width: next.w.toFixed(1) + 'px' }
+      ], { duration: 340, easing: 'cubic-bezier(.22,.9,.24,1)' });
+    }
+    pillGeom = next;
   }
+  var pillGeom = null;
   function setActive(link) {
     if (!link) return;
     navLinks.forEach(function (x) { x.classList.toggle('is-on', x === link); });
@@ -112,7 +123,7 @@
   window.addEventListener('load', function () { movePill(activeLink); });
 
   if ('IntersectionObserver' in window && navLinks.length) {
-    var secMap = { cosmosStage: 'star', worlds: 'worlds', cinema: 'cinema', builders: 'builders' };
+    var secMap = { cosmosStage: 'star', worlds: 'worlds', wall: 'wall', builders: 'builders' };
     var secObs = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
         if (en.isIntersecting) {
@@ -208,8 +219,7 @@
         var idx = Array.prototype.indexOf.call(parent.children, el);
         el.style.setProperty('--rv-i', String(Math.min(idx, 11)));
       }
-      el.classList.add('rv');
-      if (io) io.observe(el); else el.classList.add('in');
+      el.classList.add('in');
       if (el.classList.contains('poster-card') || el.classList.contains('architect-card')) bindTilt(el);
     });
     markImages(root);
