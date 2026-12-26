@@ -50,7 +50,8 @@
 
 - 豆奶小屋继续使用受控 club frame，新增本机陪伴、小鱼干、房间装饰；不连接牛币账本。在豆奶小屋完成每日签到后，护照弹窗中的「去抽小卡」通过同源 `xiaowei:navigate` 消息跳转至 `#/cards`。
 - 切片标题与信息栏、舞蹈标题、豆奶小屋提示与便利店弹窗、抽卡合成/卡册弹窗及声音工坊动态状态与音序槽位均预留固定高度，避免文案换行导致页面上下弹动。
-- #/voice 是主视图按需加载的同源 JS 模块，不存在独立 HTML / 第三方 iframe。原视频仅外链；离开页面、后台标签页与 pagehide 均停止声音和节拍。CSS/JS 引用使用站点内容哈希，音频使用固定内容版本 `?v=3018bb728d7b`（音频更新时同步更换），导入剪辑只在本机内存。
+- #/voice 是主视图按需加载的同源 JS 模块，不存在独立 HTML / 第三方 iframe；进入路由时并行预载 `voice/style.css` 消除首屏无样式闪烁。原视频仅外链；离开页面、后台标签页与 pagehide 均停止声音和节拍。CSS/JS 引用使用站点内容哈希，音频使用固定内容版本 `?v=3018bb728d7b`（音频更新时同步更换），导入剪辑只在本机内存。
+- 声音工坊采用「同源 `<audio preload="none">` 同步直播 + Web Audio 同步手势解锁 / `audioSession.type='playback'`」双通道播放（无特效原声直接流式播放并绕过 iOS 静音键，特效与混音走 Web Audio 并带 12 秒超时与单段犬吠按需加载），顶部播放器提供醒目主色 `▶ 播放 / ■ 停止` 按钮，每个声音卡片展示 `▶` / 加载 / 播放中状态，移动端首屏紧凑直达声音按键，变声器点击特效卡即刻试听。
 - 保留原声按键、混音、变声、真实犬吠鼓机、匿名听力挑战与消消乐。
 
 首页首张写真由 HTML 响应式预载，轮播使用不超过原图真实分辨率的响应式候选（淘汰反向放大的 `-1440.webp`，高分屏直接加载原生高清原图，避免无意义像素膨胀与显存暴涨），切图逐张错峰解码并在前台空闲时仅低优先级预热下一组；页脚边缘过渡采用按四组写真预计算的静态多段 CSS 渐变，移除运行时 Canvas `getImageData` 同步回读；右图暗度改用不透明度叠加替代 `filter: brightness(.78)`；粉丝投稿图集与内嵌相册在网格按 `thumb_url` / `preview_url` 渲染，点开灯箱后渐进无损升级为完整原图 `image_url`；鼠标星光拖尾改为预渲染离屏贴图以去除每帧 `shadowBlur`，并移除 `#menu` 与 `#viewer::backdrop` 的全屏嵌套 `backdrop-filter`。投稿与内容脚本继续按需加载，前台空闲时预热内容，路由切换仅淡入当前视图。
@@ -58,7 +59,7 @@
 ## 统一主题与暗黑模式
 
 - 全站 11 个视图（主壳 6 页、声音工坊 Shadow DOM、4 个受控内嵌页）共用 `theme.css` 的 `--xwt-*` 语义色板、同心圆角阶梯（`8 / 12 / 16 / 24 / 999px`）与克制毛玻璃材质（仅用于顶栏、菜单、分段胶囊、弹窗与音频控件），并通过 `--sm-*` 映射自动适配 `#/submit` 公共投稿组件，不改动公共 `star-modules.css`。
-- `theme.js` 在 `<head>` 同步初始化，依据 `localStorage['xw.theme']` 与 `prefers-color-scheme` 在首帧前设置 `data-theme` 与随浅/深色同步的 `theme-color`，避免深色模式白屏闪烁；兔耳菜单底栏提供「自动 / 浅色 / 深色」三态切换，并通过同源 `postMessage` 与 `storage` 事件实时同步至内嵌 iframe 与声音工坊。`#/cheer` 保持沉浸式暗底舞台氛围；全站 11 个视图共用统一固定顶栏（桌面居中浮岛 `max-width: 1480px`、`height: 58px`；移动端贴顶安全区实色圆底栏 `height: 54px`，通过语义变量 `--xwr-header-mobile` 在浅/深色与子页路由间零误差适配，规避移动端 WebView 下 `transform`/`backdrop-filter`/`flex body` 固定栏合成重影与顶隙漏字），切页与滚屏均保持零抖动不拉伸；主菜单与顶栏右侧精准对齐，桌面端支持悬停按钮直接展开轻浮层（不锁滚、不跳屏）与点击固定双态，移动端及触控设备保持点击展开抽屉与背景滚动锁定，移动端提示胶囊落位底部安全区且无 `transform`/`backdrop-filter` 重影。
+- `theme.js` 在 `<head>` 同步初始化，依据 `localStorage['xw.theme']` 与 `prefers-color-scheme` 在首帧前设置 `data-theme` 与随浅/深色同步的 `theme-color`，避免深色模式白屏闪烁；兔耳菜单底栏提供「自动 / 浅色 / 深色」三态切换，并通过同源 `postMessage` 与 `storage` 事件实时同步至内嵌 iframe 与声音工坊。`#/cheer` 保持沉浸式暗底舞台氛围；全站 11 个视图共用统一固定顶栏（桌面居中浮岛 `max-width: 1480px`、`height: 58px`；移动端贴顶安全区实色圆底栏 `height: 54px`，通过语义变量 `--xwr-header-mobile` 在浅/深色与子页路由间零误差适配，规避移动端 WebView 下 `transform`/`backdrop-filter`/`flex body` 固定栏合成重影与顶隙漏字），切页与滚屏均保持零抖动不拉伸；主菜单与顶栏右侧精准对齐，桌面端支持悬停按钮直接展开轻浮层（不锁滚、不跳屏）与点击固定双态，移动端及触控设备保持点击展开抽屉与背景滚动锁定，移动端提示胶囊落位底部安全区且无 `transform`/`backdrop-filter` 重影；全站 `theme.css`、剧场草坡热区与声音工坊 Shadow DOM 统一关闭移动端默认 `-webkit-tap-highlight-color` 并为首屏空白投喂区启用 `touch-action: manipulation`（`cursor: pointer` 仅限精确鼠标指针），规避 Android 微信/WebView 点击空白处整屏闪蓝与双击缩放延迟。
 
 ## 失败与空状态及本地验收
 

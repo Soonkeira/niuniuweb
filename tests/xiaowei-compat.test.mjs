@@ -238,6 +238,14 @@ test('rabbit-hole theater & moonlit meadow keep power guards, lossless loading, 
  assert.match(rsJs,/theater\.addEventListener\('click',\s*onTheaterClick\)/);
  assert.match(rsJs,/INTERACTIVE_SEL/);
  assert.match(rsCss,/\.xwr-meadow-canvas\s*\{[^}]*pointer-events:\s*none/);
+ // Android / WeChat WebView tap-highlight suppression across main shell, theater, iframes, and voice shadow DOM
+ assert.match(read('stars/xiaowei/theme.css'),/html\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent/);
+ assert.match(rsCss,/\.xwr-theater\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent/);
+ assert.match(rsCss,/\.xwr-theater\s*\{[^}]*touch-action:\s*manipulation/);
+ assert.match(rsCss,/\.xwr-meadow-hit\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent/);
+ assert.match(rsCss,/\.xwr-meadow-hit\s*\{[^}]*touch-action:\s*manipulation/);
+ assert.match(rsCss,/@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)\s*\{\s*\.xwr-theater,\s*\.xwr-meadow-hit\s*\{\s*cursor:\s*pointer;/);
+ assert.match(read('stars/xiaowei/voice/style.css'),/:host\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent/);
  // Physics regression: dropping 20 carrots across the screen must be eaten cleanly without overshoot deadlock
  {
    const listeners = new Map();
