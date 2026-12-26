@@ -639,7 +639,8 @@ body.home section.xwr-burrow {
   align-items: center;
   padding: 86px 36px clamp(168px, 21vh, 214px);
   overflow: hidden;
-  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   background:
     radial-gradient(ellipse 64% 52% at 54% 42%, var(--xwr-portal-glow) 0%, transparent 72%),
     linear-gradient(180deg, var(--xwr-bg) 0%, var(--xwr-bg-deep) 100%);
@@ -1214,9 +1215,16 @@ body.home section.xwr-burrow {
   bottom: 0;
   height: clamp(168px, 21vh, 214px);
   z-index: 3;
-  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .xwr-theater,
+  .xwr-meadow-hit {
+    cursor: pointer;
+  }
 }
 .xwr-meadow-bar {
   position: absolute;

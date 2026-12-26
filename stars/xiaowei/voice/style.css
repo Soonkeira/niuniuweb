@@ -31,6 +31,7 @@ nav[aria-label="玩法切换"] button{white-space:nowrap}
   --bg:var(--xwt-bg,#faf6f8);
   color:var(--xwt-text,#241b21);
   background:transparent;
+  -webkit-tap-highlight-color:transparent;
 }
 main,.voice-main{
   background:transparent;
@@ -344,4 +345,144 @@ summary{color:var(--xwt-accent);font-weight:600}
   .dog-screen{min-height:104px}
   .pad.builtin{min-height:62px}
   .slot{height:56px}
+}
+
+/* === Play affordance, loading feedback & mobile-first compact layout === */
+.voice-main{transition:opacity .16s ease}
+.portrait-mini{display:none}
+.intro-head{display:block}
+.intro-titles{min-width:0}
+.disc{
+  padding:0;
+  box-shadow:none;
+  flex:none;
+  display:grid;
+  place-items:center;
+}
+.disc:hover:not(:disabled){
+  background:var(--xwt-accent-soft-2);
+  border-color:var(--xwt-accent);
+  color:var(--xwt-accent);
+}
+#deckState{
+  color:var(--xwt-accent);
+  font-size:11px;
+  font-weight:600;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.deck-play{
+  min-width:86px;
+  height:40px;
+  padding:0 16px;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:.03em;
+  white-space:nowrap;
+  flex:none;
+  box-shadow:0 8px 20px -8px var(--xwt-focus);
+}
+.deck-play.is-stop{
+  box-shadow:0 0 0 3px var(--xwt-accent-soft-2);
+}
+#random{
+  background:var(--xwt-accent-soft);
+  border-color:var(--xwt-border-strong);
+  color:var(--xwt-accent);
+  font-weight:600;
+}
+.add-banner{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:9px 12px;
+  margin:0 0 10px;
+  border-radius:var(--xwt-r-sm,12px);
+  background:var(--xwt-accent-soft);
+  border:1px solid var(--xwt-accent);
+  font-size:12px;
+  color:var(--xwt-text);
+}
+.add-banner button{
+  flex:none;
+  padding:5px 11px;
+  font-size:11px;
+  background:var(--xwt-accent);
+  border-color:var(--xwt-accent);
+  color:var(--xwt-accent-ink);
+  font-weight:600;
+}
+.pad{transition:border-color .16s,background .16s,transform .14s}
+.pad-main{box-shadow:none;border-radius:0}
+.pad-main:hover:not(:disabled){color:var(--xwt-text)}
+.pad-main i{
+  background:var(--xwt-accent-soft-2);
+  color:var(--xwt-accent);
+  border:1px solid var(--xwt-border-strong);
+  font:700 13px system-ui,-apple-system,sans-serif;
+  transition:background .16s,color .16s,border-color .16s,transform .16s;
+}
+.pad:hover .pad-main i,
+.pad.active .pad-main i{
+  background:var(--xwt-accent);
+  border-color:var(--xwt-accent);
+  color:var(--xwt-accent-ink);
+}
+.pad.loading{
+  border-color:var(--xwt-accent);
+  background:var(--xwt-accent-soft);
+}
+.pad.loading .pad-main i{
+  background:var(--xwt-accent);
+  border-color:var(--xwt-accent);
+  color:var(--xwt-accent-ink);
+  animation:voicePulse .85s ease-in-out infinite;
+}
+.voice-main.loading .deck-play{
+  animation:voicePulse .85s ease-in-out infinite;
+}
+@keyframes voicePulse{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.62;transform:scale(.96)}
+}
+.beat-top-controls{margin:12px 0 14px}
+@media(max-width:720px){
+  .changer-grid{display:flex;flex-direction:column;gap:14px}
+  .fx-deck{order:-1;padding:14px;gap:10px}
+  .fx-vinyl{width:56px;height:56px}
+  .fx-vinyl span{width:24px;height:24px;font-size:15px}
+}
+@media(max-width:640px){
+  .hero{padding:12px;gap:10px}
+  .portrait{display:none}
+  .intro-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .portrait-mini{
+    display:block;
+    width:56px;
+    height:56px;
+    flex:none;
+    border-radius:14px;
+    overflow:hidden;
+    border:1px solid var(--xwt-border);
+  }
+  .portrait-mini img{
+    display:block;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center 28%;
+  }
+  .intro-titles h1{font-size:23px;margin:0 0 2px;line-height:1.15}
+  .intro-titles p{margin:0;font-size:12px;line-height:1.4}
+  .deck{padding:9px 10px;gap:9px}
+  .disc{width:38px;height:38px;font-size:14px}
+  .deck-play{min-width:78px;height:36px;padding:0 12px;font-size:12.5px}
+  .controls{margin-top:9px;gap:6px}
+  .controls label{margin-left:auto}
+  .source{padding:8px 10px;margin:10px 0;border-radius:var(--xwt-r-md,16px)}
+  .source .confirmed{padding:6px 10px}
+  nav[aria-label="玩法切换"]{margin:0 auto 12px}
+  .pad.builtin .pad-main i{width:28px;height:28px;border-radius:50%;font-size:11px}
 }

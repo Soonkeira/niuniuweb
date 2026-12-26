@@ -11,8 +11,17 @@
     if(!voiceHost)voiceHost=document.createElement('div');
     target.append(voiceHost);
     if(!voiceLoading && !voiceController){
-      const label=document.createElement('p');label.textContent='声音工坊加载中…';target.prepend(label);
+      const label=document.createElement('p');
+      label.className='voice-loading-tip';
+      label.textContent='声音工坊加载中…';
+      target.prepend(label);
       voiceHost.dataset.theme=window.XiaoweiTheme?.getResolved()||'light';
+      const cssHref='/stars/xiaowei/voice/style.css?v='+encodeURIComponent(cssVersion);
+      if(!document.head.querySelector('link[data-voice-preload]')){
+        const pre=document.createElement('link');
+        pre.rel='preload';pre.as='style';pre.href=cssHref;pre.dataset.voicePreload='1';
+        document.head.append(pre);
+      }
       voiceLoading=import('/stars/xiaowei/voice/module.js?v='+encodeURIComponent(version)).then(m=>{voiceController=m.mountVoice(voiceHost,cssVersion);label.remove();}).catch(()=>{label.textContent='声音工坊加载失败，请重新打开。';voiceHost=null;}).finally(()=>{voiceLoading=null;});
     } else if (voiceHost) {
       voiceHost.dataset.theme=window.XiaoweiTheme?.getResolved()||'light';
