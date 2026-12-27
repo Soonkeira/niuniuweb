@@ -64,3 +64,9 @@
 .xwr-letter .xwr-hand { display:block; width:auto; max-width:100%; margin:0 auto; }
 .xwr-letter .xwr-greeting strong {display:block; margin-bottom:3px;}
 .xwr-year span {display:grid; justify-items:center; gap:2px;}
+/* Fixed cover copy uses the same vector handwriting as the paper. */
+.xwr-cover .xwr-greeting { display:grid; justify-items:center; gap:1px; margin-bottom:13px; }
+.xwr-cover .xwr-greeting strong { margin-bottom:0; }
+.xwr-cover .xwr-greeting > svg:last-child { margin-top:1px; }
+.xwr-year { font-family:inherit; }
+.xwr-cover .xwr-envelope { margin:3% auto 3%; }
