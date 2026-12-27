@@ -1,0 +1,66 @@
+.xwr-letter {
+  width:min(470px,94vw,68dvh); max-height:96dvh; margin:auto;
+  padding:0; border:0; border-radius:16px; color:#ffedc7;
+  box-shadow:0 25px 90px #24071080; background:#841123;
+  font-family:"Kaiti SC",KaiTi,"Noto Serif CJK SC",serif;
+}
+.xwr-letter::backdrop { background:rgba(34,9,21,.74); }
+.xwr-letter button { position:static; padding:10px 14px; font:14px/1.4 system-ui,sans-serif; }
+.xwr-letter .xwr-enter { position:absolute; inset:12px 10px auto auto; z-index:2; font-size:12px; }
+.xwr-letter button:focus-visible { outline:1px solid currentColor; outline-offset:-4px; }
+.xwr-cover {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:min(638px,128vw,92dvh); position:relative; isolation:isolate;
+  padding:42px 20px 17px; text-align:center; border-radius:inherit;
+  outline:1px solid #edc18188; outline-offset:-9px;
+  background:radial-gradient(ellipse at 50% 36%,#db523e 0%,#ab1826 49%,#6c071b 100%);
+}
+.xwr-plum { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1; }
+.xwr-year {
+  display:flex; align-items:center; gap:9px; font:italic clamp(34px,10vw,50px)/1 Georgia,serif;
+  color:#ffdea3; text-shadow:0 2px 3px #781228;
+}
+.xwr-year::before,.xwr-year::after { content:''; width:34px; height:1px; background:#ffd49299; }
+.xwr-envelope { width:min(62%,27dvh); margin:4% auto 5%; transform:rotate(-7deg); filter:drop-shadow(0 12px 10px #4d001966); }
+.xwr-envelope svg,.xwr-writing { display:block; width:100%; height:auto; }
+.xwr-greeting { max-width:100%; font-size:clamp(15px,4.4vw,20px); letter-spacing:.06em; line-height:1.55; overflow-wrap:anywhere; }
+.xwr-greeting strong { color:#ffe4ab; font-size:1.15em; }
+.xwr-address {
+  box-sizing:border-box; display:flex; align-items:center; gap:12px; width:min(92%,302px);
+  padding:8px 12px; margin:16px auto; border:1px solid #ffd19e77;
+  border-radius:9px; color:#ffebc7; background:#5c001c42; font:14px system-ui;
+}
+.xwr-address:focus-within { border-color:#ffe5bb; }
+.xwr-address input {
+  flex:1; min-width:0; font:inherit; color:white; background:transparent;
+  padding:3px 0 3px 12px; outline:none; border:0; border-left:1px solid #ffd19e66;
+}
+.xwr-address input::placeholder { color:#ffd6c8b8; font-size:13px; }
+.xwr-letter .xwr-listen {
+  background:linear-gradient(#fff4d6,#f4c889); color:#841221; border-radius:40px;
+  padding:12px 32px; font-weight:700; box-shadow:0 5px 14px #5a051995;
+}
+.xwr-letter .xwr-silent { margin-top:4px; font-size:13px; }
+.xwr-letter.reading { color:#922629; background:#fff1d8; }
+.xwr-letter:not(.reading) .xwr-paper,.xwr-letter.reading .xwr-cover { display:none; }
+.xwr-letter.reading .xwr-enter { inset:16px 10px auto auto; font-size:11px; padding:5px 12px; }
+.xwr-paper-bar { display:flex; align-items:center; justify-content:space-between; padding:6px 16px 10px; }
+.xwr-paper small { font:12px/1.8 system-ui; color:#875146; }
+.xwr-letter .xwr-save { background:#98202b; color:#fff1d8; border-radius:30px; padding:9px 18px; }
+@media(prefers-reduced-motion:no-preference) {
+  .xwr-letter[open] { animation:xwr-unseal .4s ease-out; }
+  .xwr-paper { animation:xwr-unseal .32s ease-out; }
+  .xwr-writing [data-at] { stroke-dasharray:1; stroke-dashoffset:1; }
+  @keyframes xwr-unseal { from { opacity:0; transform:translateY(18px) rotate(-2deg); } }
+}
+.xwr-writing .xwr-nib {
+  pointer-events:none; stroke:#ffc531; stroke-width:5;
+  filter:drop-shadow(0 0 2px #ffb114) drop-shadow(0 0 4px #ffbd4688);
+}
+.xwr-cover [hidden] {display:none!important;}
+.xwr-greeting {margin-bottom:14px;}
+.xwr-loading {padding:18px 0;}
+.xwr-address {margin-top:0;}
+.xwr-letter .xwr-hand { display:block; width:auto; max-width:100%; margin:0 auto; }
+.xwr-letter .xwr-greeting strong {display:block; margin-bottom:3px;}
+.xwr-year span {display:grid; justify-items:center; gap:2px;}
