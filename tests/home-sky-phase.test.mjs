@@ -331,6 +331,8 @@ test('resolveFestival matches Beijing calendar dates across UTC timezone boundar
   assert.equal(resolveFestival(Date.parse('2026-09-24T16:30:00Z')).id, 'midautumn');
   assert.equal(resolveFestival(Date.parse('2026-09-27T16:00:00Z')).id, 'default');
 
+  assert.equal(resolveFestival(Date.parse('2026-12-30T15:59:59Z')).id, 'default');
+  assert.equal(resolveFestival(Date.parse('2026-12-30T16:00:00Z')).id, 'newyear');
   assert.equal(resolveFestival(Date.parse('2026-12-31T16:30:00Z')).id, 'newyear');
   assert.equal(resolveFestival(Date.parse('2027-01-03T15:59:59Z')).id, 'newyear');
   assert.equal(resolveFestival(Date.parse('2027-01-03T16:00:00Z')).id, 'default');
