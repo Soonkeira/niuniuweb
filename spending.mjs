@@ -124,10 +124,24 @@ function isAlwaysDirect(cat, itemId) {
   return cat.directWhitelistIds.has(id);
 }
 
-// 虎牙系统派发盲盒开奖礼物的 pay_id 固定渠道码特征（第 15~16 位为 "00"）
+// 虎牙系统派发盲盒开奖礼物的 pay_id 特征：
+// - 真实 20 位及以上虎牙订单号（前 14 位时间戳 + 第 15~20 位渠道码）：仅 000011（活动开奖/批量结算）
+//   与 000201（盲盒荧光棒）为系统派奖；000001 / 000631 / 002010 为客户端直购渠道。
+// - 兼容 16~19 位短格式（测试夹具）：第 15~16 位为 "00"。
 function isServerPrizePayId(payId) {
   const s = String(payId || '').trim();
-  return s.length >= 16 && s[14] === '0' && s[15] === '0';
+  if (s.length < 16 || s[14] !== '0' || s[15] !== '0') return false;
+  if (s.length >= 20 && /^\d{14}/.test(s)) {
+    const mid6 = s.slice(14, 20);
+    return mid6 === '000011' || mid6 === '000201';
+  }
+  return true;
+}
+
+// 明确为虎牙活动盲盒系统派奖（含延迟领取/批量结算/跨零点结算，如贵族水晶批量派奖 奔驰大G 等）
+function isSystemBatchPrizePayId(payId) {
+  const s = String(payId || '').trim();
+  return s.length >= 20 && /^\d{14}000011/.test(s);
 }
 
 /**
@@ -215,39 +229,44 @@ function ticketActivity(cat, itemId, name, autoTickets) {
 }
 
 function classifyGifts(rows, cat, autoTickets, globalPayments) {
-  // 第一遍：找出全部门票事件（配置表 + 动态识别），按 room_id -> uid 建时间索引，并建 pay_id -> activityId 映射
+  // 第一遍：找出全部门票事件（配置表 + 动态识别）及专属奖品事件，按 room_id -> uid 建时间索引，并建 pay_id -> activityId 映射
   const ticketsByRoomUser = new Map(); // rid -> Map<uid, Ticket[]>
+  const exclPrizesByRoomUser = new Map(); // rid -> Map<uid, { ts, actId }[]>
   const ticketByPayId = globalPayments || new Map();
   const initialKind = new Array(rows.length);
+
+  function pushRoomUserEvent(indexMap, rid, uid, entry) {
+    if (!uid) return;
+    let uMap = indexMap.get(rid);
+    if (!uMap) {
+      uMap = new Map();
+      indexMap.set(rid, uMap);
+    }
+    let arr = uMap.get(uid);
+    if (!arr) {
+      arr = [];
+      uMap.set(uid, arr);
+    }
+    arr.push(entry);
+  }
 
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     const itemId = num(r.item_id);
     const name = String(r.item_name || '').trim();
+    const uid = String(r.uid || '');
+    const rid = String(r.room_id || '');
     const tAct = ticketActivity(cat, itemId, name, autoTickets);
     if (tAct) {
       initialKind[i] = { role: 'ticket', actId: tAct, actName: autoTickets.get(itemId) || '' };
-      const uid = String(r.uid || '');
-      if (uid) {
-        const rid = String(r.room_id || '');
-        let uMap = ticketsByRoomUser.get(rid);
-        if (!uMap) {
-          uMap = new Map();
-          ticketsByRoomUser.set(rid, uMap);
-        }
-        let arr = uMap.get(uid);
-        if (!arr) {
-          arr = [];
-          uMap.set(uid, arr);
-        }
-        arr.push({ ts: num(r.ts), actId: tAct, actName: autoTickets.get(itemId) || '' });
-      }
+      pushRoomUserEvent(ticketsByRoomUser, rid, uid, { ts: num(r.ts), actId: tAct, actName: autoTickets.get(itemId) || '' });
       const pid = String(r.pay_id || '').trim();
       if (pid && !globalPayments) ticketByPayId.set(pid, tAct);
     } else {
       const eAct = cat.exclById.get(itemId) || cat.exclByName.get(name) || null;
       if (eAct) {
         initialKind[i] = { role: 'exclusive_prize', actId: eAct };
+        pushRoomUserEvent(exclPrizesByRoomUser, rid, uid, { ts: num(r.ts), actId: eAct });
       } else {
         const cAct = cat.compById.get(itemId) || cat.compByName.get(name) || null;
         if (cAct) initialKind[i] = { role: 'companion_prize', actId: cAct };
@@ -256,16 +275,18 @@ function classifyGifts(rows, cat, autoTickets, globalPayments) {
     }
   }
 
-  // 对每个 room -> uid 的门票时间数组排序以便二分查找
-  for (const uMap of ticketsByRoomUser.values()) {
-    for (const arr of uMap.values()) {
-      arr.sort((a, b) => a.ts - b.ts);
+  // 对每个 room -> uid 的时间数组排序以便二分查找
+  for (const indexMap of [ticketsByRoomUser, exclPrizesByRoomUser]) {
+    for (const uMap of indexMap.values()) {
+      for (const arr of uMap.values()) {
+        arr.sort((a, b) => a.ts - b.ts);
+      }
     }
   }
 
-  function findNearbyTicket(uid, rid, ts, maxWinMs, requiredActId, maxAfterMs = maxWinMs) {
+  function findNearbyEvent(indexMap, uid, rid, ts, maxWinMs, requiredActId, maxAfterMs = maxWinMs) {
     if (!uid) return null;
-    const uMap = ticketsByRoomUser.get(rid);
+    const uMap = indexMap.get(rid);
     if (!uMap) return null;
     const arr = uMap.get(uid);
     if (!arr || !arr.length) return null;
@@ -320,9 +341,12 @@ function classifyGifts(rows, cat, autoTickets, globalPayments) {
       const maxAfterMs = num(r.item_id) < 0 ? Math.min(cat.windowMs, 1000) : cat.windowMs;
       const nearAct = samePayAct === meta.actId
         ? meta.actId
-        : findNearbyTicket(uid, rid, ts, cat.windowMs, meta.actId, maxAfterMs);
+        : findNearbyEvent(ticketsByRoomUser, uid, rid, ts, cat.windowMs, meta.actId, maxAfterMs);
       if (nearAct) {
         out[i] = { row: r, kind: 'prize', activityId: nearAct, spendFen: 0, outputFen: fen };
+      } else if (fen > 0 && num(r.item_id) > 0 && isSystemBatchPrizePayId(pid)) {
+        const batchAct = findNearbyEvent(exclPrizesByRoomUser, uid, rid, ts, 1500, null, 1500) || meta.actId;
+        out[i] = { row: r, kind: 'prize', activityId: batchAct, spendFen: 0, outputFen: fen };
       } else {
         // 单独直刷的伴生小礼物：消费 = 产出，盈亏 = 0
         out[i] = { row: r, kind: 'direct', activityId: null, spendFen: fen, outputFen: fen };
@@ -330,22 +354,28 @@ function classifyGifts(rows, cat, autoTickets, globalPayments) {
       continue;
     }
     // 未知付费礼物：
-    // 1) 虎牙系统派奖（code=00）且 item_id > 0 时，即使命中直刷白名单（如糖果空投开出荧光棒 20206）也允许配对临近门票；
-    // 2) 非基础直刷白名单在 ±1.5s 内同人同房有门票（或同 pay_id）时，自动归为该门票开奖产出；
-    // 3) 手动非 "00" 白名单礼物及 item_id < 0 合成道具不进入未知兜底配对。
+    // 1) 虎牙系统派奖（000011 / 000201）且 item_id > 0 时，优先配对临近门票（即使命中直刷白名单如盲盒荧光棒）；
+    // 2) 若明确为系统批量派奖（000011）且非固定直刷道具（排除 >=30000000 定制礼物及白名单），即使超出 5s 窗口
+    //    也归为奖品产出（spendFen = 0），优先借同批次 ±1.5s 内的专属奖品归入同一活动；
+    // 3) 非系统派奖的未知非白名单道具仅在门票之后 1.5s（及乱序先到 ≤300ms）内配对，防止先买未收录门票被后一张门票反向吞并。
     const itemId = num(r.item_id);
     const serverPrize = isServerPrizePayId(pid);
     if (fen > 0 && itemId > 0 && serverPrize) {
       const samePayAct = pid ? ticketByPayId.get(pid) : null;
-      const nearAct = samePayAct || findNearbyTicket(uid, rid, ts, cat.windowMs, null, Math.min(cat.windowMs, 1000));
+      const nearAct = samePayAct || findNearbyEvent(ticketsByRoomUser, uid, rid, ts, cat.windowMs, null, Math.min(cat.windowMs, 1000));
       if (nearAct) {
         const autoNm = nearAct.startsWith('auto:') ? (autoTickets.get(Number(nearAct.slice(5))) || '') : '';
         out[i] = { row: r, kind: 'prize', activityId: nearAct, activityName: autoNm, spendFen: 0, outputFen: fen };
         continue;
       }
+      if (isSystemBatchPrizePayId(pid) && !isAlwaysDirect(cat, itemId)) {
+        const batchAct = findNearbyEvent(exclPrizesByRoomUser, uid, rid, ts, 1500, null, 1500);
+        out[i] = { row: r, kind: 'prize', activityId: batchAct || null, activityName: '', spendFen: 0, outputFen: fen };
+        continue;
+      }
     } else if (fen > 0 && !isAlwaysDirect(cat, itemId)) {
       const samePayAct = pid ? ticketByPayId.get(pid) : null;
-      const nearAct = samePayAct || findNearbyTicket(uid, rid, ts, cat.autoPairWindowMs, null);
+      const nearAct = samePayAct || findNearbyEvent(ticketsByRoomUser, uid, rid, ts, cat.autoPairWindowMs, null, Math.min(cat.autoPairWindowMs, 300));
       if (nearAct) {
         const autoNm = nearAct.startsWith('auto:') ? (autoTickets.get(Number(nearAct.slice(5))) || '') : '';
         out[i] = { row: r, kind: 'prize', activityId: nearAct, activityName: autoNm, spendFen: 0, outputFen: fen };

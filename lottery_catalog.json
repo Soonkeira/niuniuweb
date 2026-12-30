@@ -84,8 +84,8 @@
       "desc": "小紫本魔法抽奖活动",
       "ticket_ids": [22263],
       "ticket_names": ["小紫本"],
-      "exclusive_prize_ids": [],
-      "exclusive_prize_names": [],
+      "exclusive_prize_ids": [22267, 22269],
+      "exclusive_prize_names": ["诸神之盾", "天神权杖"],
       "companion_prize_ids": [22265],
       "companion_prize_names": ["魔法指环"]
     },
@@ -95,8 +95,8 @@
       "desc": "浪漫邀约活动盲盒",
       "ticket_ids": [23787],
       "ticket_names": ["浪漫邀约"],
-      "exclusive_prize_ids": [23795, 23797],
-      "exclusive_prize_names": ["专属纪念", "为你定格"],
+      "exclusive_prize_ids": [23795, 23797, 23799],
+      "exclusive_prize_names": ["专属纪念", "为你定格", "心动合影"],
       "companion_prize_ids": [23793],
       "companion_prize_names": ["巧克力"]
     },
@@ -154,6 +154,28 @@
       "exclusive_prize_names": [],
       "companion_prize_ids": [],
       "companion_prize_names": []
+    },
+    {
+      "id": "chaofen",
+      "name": "超粉扭蛋",
+      "desc": "超粉扭蛋盲盒活动",
+      "ticket_ids": [21499],
+      "ticket_names": ["超粉扭蛋"],
+      "exclusive_prize_ids": [23019, 23021, 23023],
+      "exclusive_prize_names": ["银河瓶", "小飞碟", "星球坠落"],
+      "companion_prize_ids": [20905],
+      "companion_prize_names": ["冰淇淋"]
+    },
+    {
+      "id": "jingxilihua",
+      "name": "惊喜礼花",
+      "desc": "惊喜礼花跨年暖冬盲盒活动",
+      "ticket_ids": [34197],
+      "ticket_names": ["惊喜礼花"],
+      "exclusive_prize_ids": [34199, 34201, 34203, 34207],
+      "exclusive_prize_names": ["暖意升空", "暖冬邀请函", "翻开璀璨新年", "暖冬之约"],
+      "companion_prize_ids": [23667],
+      "companion_prize_names": ["冬日奶茶"]
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   aggregateConsumerDetail,
   attributeGifts,
   buildConsumersBase,
+  buildConsumersFromBatches,
   calculateGuardBilling,
   computeRoomOutputMap,
   loadLotteryCatalog,
@@ -660,4 +661,81 @@ test('collector.mjs startup closeOrphanedLiveSessions closes inactive rooms usin
   assert.match(runs[0].sql, /live_sessions\.start_ts/);
   assert.match(runs[0].sql, /NOT \(live_sessions\.room_id = ANY\(\?::text\[\]\)\)/);
   assert.deepEqual(runs[0].params, [['10188', '485503']]);
+});
+
+test('delayed 000011 system batch prizes (奔驰大G 20919) and 超粉扭蛋 (21499) match exact user spend/output while direct 20919 and 000001 web purchases stay direct', async () => {
+  const T0 = Date.parse('2026-12-31T00:07:42.333+08:00');
+  const rows = [
+    // 超粉扭蛋 bought 1.32s before 贵族水晶 -> must stay ticket, never swallowed backwards as guizu prize
+    { id: 1, ts: T0, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 21499, item_name: '超粉扭蛋', count: 1, amount_fen: 100, pay_id: '20261231000741020011RE1BA' },
+    { id: 2, ts: T0 + 1322, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 23097, item_name: '贵族水晶', count: 16, amount_fen: 1600, pay_id: '20261231000743020011HERAA' },
+    { id: 3, ts: T0 + 16751, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 21499, item_name: '超粉扭蛋', count: 1, amount_fen: 100, pay_id: '20261231000758020011YCUBA' },
+    { id: 4, ts: T0 + 306966, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 23097, item_name: '贵族水晶', count: 90, amount_fen: 9000, pay_id: '202612310012480900113CCBA' },
+    { id: 5, ts: T0 + 307100, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 21105, item_name: '棒棒糖', count: 273, amount_fen: 2730, pay_id: '20261231001248000011JFKBA' },
+    // 209.8s later: batch settlement of 4 guizu system prizes (all 000011 at identical ms)
+    { id: 6, ts: T0 + 516736, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 20343, item_name: '贵族宝剑', count: 58, amount_fen: 580, pay_id: '202612310016180000114CQBA' },
+    { id: 7, ts: T0 + 516736, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 20345, item_name: '贵族皇冠', count: 6, amount_fen: 39600, pay_id: '202612310016180000114CRBA' },
+    { id: 8, ts: T0 + 516736, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 20919, item_name: '奔驰大G', count: 4, amount_fen: 355200, pay_id: '202612310016180000114CTBA' },
+    { id: 9, ts: T0 + 516736, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 20837, item_name: '科技血瓶', count: 7, amount_fen: 4620, pay_id: '202612310016180000114CSBA' },
+    { id: 10, ts: T0 + 1533522, room_id: '25294100', uid: 'u_koala', nick: '邪恶考拉', item_id: 20114, item_name: '小月亮', count: 1, amount_fen: 10, pay_id: '20261231003315020011RESAA' },
+  ];
+
+  const attributed = attributeGifts(rows);
+  assert.equal(attributed[0].kind, 'ticket');
+  assert.equal(attributed[0].activityId, 'chaofen');
+  assert.equal(attributed[2].kind, 'ticket');
+  assert.equal(attributed[7].kind, 'prize');
+  assert.equal(attributed[7].activityId, 'guizu');
+  assert.equal(attributed[7].spendFen, 0);
+  assert.equal(attributed[7].outputFen, 355200);
+
+  const detail = aggregateConsumerDetail(rows);
+  assert.equal(detail.summary.spend, 108.1);
+  assert.equal(detail.summary.output, 4027.4);
+  assert.equal(detail.summary.pnl, 3919.3);
+  assert.equal(detail.summary.ticket_spend, 108);
+  assert.equal(detail.summary.prize_output, 4027.3);
+
+  const guizuRoi = detail.ticket_roi.find((x) => x.id === 'guizu');
+  assert.ok(guizuRoi);
+  assert.equal(guizuRoi.spend, 106);
+  assert.equal(guizuRoi.output, 4027.3);
+
+  // Streaming batch parity for delayed batch prizes
+  const opts = { windowFrom: T0 - 1000, windowTo: T0 + 2000000, normalizeAvatar: (v) => v || '', onLimit: () => { throw new Error('limit'); } };
+  const expected = buildConsumersBase(rows, opts);
+  for (const size of [1, 2, 5]) {
+    async function* batches() {
+      for (let i = 0; i < rows.length; i += size) yield structuredClone(rows.slice(i, i + size));
+    }
+    const actual = (await buildConsumersFromBatches(batches, opts)).finish();
+    assert.deepEqual(actual, expected);
+  }
+
+  // Edge cases: direct 20919 (030011), PC-web direct 000001, custom gift >=30000000 (000011), and solo delayed 000011 prize
+  const edgeRows = [
+    { id: 101, ts: BASE_TS, room_id: '25294100', uid: 'u_edge', item_id: 20919, item_name: '奔驰大G', count: 1, amount_fen: 88800, pay_id: '202612241203280300117DUAA' },
+    { id: 102, ts: BASE_TS + 10000, room_id: '25294100', uid: 'u_edge', item_id: 23097, item_name: '贵族水晶', count: 1, amount_fen: 100, pay_id: '202612310028370000018DAAA' },
+    { id: 103, ts: BASE_TS + 10200, room_id: '25294100', uid: 'u_edge', item_id: 20114, item_name: '小月亮', count: 1, amount_fen: 10, pay_id: '202612310028370000019EAAA' },
+    { id: 104, ts: BASE_TS + 20000, room_id: '25294100', uid: 'u_edge', item_id: 30012345, item_name: '定制直刷', count: 1, amount_fen: 5200, pay_id: '20261231002847000011ABCDA' },
+    { id: 105, ts: BASE_TS + 200000, room_id: '25294100', uid: 'u_edge', item_id: 20919, item_name: '奔驰大G', count: 4, amount_fen: 355200, pay_id: '20261231003147000011SOLOA' },
+    { id: 106, ts: BASE_TS + 250000, room_id: '25294100', uid: 'u_edge', item_id: 34197, item_name: '惊喜礼花', count: 1, amount_fen: 100, pay_id: '20261231005003030011AAAAB' },
+    { id: 107, ts: BASE_TS + 250230, room_id: '25294100', uid: 'u_edge', item_id: 23667, item_name: '冬日奶茶', count: 11, amount_fen: 110, pay_id: '20261231005003000011AAAAC' },
+    { id: 108, ts: BASE_TS + 300000, room_id: '25294100', uid: 'u_edge', item_id: 34207, item_name: '暖冬之约', count: 1, amount_fen: 100000, pay_id: '20261231005053000011AAAAD' },
+  ];
+  const edgeAttr = attributeGifts(edgeRows);
+  assert.equal(edgeAttr[0].kind, 'direct', 'direct 030011 奔驰大G stays direct');
+  assert.equal(edgeAttr[0].spendFen, 88800);
+  assert.equal(edgeAttr[1].kind, 'ticket', '000001 web-purchased 贵族水晶 stays ticket');
+  assert.equal(edgeAttr[2].kind, 'direct', '000001 web-purchased 小月亮 stays direct even within 5s of ticket');
+  assert.equal(edgeAttr[3].kind, 'direct', 'streamer custom gift >=30000000 stays direct');
+  assert.equal(edgeAttr[4].kind, 'prize', 'solo delayed 000011 奔驰大G is attributed as prize with 0 spend');
+  assert.equal(edgeAttr[4].spendFen, 0);
+  assert.equal(edgeAttr[4].outputFen, 355200);
+  assert.equal(edgeAttr[5].kind, 'ticket', '惊喜礼花 (34197) is cataloged ticket');
+  assert.equal(edgeAttr[5].activityId, 'jingxilihua');
+  assert.equal(edgeAttr[6].kind, 'prize', '冬日奶茶 (23667) pairs with 惊喜礼花');
+  assert.equal(edgeAttr[6].activityId, 'jingxilihua');
+  assert.equal(edgeAttr[7].kind, 'prize', '暖冬之约 (34207) is exclusive prize of 惊喜礼花');
+  assert.equal(edgeAttr[7].activityId, 'jingxilihua');
 });
