@@ -1492,13 +1492,15 @@
       const source = document.createElement('source');
       source.src = asset(INTRO_FILM.video);
       source.type = 'video/mp4';
-      video.appendChild(source);
-      video.addEventListener('error', () => {
+      const onIntroError = () => {
         if (!introStage || introVideoEl !== video) return;
         teardownIntroVideo();
         introStage.innerHTML = '<div class="xwr-intro-error"><p>导览短片暂时加载失败，请检查网络后重试。</p><button class="xwr-btn xwr-btn-primary" type="button" data-retry-intro>重试播放</button></div>';
         introStage.querySelector('[data-retry-intro]')?.addEventListener('click', mountIntroPlayer, { once: true });
-      });
+      };
+      source.addEventListener('error', onIntroError);
+      video.appendChild(source);
+      video.addEventListener('error', onIntroError);
       introStage.appendChild(video);
       introVideoEl = video;
       const playPromise = video.play?.();

@@ -196,6 +196,10 @@
   font-size: 13px;
 }
 
+.xwp-mobile-dialog a {
+  margin-top: 0;
+}
+
 .xwp-mobile-dialog a.xwp-btn {
   width: 100%;
   padding: 10px 16px;

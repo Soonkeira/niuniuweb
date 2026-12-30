@@ -1120,7 +1120,14 @@ test('homepage intro video has dual non-auto-popup entries, hashed lightweight a
  (docListeners.visibilitychange||[]).forEach(fn=>fn());
  assert.equal(createdVideo.pauseCount,1,'pauses video when document becomes hidden');
 
- // Unmount -> closes dialog and unloads video decoder
+ // Source-level network error (non-bubbling in HTML5) -> renders retry UI
+ createdVideo.children[0].dispatch('error');
+ assert.match(stageEl.innerHTML,/data-retry-intro/,'source error renders retry UI');
+
+ // Re-open and unmount -> closes dialog and unloads video decoder
+ createdVideo=null;
+ heroBtn.dispatch('click');
+ assert.ok(createdVideo);
  stage.unmount();
  assert.equal(dialogEl.open,false,'closes dialog on unmount');
  assert.ok(createdVideo.loadCount>=1,'unloads media source on teardown');
