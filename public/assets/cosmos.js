@@ -111,7 +111,7 @@
   };
 
   var FESTIVAL_CALENDAR = [
-    { id: 'newyear', kind: 'mmdd', ranges: [['01-01', '01-03']] },
+    { id: 'newyear', kind: 'mmdd', ranges: [['12-31', '12-31'], ['01-01', '01-03']] },
     {
       id: 'spring',
       kind: 'ymd',

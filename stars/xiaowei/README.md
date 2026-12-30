@@ -5,11 +5,11 @@
 ## 页面文件
 
 - `index.html`、`theme.css`、`theme.js`、`style.css`、`fusion-menu.css`、`rabbit-stage.css`、`rabbit-stage.js`、`app.js` 负责新版「0609 双面兔子洞剧场 × 月光胡萝卜草坡 × 日光/暖灯兔窝客厅」首页、统一浅/深色液态玫瑰雾主题（与白兔昼 / 黑兔夜双面舞台及日夜客厅联动）、兔形玻璃菜单、实时直播状态、精选切片/留言及内嵌页切换。
-- `pet-download.js`、`pet-download.css` 负责 `#/pet` 软软桌面宠物下载专页（按需加载，不增加首屏资源开销），包含可交互微型桌面预览窗（三形态切换、摸摸/拍爪模拟、全屏退让模拟）、设备平台识别与 4 平台安装包指引；下载入口统一指向永久蓝奏云文件夹外链（提取码 `0609`，支持一键复制并跳转），后续更新安装包只需替换文件夹内文件，无需重新发布网站。
+- `pet-download.js`、`pet-download.css` 负责 `#/pet` 软软桌面宠物下载专页（按需加载，不增加首屏资源开销），包含可交互微型桌面预览窗（三形态切换、摸摸/拍爪模拟、全屏退让模拟）、设备平台识别（含 iPadOS 触控平板识别）与 4 平台安装包指引；桌面端下载入口统一指向永久蓝奏云文件夹外链（提取码 `0609`，支持一键复制并跳转），后续更新安装包只需替换文件夹内文件，无需重新发布网站；手机/平板访问时首页入口明确标注「桌面宠物 · 仅电脑」，专页顶部展示电脑端安装提醒并切换主按钮为「复制电脑下载链接与提取码 0609」，点击安装包卡片外链时触发原生确认弹窗拦截误下并引导复制链接发给电脑或体验 `#/club` 网页版软软（亦保留「手机转存仍打开蓝奏云」路径）。
 - `photo-manifest.js`、`photo-quality.js` 负责小唯写真与图库的分级响应式缩略图、取消陈旧滑动加载及按需解码（不再首屏全量预载全部大图）。
 - `legacy/`（`app.js`、`cloud-save.js`、`style.css`、`session.js`、`universe.js`、`universe.css`）配合服务端受控模板 `public/xiaowei-frame.html` 提供双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与 609 应援现场（通过 `/stars/xiaowei/legacy/index.html?mode=<cards|cheer|club|wall>&v=20261221-xw5` 白名单路由承载）。
   > 维护注意：`stars/xiaowei/app.js`、`public/xiaowei-frame.html` 与 `server.mjs` 的 `xwFrames` 当前共享固定版本参数 `20261221-xw5`；主站已递归扫描分站文件，但内嵌模板仍采用固定白名单。不要改白名单 URL。修改内嵌资源时只更新受控模板的对应资源内容摘要版本，保持旧框架 URL 兼容。
-- `assets/` 存放小唯写真（含分级 WebP 缩略图）、软软形象、软软原声短片（H.264）与界面子集字体（许可见 `assets/OFL-*.txt`）。站内切片通过同源 `/api/bili-cover` 缓存代理获取原视频封面，失败展示标题占位，不直连外部图床。切片视频继续使用外链。
+- `assets/` 存放小唯写真（含分级 WebP 缩略图）、软软形象、软软原声短片（H.264）、64 秒独立站官方导览短片（`intro-film-02832f425d32.mp4`，720p H.264 + AAC + `faststart` 约 5.1 MB，配 `intro-cover-e0132f4d6cfb.webp` 约 86 KB）与界面子集字体（许可见 `assets/OFL-*.txt`）。导览片配乐为本地合成原创钢琴弦乐（无商用版权音轨），空镜与实拍融合自制画面及本目录已有共建素材，尾镜寄语沿用同源 `xiaowei_v4_C_ref2_e8` 粉丝共建语音模型。站内切片通过同源 `/api/bili-cover` 缓存代理获取原视频封面，失败展示标题占位，不直连外部图床。切片视频继续使用外链。
 
 ## 2027 新年贺卡
 
@@ -72,7 +72,7 @@
 ## 失败与空状态及本地验收
 
 - **失败与空状态**：`GET /api/cosmos/star/xiaowei` 超时或异常时保留本地 `source-content.js` 切片与来信数据，直播徽标显示「直播状态暂未同步」；同源 `/api/bili-cover` 失败时显示 `.original-cover-missing` 标题占位，不降级直连 `*.hdslb.com`；图集某分类为空时展示「暂无图片」提示；内嵌帧加载超时或失败时回退原路由并弹出提示。
-- **0609 双面兔子洞剧场与日夜兔窝客厅**：首屏以「大画幅兔耳穹顶主画框 + 怀表幕绳」为核心交互，拉动怀表幕绳或点击镜面翻牌触发圆形兔洞虹膜转场并联动 `window.XiaoweiTheme` 在「白兔昼面（`light`）」与「黑兔夜面（`dark`）」间同步切换全站外观；PC 宽屏（`1480px~1500px` 舞台）在中央放大主画框旁同步呈现 2 幅错落拱形陪展写真（窄桌面展示 1 幅，移动端自动收纳），点击即可切进中央主展并与底部 4 格胶片控制条、`#viewer` 无损大图灯箱实时联动；首屏底部直接融合互动兔兔草坡（随昼夜切换柔粉糖霜山坡与夜色月光山坡，无需下滚即可在首屏看到 3 只弹跳小兔，点击首屏任意空白区域、草坡或底部胶囊即可从点击位置掉落胡萝卜并吸引小兔奔赴进食与弹出小唯弹幕气泡，带 `IntersectionObserver`、`ResizeObserver`、`document.hidden` 与 `prefers-reduced-motion` 停帧守卫，并与下方客厅底色无缝衔接）；下方 6 间拱室客厅随浅/深色自动切换「日光兔窝（奶油玫瑰拱室）」与「地下暖灯兔窝（深梅丝绒暖灯）」，同步更新文案、侧边社交条与共建页脚，承接真实热门切片（同源 `/api/bili-cover`）、精选认证豆奶来信、本机 69 小卡收集进度与软软小鱼干进度，并直达全部 11 个子路由。
+- **0609 双面兔子洞剧场与日夜兔窝客厅**：首屏以「大画幅兔耳穹顶主画框 + 怀表幕绳」为核心交互，拉动怀表幕绳或点击镜面翻牌触发圆形兔洞虹膜转场并联动 `window.XiaoweiTheme` 在「白兔昼面（`light`）」与「黑兔夜面（`dark`）」间同步切换全站外观；首屏操作区与下滑后的兔窝客厅顶部均提供「64 秒独立站导览短片」入口（客厅顶部配 16:9 封面海报卡），**绝不自动弹窗、首屏零视频预载**，仅在用户主动点击后于原生 `<dialog id="xwrIntroDialog">` 影院灯箱内按需挂载 `<video preload="metadata">` 同源流式播放，切后台自动暂停、关闭/切路由/离开页面立即停止并卸载解码器，加载失败显示友好重试提示；PC 宽屏（`1480px~1500px` 舞台）在中央放大主画框旁同步呈现 2 幅错落拱形陪展写真（窄桌面展示 1 幅，移动端自动收纳），点击即可切进中央主展并与底部 4 格胶片控制条、`#viewer` 无损大图灯箱实时联动；首屏底部直接融合互动兔兔草坡（随昼夜切换柔粉糖霜山坡与夜色月光山坡，无需下滚即可在首屏看到 3 只弹跳小兔，点击首屏任意空白区域、草坡或底部胶囊即可从点击位置掉落胡萝卜并吸引小兔奔赴进食与弹出小唯弹幕气泡，带 `IntersectionObserver`、`ResizeObserver`、`document.hidden` 与 `prefers-reduced-motion` 停帧守卫，并与下方客厅底色无缝衔接）；下方 6 间拱室客厅随浅/深色自动切换「日光兔窝（奶油玫瑰拱室）」与「地下暖灯兔窝（深梅丝绒暖灯）」，同步更新文案、侧边社交条与共建页脚，承接真实热门切片（同源 `/api/bili-cover`）、精选认证豆奶来信、本机 69 小卡收集进度与软软小鱼干进度，并直达全部 11 个子路由。
 - **自动化验证**：在仓库根目录运行：
   - `node --check stars/xiaowei/app.js stars/xiaowei/pet-download.js stars/xiaowei/rabbit-stage.js stars/xiaowei/photo-quality.js stars/xiaowei/theme.js stars/xiaowei/legacy/cloud-save.js stars/xiaowei/legacy/app.js stars/xiaowei/legacy/universe.js stars/xiaowei/legacy/embed.js stars/xiaowei/legacy/cozy-home.js stars/xiaowei/voice/module.js`
   - `node --test tests/xiaowei-compat.test.mjs tests/xiaowei-voice-review.test.mjs`

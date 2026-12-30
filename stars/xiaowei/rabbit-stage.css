@@ -922,6 +922,21 @@ body.home section.xwr-burrow {
   border-color: var(--xwr-accent);
   color: #ffffff;
 }
+.xwr-pet-label-mob { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .xwr-pet-label-pc { display: none; }
+  .xwr-pet-label-mob { display: inline; }
+}
+.xwr-btn-intro {
+  background: var(--xwr-accent-soft);
+  color: var(--xwr-accent);
+  border: 1px solid var(--xwr-accent-ring);
+}
+.xwr-btn-intro:hover {
+  background: var(--xwr-accent);
+  border-color: var(--xwr-accent);
+  color: #ffffff;
+}
 .xwr-chip-pet {
   background: var(--xwr-gold-soft) !important;
   border-color: var(--xwr-gold) !important;
@@ -1501,9 +1516,233 @@ body.home section.xwr-burrow {
   border-color: var(--xwr-burrow-border-hover);
   box-shadow: var(--xwr-burrow-shadow-hover);
 }
+.xwr-span-12 { grid-column: span 12; }
 .xwr-span-7 { grid-column: span 7; }
 .xwr-span-5 { grid-column: span 5; }
 .xwr-span-6 { grid-column: span 6; }
+
+/* 客厅顶部：0609 站内导览放映卡（全宽双栏，不自动弹窗，点击呼出原生观影灯箱） */
+.xwr-intro-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 20px 22px;
+}
+.xwr-intro-poster {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 1px solid var(--xwr-burrow-border);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #140c1a;
+  cursor: pointer;
+  box-shadow: 0 18px 42px -18px rgba(18, 8, 28, 0.52);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.28s ease;
+}
+.xwr-intro-poster:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+  border-color: var(--xwr-accent);
+  box-shadow: 0 24px 52px -18px rgba(212, 82, 134, 0.34);
+}
+.xwr-intro-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.xwr-intro-poster:hover img {
+  transform: scale(1.03);
+}
+.xwr-intro-poster-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(16, 8, 24, 0.08) 0%, rgba(12, 6, 18, 0.34) 100%);
+  pointer-events: none;
+}
+.xwr-intro-poster-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 12, 28, 0.72);
+  border: 1.5px solid rgba(255, 232, 242, 0.62);
+  color: #fff8fb;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 0 28px rgba(240, 138, 177, 0.35);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease;
+}
+.xwr-intro-poster-play svg {
+  width: 24px;
+  height: 24px;
+  margin-left: 3px;
+}
+.xwr-intro-poster:hover .xwr-intro-poster-play {
+  transform: translate(-50%, -50%) scale(1.08);
+  background: var(--xwr-accent);
+  border-color: rgba(255, 244, 249, 0.9);
+}
+.xwr-intro-poster-badge {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(16, 9, 22, 0.78);
+  border: 1px solid rgba(255, 230, 242, 0.28);
+  font-family: Montserrat, "PingFang SC", sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #fff6fa;
+}
+.xwr-intro-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+}
+.xwr-intro-meta {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--xwr-burrow-ink-2);
+  white-space: nowrap;
+}
+.xwr-intro-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+}
+.xwr-intro-play-btn {
+  cursor: pointer;
+}
+
+/* 原生导览片影院灯箱（零 ::backdrop 模糊，切页/关闭自动卸载解码器） */
+.xwr-intro-dialog {
+  width: min(1040px, calc(100vw - 28px));
+  max-width: 1040px;
+  margin: auto;
+  padding: 0;
+  border: 1px solid rgba(255, 226, 240, 0.22);
+  border-radius: 24px;
+  background: #140d1a;
+  color: #fff7fa;
+  box-shadow: 0 36px 96px rgba(0, 0, 0, 0.76);
+  overflow: hidden;
+}
+.xwr-intro-dialog::backdrop {
+  background: rgba(9, 5, 13, 0.86);
+}
+.xwr-intro-shell {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 14px;
+  gap: 12px;
+}
+.xwr-intro-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.xwr-intro-bar-copy small {
+  display: block;
+  font-family: Montserrat, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: #ecc898;
+  margin-bottom: 2px;
+}
+.xwr-intro-bar-copy strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #fff8fb;
+}
+.xwr-intro-dialog button {
+  position: static;
+  top: auto;
+  right: auto;
+  left: auto;
+  bottom: auto;
+  padding: 0;
+  font-size: inherit;
+}
+.xwr-intro-dialog .xwr-intro-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 226, 240, 0.28);
+  background: rgba(255, 255, 255, 0.10);
+  color: #fff8fb;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.xwr-intro-dialog .xwr-intro-close:hover {
+  opacity: 1;
+  background: var(--xwr-accent);
+  border-color: var(--xwr-accent);
+}
+.xwr-intro-dialog .xwr-btn {
+  padding: 10px 20px;
+  font-size: 13px;
+}
+.xwr-intro-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0a060e;
+}
+.xwr-intro-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0a060e;
+}
+.xwr-intro-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  text-align: center;
+  color: rgba(255, 242, 248, 0.88);
+  font-size: 14px;
+}
+.xwr-intro-foot {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: rgba(244, 224, 234, 0.72);
+}
 
 .xwr-room-top {
   display: flex;
@@ -2206,9 +2445,11 @@ body:not(.home) section > h1::after {
   .xwr-film-dots { flex-direction: row; gap: 7px; }
   .xwr-film-dot { width: 38px; height: 38px; }
   .xwr-film-ctrl { width: 28px; height: 28px; }
+  .xwr-span-12,
   .xwr-span-7,
   .xwr-span-5,
   .xwr-span-6 { grid-column: span 12; }
+  .xwr-intro-banner { grid-template-columns: 1fr; gap: 16px; }
   .xwr-archive-card { grid-template-columns: 1fr; text-align: center; }
   .xwr-archive-portrait { max-width: 240px; margin: 0 auto; }
   .xwr-archive-meta { text-align: left; }
@@ -2383,8 +2624,13 @@ body:not(.home) section > h1::after {
   .xwr-copy .live { padding: 6px 11px; }
   .xwr-copy .live strong { font-size: 12px; }
   .xwr-copy .live span { font-size: 10.5px; }
-  .xwr-cta-row { justify-content: center; gap: 8px; }
-  .xwr-btn { padding: 8px 14px; font-size: 12px; }
+  .xwr-cta-row { justify-content: center; gap: 6px; margin-top: 2px; }
+  .xwr-btn { padding: 6px 11px; font-size: 11px; gap: 5px; }
+  .xwr-btn svg { width: 12px; height: 12px; }
+  .xwr-btn-primary { box-shadow: 0 8px 18px -10px var(--xwr-portal-glow); }
+  .xwr-btn-intro { background: var(--xwr-surface); border-color: var(--xwr-line); color: var(--xwr-accent); }
+  .xwr-pet-label-pc { display: none; }
+  .xwr-pet-label-mob { display: inline; }
   .xwr-film-rail { padding: 6px 10px; gap: 8px; }
   .xwr-film-dot { width: 34px; height: 34px; }
   .xwr-film-ctrl { width: 26px; height: 26px; }
@@ -2413,6 +2659,18 @@ body:not(.home) section > h1::after {
   .xwr-notes-list { grid-template-columns: 1fr; }
   .xwr-card-preview,
   .xwr-club-row { grid-template-columns: 82px 1fr; gap: 12px; }
+  .xwr-intro-banner { padding: 14px; gap: 12px; }
+  .xwr-intro-info { gap: 10px; }
+  .xwr-intro-poster-play { width: 42px; height: 42px; }
+  .xwr-intro-poster-play svg { width: 16px; height: 16px; margin-left: 2px; }
+  .xwr-intro-poster-badge { font-size: 10px; padding: 3px 9px; right: 8px; bottom: 8px; }
+  .xwr-intro-banner .xwr-chips { gap: 6px; }
+  .xwr-intro-banner .xwr-chip { font-size: 10.5px; padding: 3px 8px; }
+  .xwr-intro-play-btn { padding: 6px 13px; font-size: 11.5px; box-shadow: none; }
+  .xwr-intro-dialog { width: calc(100vw - 16px); border-radius: 18px; }
+  .xwr-intro-shell { padding: 12px; gap: 10px; }
+  .xwr-intro-bar-copy strong { font-size: 14.5px; }
+  .xwr-intro-foot { font-size: 11px; }
 }
 
 @media (max-width: 420px) {
@@ -2430,7 +2688,10 @@ body:not(.home) section > h1::after {
   .xwr-ear-r,
   .xwr-arch-img,
   .xwr-stage-bunny,
-  .xwr-eq i {
+  .xwr-eq i,
+  .xwr-intro-poster,
+  .xwr-intro-poster img,
+  .xwr-intro-poster-play {
     animation: none !important;
     transition: none !important;
   }
