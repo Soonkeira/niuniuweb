@@ -6,7 +6,7 @@
 
 - 页面路径：`/live-wall`（支持 `?rooms=<room_id1,room_id2>&layout=1|2|4|9|focus&danmaku=0|1&density=low|normal|high&quality=auto|source|hd|sd` 深链；首页顶栏、首屏星图弹卡、主播专区海报卡、数据中心顶栏与房间详情、对决 PK 页均提供直达入口；顶栏导航直连 `/`、`/data`、`/wallet`、`/exam`，移动端可在展开「设置」折叠栏后快速切换；单格标题栏、侧栏房间卡与离线遮罩均提供返回 `/data#/room/<id>` 与 `/star/<slug>` 的闭环入口）
 - 可见性：游客与登录会员均可直接观看；页面顶部复用 `/assets/member-ui.js` 显示主站账号状态，不新建独立账号体系；未单独保存过同屏页暗色偏好时，自动继承首页 `nn-home-theme` 的昼夜偏好
-- 房间白名单：仅允许查询 NNCM 已配置的直播间（`STAR_ROSTER` 与 `config.json` 并集），拒绝透传任意外部房间号（返回 `404`）
+- 房间白名单：允许查询 NNCM 已配置直播间（`STAR_ROSTER` 与 `config.json` 并集）以及仅用于同屏的嘉宾扩展房间（默认含 `152754`「迷你世界之神丶丶」，并支持通过 `NNCM_LIVE_WALL_EXTRA_ROOMS` 扩展），拒绝透传任意外部房间号（返回 `404`）。仅同屏扩展房间不进入 `collector.mjs` 或 PostgreSQL 数据采集，服务端按需复用 30 秒缓存探测开播状态与头像，前端自动隐藏其无效的「实时数据 / 专属星球」入口。
 
 ## 核心架构
 
@@ -37,6 +37,7 @@
 - 支持环境变量即时覆写（无需改代码）：
   - `NNCM_LIVE_WALL_DISABLED_ROOMS`：逗号分隔的禁用房间号列表（接口返回 `403`）。
   - `NNCM_LIVE_WALL_GUARD_ROOMS`：逗号分隔的观时提醒房间号列表（前端播放前弹出虎牙有效观时提示）。
+  - `NNCM_LIVE_WALL_EXTRA_ROOMS`：可选，逗号分隔的仅同屏扩展房间列表（格式 `房间号` 或 `房间号:显示名:分区`，不触发数据中心采集与写库；默认已内置 `152754`）。
 - [deploy/Caddyfile](../deploy/Caddyfile) 仅对 `/live-wall` 与 `/live-wall/` 局部放行 `Referrer-Policy: no-referrer`、`connect-src`（`'self' https: wss://cdnws.api.huya.com`，兼容虎牙 `TX` 等线路 302 重定向到运营商边缘节点域）、`media-src`（`'self' blob: https:`）与 `worker-src`（`'self' blob:`）；`script-src` 与其余所有页面保持原严格策略不变。
 
 ## 已知限制

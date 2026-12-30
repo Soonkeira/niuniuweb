@@ -34,7 +34,13 @@ import {
   VERIFICATION_CHAT_SQL_REGEX,
 } from './rollup.mjs';
 import { createCosmosService, STAR_BY_SLUG, STAR_ROSTER } from './cosmos.mjs';
-import { createLiveWallService, normalizePolicy, parseRoomId } from './live-wall.mjs';
+import {
+  createLiveWallService,
+  DEFAULT_LIVE_WALL_EXTRA_ROOMS,
+  normalizePolicy,
+  parseExtraRoomsEnv,
+  parseRoomId,
+} from './live-wall.mjs';
 import {
   aggregateConsumers,
   aggregateConsumerDetail,
@@ -427,6 +433,7 @@ function parseRoomIdEnvSet(raw) {
 
 const LIVE_WALL_DISABLED_ENV = parseRoomIdEnvSet(process.env.NNCM_LIVE_WALL_DISABLED_ROOMS);
 const LIVE_WALL_GUARD_ENV = parseRoomIdEnvSet(process.env.NNCM_LIVE_WALL_GUARD_ROOMS);
+const LIVE_WALL_EXTRA_ENV = parseExtraRoomsEnv(process.env.NNCM_LIVE_WALL_EXTRA_ROOMS);
 const STAR_BY_ROOM_ID = new Map(STAR_ROSTER.map((s) => [String(s.room_id), s]));
 
 function getLiveWallWhitelistMap() {
@@ -450,6 +457,8 @@ function getLiveWallWhitelistMap() {
       accent_color: star.accent_color || '#2563EB',
       star_url: `/star/${encodeURIComponent(star.slug)}`,
       huya_url: `https://www.huya.com/${encodeURIComponent(rid)}`,
+      live_wall_only: false,
+      has_data_board: true,
       policy,
     });
   }
@@ -471,6 +480,30 @@ function getLiveWallWhitelistMap() {
       accent_color: '#2563EB',
       star_url: '',
       huya_url: `https://www.huya.com/${encodeURIComponent(cleanId)}`,
+      live_wall_only: false,
+      has_data_board: true,
+      policy,
+    });
+  }
+
+  for (const extra of [...DEFAULT_LIVE_WALL_EXTRA_ROOMS, ...LIVE_WALL_EXTRA_ENV]) {
+    const cleanId = parseRoomId(extra.room_id);
+    if (!cleanId || out.has(cleanId)) continue;
+    let policy = 'allow';
+    if (LIVE_WALL_GUARD_ENV.has(cleanId)) policy = 'client_guard';
+    if (LIVE_WALL_DISABLED_ENV.has(cleanId)) policy = 'disabled';
+    out.set(cleanId, {
+      room_id: cleanId,
+      slug: '',
+      name: extra.name || `直播间 ${cleanId}`,
+      badge_name: '',
+      category: extra.category || '',
+      role: extra.role || '同屏嘉宾',
+      accent_color: '#2563EB',
+      star_url: '',
+      huya_url: `https://www.huya.com/${encodeURIComponent(cleanId)}`,
+      live_wall_only: true,
+      has_data_board: false,
       policy,
     });
   }
@@ -484,27 +517,65 @@ const liveWallService = createLiveWallService({
   refreshCooldownMs: 5000,
 });
 
+async function probeExtraLiveWallRoom(rid, timeoutMs = 2000) {
+  let timer = null;
+  try {
+    const timeoutPromise = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+    });
+    const res = await Promise.race([
+      liveWallService.getStream(rid).catch(() => null),
+      timeoutPromise,
+    ]);
+    return res && res.ok && res.data ? res.data : null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function loadLiveWallRoomsPayload() {
   const whitelist = getLiveWallWhitelistMap();
   const dbRows = await qAll('SELECT room_id, nick, avatar, live_status, live_since, updated_at FROM rooms').catch(() => []);
   const byRoom = new Map(dbRows.map((r) => [String(r.room_id), r]));
+
+  const extraIds = [];
+  for (const [rid, meta] of whitelist.entries()) {
+    if (meta.live_wall_only && meta.policy !== 'disabled' && !byRoom.has(rid)) {
+      extraIds.push(rid);
+    }
+  }
+  const extraProbes = new Map();
+  if (extraIds.length) {
+    const settled = await Promise.all(extraIds.map(async (rid) => [rid, await probeExtraLiveWallRoom(rid)]));
+    for (const [rid, data] of settled) {
+      if (data) extraProbes.set(rid, data);
+    }
+  }
+
   const rooms = [];
   for (const [rid, meta] of whitelist.entries()) {
     const row = byRoom.get(rid);
-    const liveOn = row ? row.live_status === 'ON' : false;
+    const extraData = extraProbes.get(rid) || null;
+    const liveOn = row ? row.live_status === 'ON' : Boolean(extraData && extraData.is_live);
     const star = STAR_BY_ROOM_ID.get(rid);
+    const avatar = row
+      ? `/api/room-avatar/${encodeURIComponent(rid)}`
+      : ((extraData && extraData.avatar_url) || '/assets/logo.png');
     rooms.push({
       room_id: rid,
       slug: meta.slug,
-      name: (row && row.nick) || meta.name,
+      name: (row && row.nick) || (extraData && extraData.nick) || meta.name,
       badge_name: meta.badge_name,
-      category: meta.category,
+      category: (extraData && extraData.category) || meta.category,
       role: meta.role,
       accent_color: meta.accent_color,
-      avatar: `/api/room-avatar/${encodeURIComponent(rid)}`,
+      avatar,
       star_url: meta.star_url,
       huya_url: meta.huya_url,
       is_core: star ? Number(star.is_core || 0) : 0,
+      has_data_board: meta.has_data_board !== false,
+      live_wall_only: Boolean(meta.live_wall_only),
       live_status: liveOn ? 'ON' : 'OFF',
       live_since: liveOn && row && row.live_since ? Number(row.live_since) : null,
       policy: meta.policy,
@@ -513,6 +584,7 @@ async function loadLiveWallRoomsPayload() {
   rooms.sort((a, b) => {
     if (a.live_status !== b.live_status) return a.live_status === 'ON' ? -1 : 1;
     if (a.is_core !== b.is_core) return b.is_core - a.is_core;
+    if (Boolean(a.live_wall_only) !== Boolean(b.live_wall_only)) return a.live_wall_only ? 1 : -1;
     return a.room_id.localeCompare(b.room_id);
   });
   return { generated_at: Date.now(), rooms };

@@ -771,11 +771,16 @@
     focusBtn.append(makeIcon(ICONS.focus, 13), document.createTextNode('聚焦'));
     focusBtn.title = '在聚焦模式下放大该画面（也可双击画面）';
 
-    const dataLink = document.createElement('a');
-    dataLink.className = 'lw-ctl-btn lw-head-ext-link';
-    dataLink.href = `/data#/room/${encodeURIComponent(roomId)}`;
-    dataLink.title = `查看 ${roomMeta.name} 实时数据看板`;
-    dataLink.textContent = '数据';
+    const dataLink = roomMeta.has_data_board !== false
+      ? (() => {
+        const a = document.createElement('a');
+        a.className = 'lw-ctl-btn lw-head-ext-link';
+        a.href = `/data#/room/${encodeURIComponent(roomId)}`;
+        a.title = `查看 ${roomMeta.name} 实时数据看板`;
+        a.textContent = '数据';
+        return a;
+      })()
+      : null;
 
     const starLink = (!roomMeta.is_core && roomMeta.star_url && String(roomMeta.star_url).startsWith('/star/'))
       ? (() => {
@@ -802,8 +807,10 @@
     removeBtn.title = `移出 ${roomMeta.name}`;
     removeBtn.setAttribute('aria-label', `移出 ${roomMeta.name}`);
 
-    if (starLink) headActions.append(pinTopBtn, focusBtn, dataLink, starLink, extLink, removeBtn);
-    else headActions.append(pinTopBtn, focusBtn, dataLink, extLink, removeBtn);
+    headActions.append(pinTopBtn, focusBtn);
+    if (dataLink) headActions.append(dataLink);
+    if (starLink) headActions.append(starLink);
+    headActions.append(extLink, removeBtn);
     head.append(titleBox, headActions);
 
     // Status overlay
@@ -2080,8 +2087,10 @@
           ctrl.setState('offline', '未开播');
           const offlineActions = [
             { label: '刷新状态', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
-            { label: '实时数据', href: `/data#/room/${encodeURIComponent(roomId)}` },
           ];
+          if (roomMeta.has_data_board !== false) {
+            offlineActions.push({ label: '实时数据', href: `/data#/room/${encodeURIComponent(roomId)}` });
+          }
           if (!roomMeta.is_core && roomMeta.star_url && String(roomMeta.star_url).startsWith('/star/')) {
             offlineActions.push({ label: '专属星球', href: roomMeta.star_url });
           }
@@ -2878,11 +2887,13 @@
 
     const navLinks = document.createElement('div');
     navLinks.className = 'lw-room-links';
-    const dataAnchor = document.createElement('a');
-    dataAnchor.href = `/data#/room/${encodeURIComponent(room.room_id)}`;
-    dataAnchor.textContent = '实时数据';
-    dataAnchor.title = `查看 ${room.name} 实时数据看板`;
-    navLinks.append(dataAnchor);
+    if (room.has_data_board !== false) {
+      const dataAnchor = document.createElement('a');
+      dataAnchor.href = `/data#/room/${encodeURIComponent(room.room_id)}`;
+      dataAnchor.textContent = '实时数据';
+      dataAnchor.title = `查看 ${room.name} 实时数据看板`;
+      navLinks.append(dataAnchor);
+    }
     if (!room.is_core && room.star_url && String(room.star_url).startsWith('/star/')) {
       const starAnchor = document.createElement('a');
       starAnchor.href = room.star_url;
@@ -2890,7 +2901,8 @@
       starAnchor.title = `进入 ${room.name} 专属星球`;
       navLinks.append(starAnchor);
     }
-    meta.append(nameRow, sub, navLinks);
+    if (navLinks.children.length > 0) meta.append(nameRow, sub, navLinks);
+    else meta.append(nameRow, sub);
 
     const actions = document.createElement('div');
     actions.className = 'lw-room-actions';

@@ -9,7 +9,9 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {
   createLiveWallService,
+  DEFAULT_LIVE_WALL_EXTRA_ROOMS,
   normalizePolicy,
+  parseExtraRoomsEnv,
   parseProfileRoomPayload,
   parseRoomId,
   signHuyaAntiCode,
@@ -100,6 +102,15 @@ test('parseRoomId and normalizePolicy enforce strict boundary rules', () => {
   assert.equal(normalizePolicy('CLIENT_GUARD'), 'client_guard');
   assert.equal(normalizePolicy('disabled'), 'disabled');
   assert.equal(normalizePolicy('unknown'), 'allow');
+
+  assert.ok(DEFAULT_LIVE_WALL_EXTRA_ROOMS.some((r) => r.room_id === '152754'), 'default extra rooms include 152754');
+  assert.deepEqual(
+    parseExtraRoomsEnv(' 152754:嘉宾A:CS2 , bad-id , 888999 , 152754:dup '),
+    [
+      { room_id: '152754', name: '嘉宾A', category: 'CS2', role: '同屏嘉宾' },
+      { room_id: '888999', name: '直播间 888999', category: '', role: '同屏嘉宾' },
+    ]
+  );
 });
 
 test('signHuyaAntiCode computes exact tars_mp wsSecret and query parameters', () => {
@@ -225,6 +236,7 @@ test('createLiveWallService enforces whitelist, policy, 30s cache, single-flight
   assert.match(clientCss, /\.lw-tile\.is-css-fullscreen/);
   assert.match(clientJs, /setSingleActiveVideoMode/);
   assert.match(clientJs, /activateSingleStreamRoom/);
+  assert.match(clientJs, /has_data_board\s*!==\s*false/);
   assert.match(clientHtml, /id="lwSingleStreamBtn"/);
   assert.match(clientHtml, /id="lwStandbyBar"/);
   assert.match(clientHtml, /id="lwCleanBtn"/);
@@ -460,10 +472,16 @@ test('server.mjs + PostgreSQL 集成验证：/live-wall 页面、白名单与策
   const roomsJson = await roomsRes.json();
   assert.ok(Array.isArray(roomsJson.rooms) && roomsJson.rooms.length >= 10);
   const liaoliao = roomsJson.rooms.find((r) => r.room_id === '31460383');
+  const guestRoom = roomsJson.rooms.find((r) => r.room_id === '152754');
   const disabledRoom = roomsJson.rooms.find((r) => r.room_id === '10188');
   const guardRoom = roomsJson.rooms.find((r) => r.room_id === '116864');
   assert.equal(liaoliao.live_status, 'ON');
   assert.equal(liaoliao.policy, 'allow');
+  assert.equal(liaoliao.has_data_board, true);
+  assert.ok(guestRoom, 'guest live-wall-only room 152754 is listed');
+  assert.equal(guestRoom.live_wall_only, true);
+  assert.equal(guestRoom.has_data_board, false);
+  assert.equal(guestRoom.policy, 'allow');
   assert.equal(disabledRoom.policy, 'disabled');
   assert.equal(guardRoom.policy, 'client_guard');
 
