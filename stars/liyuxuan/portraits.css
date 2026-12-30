@@ -13,9 +13,9 @@
   font-display: swap;
 }
 #lake, #sequence, .a-archive {
-  --art: "STKaiti","KaiTi",serif;
+  --art: "STKaiti","KaiTi",var(--ly-cjk),serif;
   --muted:#bfd5de;
-  --ui: "Microsoft YaHei UI","PingFang SC",sans-serif;
+  --ui: "Microsoft YaHei UI","PingFang SC",var(--ly-cjk),sans-serif;
   --paper: #f3f9f8;
   --mist: #b5d6df;
   --gold: #ffdea0;
@@ -212,7 +212,6 @@
 }
 .folio #toggle {
   position: relative;
-  margin-left: -4px;
   width: 40px;
   padding-right: 5px;
 }
@@ -891,10 +890,13 @@ html[data-captions='off'] #lake .ly-tow-board .imprint {
 #lake .folio button {
   transition:
     color 0.25s,
-    background-color 0.25s,
-    scale 0.22s;
+    background-color 0.25s;
 }
-#lake .folio button:active {
+/* Press the icon without shrinking the hit area under the pointer. */
+#lake .folio button > * {
+  transition: scale 0.22s;
+}
+#lake .folio button:active > * {
   scale: 0.91;
 }
 #lake .folio:is(.awake, :has(:focus-visible)):before {
@@ -1000,10 +1002,10 @@ html[data-captions='off'] #lake .ly-tow-board .imprint {
   #lake {--school:clamp(22px,6vw,33px);--rail:39px; padding-bottom:0; row-gap:32px}
 }
 @media (max-width:560px) {
-  #lake .folio {gap:0}
+  #lake .folio {gap:2px}
   #lake .ly-tow-board .imprint .eng {font-size:clamp(10px,var(--en),14px)}
   #lake .ly-photo-tools {gap:4px}
-  #lake .folio button {min-width:32px;width:32px}
+  #lake .folio button {min-width:40px;width:40px}
   #lake #indexTrigger {width:auto;padding:0 5px}
   #lake #dock button {font-size:12px;padding:5px}
 }

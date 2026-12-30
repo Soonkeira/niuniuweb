@@ -39,7 +39,7 @@
   launcher.type = 'button';
   launcher.dataset.panel = 'companion';
   launcher.setAttribute('aria-haspopup', 'dialog');
-  launcher.innerHTML = '<i aria-hidden="true"><span class="dock-face"></span></i>小炫陪伴';
+  launcher.innerHTML = '<i aria-hidden="true"><span class="dock-face"></span></i><span class="buddy-label"></span>';
   launcher.addEventListener('click', showHomeBuddy);
   // Keep the map with the other controls, outside the character's touch target.
   const shortcut = document.createElement('button');
@@ -79,7 +79,9 @@
   }
   function refreshLook() {
     launcher.querySelector('.dock-face').innerHTML = '<span class="model model-' + skin + '"></span>';
-    launcher.lastChild.textContent = active ? '小炫陪伴' : '显示小炫';
+    launcher.querySelector('.buddy-label').innerHTML = active
+      ? '小炫<span class="nav-prefix">陪伴</span>'
+      : '<span class="nav-prefix">显示</span>小炫';
     launcher.classList.add('lyx-face');
     shortcut.hidden = !active;
     if (!active) {
@@ -409,16 +411,27 @@
     const area = lake.querySelector('.ly-photo-tow');
     const small = innerWidth <= 1040;
     const landscape = small && innerHeight <= 540 && innerWidth >= 540;
-    const height = small
+    // Keep the existing landing spot independent of the character's size.
+    const slot = small
       ? landscape ? clip(innerHeight * .32, 96, 152) : clip(Math.min(innerWidth * .36, innerHeight * .19), 110, 180)
       : clip(innerHeight * .23, 140, 280);
-    pet.style.width = Math.round(height * .8) + 'px';
-    pet.classList.toggle('by-heading', small);
+    const slotWidth = Math.round(slot * .8);
+    const slotHeight = Math.round(slotWidth / .8);
     const rect = area.getBoundingClientRect();
-    const x = Math.min(innerWidth - pet.offsetWidth - 12, Math.max(rect.right, tools.getBoundingClientRect().right) + 12);
-    const y = small && !landscape ? tools.getBoundingClientRect().bottom + 14
-      : Math.min(innerHeight - pet.offsetHeight - 18, rect.bottom - pet.offsetHeight / 2);
-    position(x, Math.max(top, y + scrollY));
+    const bar = tools.getBoundingClientRect();
+    const left = Math.min(innerWidth - slotWidth - 12, Math.max(rect.right, bar.right) + 12);
+    const y = small && !landscape ? bar.bottom + 14
+      : Math.min(innerHeight - slotHeight - 18, rect.bottom - slotHeight / 2);
+    const feet = Math.min(innerHeight - 6, Math.max(top, y + scrollY) + slotHeight);
+
+    // Size the whole hit box once per viewport, including the canvas and water interaction rig.
+    const height = landscape ? clip(innerHeight * .21, 65, 105)
+      : small ? clip(Math.min(innerWidth * .23, innerHeight * .115), 65, 125)
+      : clip(Math.min(innerWidth * .115, innerHeight * .178), 100, 185);
+    const width = Math.round(height * .8);
+    pet.style.width = width + 'px';
+    pet.classList.toggle('by-heading', small);
+    position(left + (slotWidth - width) / 2, feet - width / .8);
     clipAtHeader();
   }
   // On a stacked page the default spot scrolls away with the heading, behind the sticky header.

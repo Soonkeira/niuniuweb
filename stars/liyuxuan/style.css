@@ -1,6 +1,29 @@
 @font-face { font-family: 'LyTitle'; src: url('/stars/liyuxuan/assets/zcool-xiaowei-title.woff2') format('woff2'); font-display: swap; }
 
+/* Keep native Chinese faces when available. The second subset covers public gallery and archive text. */
+@font-face {
+  font-family: 'Pond Sans';
+  src: url('assets/pond-fallback-ui-v1.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+3000-303F, U+3400-9FFF, U+FF01-FF60;
+}
+@font-face {
+  font-family: 'Pond Text';
+  src: url('assets/pond-fallback-text-v1.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+3000-303F, U+3400-9FFF, U+FF01-FF60;
+}
+@font-face {
+  font-family: 'Pond Emoji';
+  src: url('assets/pond-archive-emoji.woff2') format('woff2');
+  unicode-range: U+1F41F, U+1F62D, U+1F977;
+  font-display: swap;
+}
+
 :root {
+  --ly-cjk: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Pond Sans', 'Pond Text';
+  --sm-serif: 'Songti SC', 'Noto Serif SC', Georgia, var(--ly-cjk), serif;
+  --sm-mono: 'JetBrains Mono', SFMono-Regular, Menlo, var(--ly-cjk), monospace;
   --ly-brand-size: 20px;
   --pond-deep: #071f35;
   --pond-blue: #0b4a68;
@@ -21,7 +44,7 @@
 
 * { box-sizing: border-box; }
 html { min-width: 320px; background: var(--pond-deep); }
-body { margin: 0; min-height: 100vh; color: var(--pond-text); background: var(--pond-deep); font-family: 'Noto Sans SC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+body { margin: 0; min-height: 100vh; color: var(--pond-text); background: var(--pond-deep); font-family: var(--ly-cjk), 'Apple Color Emoji', 'Segoe UI Emoji', 'Pond Emoji', system-ui, sans-serif; }
 body.ly-font-pending { opacity: .98; }
 @media (prefers-reduced-motion: no-preference) {
   body.ly-opening { overflow: hidden; }
@@ -61,7 +84,7 @@ a { color: inherit; }
 .ly-brand-mark img { width: 24px; height: 24px; filter: drop-shadow(0 0 7px rgba(246, 212, 139, .52)); }
 .ly-brand-copy { display: grid; gap: 2px; }
 .ly-brand-copy strong { color: #fff7dc; font-size: var(--ly-brand-size); letter-spacing: .08em; }
-.ly-brand-copy small { color: var(--pond-muted); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .05em; }
+.ly-brand-copy small { color: var(--pond-muted); font-family: 'DM Mono', var(--ly-cjk), monospace; font-size: 10px; letter-spacing: .05em; }
 .ly-return-link { color: rgba(231, 246, 255, .72); font-size: 12px; text-decoration: none; white-space: nowrap; }
 .ly-return-link:hover { color: #fff7dc; }
 .ly-nav { display: flex; align-items: center; justify-content: safe center; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
@@ -79,7 +102,7 @@ a { color: inherit; }
 .ly-action-link, .ly-huya-link { color: var(--pond-muted); font-size: 12px; }
 .ly-action-link:hover { color: #fff; }
 .ly-huya-link { padding: 9px 12px; border: 1px solid rgba(246, 212, 139, .45); border-radius: 999px; color: #fff4cf; background: rgba(246, 212, 139, .08); }
-.ly-live { display: inline-flex; align-items: center; gap: 7px; padding: 7px 9px; color: var(--pond-muted); border: 1px solid var(--pond-line); border-radius: 999px; font-family: 'DM Mono', monospace; font-size: 10px; }
+.ly-live { display: inline-flex; align-items: center; gap: 7px; padding: 7px 9px; color: var(--pond-muted); border: 1px solid var(--pond-line); border-radius: 999px; font-family: 'DM Mono', var(--ly-cjk), monospace; font-size: 10px; }
 .ly-live i, .ly-live-state i { width: 7px; height: 7px; border-radius: 50%; background: #778e9d; box-shadow: 0 0 0 4px rgba(119, 142, 157, .12); }
 .ly-live.is-on i, .ly-live-state.is-on i { background: #ff8275; box-shadow: 0 0 0 4px rgba(255, 130, 117, .13), 0 0 15px rgba(255, 130, 117, .75); }
 
@@ -88,7 +111,7 @@ a { color: inherit; }
 .ly-loading { min-height: 60vh; display: grid; place-items: center; align-content: center; gap: 14px; color: var(--pond-muted); font-size: 14px; }
 .ly-loading-mark { width: 50px; height: 50px; display: grid; place-items: center; border: 1px solid var(--pond-line); border-radius: 50%; background: rgba(132, 232, 255, .08); animation: lyPulse 2s ease-in-out infinite; }
 .ly-loading-mark img { width: 28px; height: 28px; }
-.ly-kicker, .ly-card-kicker, .ly-detail-kicker { color: var(--pond-gold); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+.ly-kicker, .ly-card-kicker, .ly-detail-kicker { color: var(--pond-gold); font-family: 'DM Mono', var(--ly-cjk), monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
 .ly-kicker { display: inline-flex; align-items: center; gap: 8px; }
 .ly-kicker-dot { width: 7px; height: 7px; border: 1px solid var(--pond-gold); border-radius: 50%; box-shadow: 0 0 12px rgba(246, 212, 139, .75); }
 .ly-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 17px; border-radius: 999px; border: 1px solid transparent; text-decoration: none; cursor: pointer; font-size: 13px; transition: transform .2s ease, background .2s ease, border-color .2s ease; }
@@ -100,12 +123,12 @@ a { color: inherit; }
 .ly-wall-detail, .ly-wall-form { border: 1px solid var(--pond-line); background: var(--pond-glass); box-shadow: 0 24px 60px rgba(0, 0, 0, .18); backdrop-filter: blur(22px); }
 .ly-live-state { display: flex; align-items: center; gap: 7px; margin: 11px 0 8px; color: #c4dce6; font-size: 14px; }
 .ly-live-row { display: flex; justify-content: space-between; gap: 9px; padding: 4px 0; border-top: 1px solid rgba(169, 220, 235, .13); color: #bdd7e1; font-size: 12px; }
-.ly-live-row b { color: #fff7dc; font-family: 'DM Mono', monospace; font-weight: 500; }
+.ly-live-row b { color: #fff7dc; font-family: 'DM Mono', var(--ly-cjk), monospace; font-weight: 500; }
 .ly-metrics { display: flex; flex-wrap: wrap; gap: 10px; }
 .ly-metrics > div { min-width: 130px; padding: 11px 13px; border: 1px solid rgba(169, 220, 235, .16); border-radius: 16px; background: rgba(6, 28, 47, .46); }
 .ly-metrics span, .ly-metrics b { display: block; }
 .ly-metrics span { color: var(--pond-muted); font-size: 11px; }
-.ly-metrics b { margin-top: 4px; color: #fff7dc; font-family: 'DM Mono', monospace; font-size: 14px; }
+.ly-metrics b { margin-top: 4px; color: #fff7dc; font-family: 'DM Mono', var(--ly-cjk), monospace; font-size: 14px; }
 .ly-bottle-cta { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid rgba(246, 212, 139, .38); border-radius: 16px; background: rgba(6, 32, 48, .7); }
 .ly-bottle-cta b, .ly-bottle-cta small { display: block; }
 .ly-bottle-cta b { color: #fff8dd; font-size: 13px; }
@@ -125,8 +148,8 @@ a { color: inherit; }
 .ly-page-head { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; padding: clamp(28px, 7vh, 72px) clamp(4px, 3vw, 46px) 24px; }
 .ly-page-head h1 { margin: 10px 0 7px; color: #f3fbff; font-size: clamp(34px, 5vw, 68px); letter-spacing: -.045em; }
 .ly-page-head p { max-width: 620px; margin: 0; color: #d4eaf4; line-height: 1.8; }
-.ly-watermark { color: #bdd7e1; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .12em; white-space: nowrap; }
-.ly-count-badge { padding: 9px 12px; border: 1px solid rgba(246, 212, 139, .35); border-radius: 999px; color: #fff3c6; background: rgba(246, 212, 139, .08); font-family: 'DM Mono', monospace; font-size: 11px; white-space: nowrap; }
+.ly-watermark { color: #bdd7e1; font-family: 'DM Mono', var(--ly-cjk), monospace; font-size: 11px; letter-spacing: .12em; white-space: nowrap; }
+.ly-count-badge { padding: 9px 12px; border: 1px solid rgba(246, 212, 139, .35); border-radius: 999px; color: #fff3c6; background: rgba(246, 212, 139, .08); font-family: 'DM Mono', var(--ly-cjk), monospace; font-size: 11px; white-space: nowrap; }
 .ly-inner-content { padding: 0 clamp(4px, 3vw, 46px); }
 .ly-inner-content .sm-sec { margin-top: 18px !important; padding: 20px !important; }
 .ly-inner-content .sm-sec-head { border-color: rgba(169, 220, 235, .14) !important; }
@@ -231,7 +254,7 @@ a { color: inherit; }
 .ly-wall-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, .6fr); gap: 18px; padding: 0 clamp(4px, 3vw, 46px); }
 .ly-wall-pond { container-type: inline-size; position: relative; min-height: 610px; overflow: hidden; border: 1px solid var(--pond-line); border-radius: 26px; background: linear-gradient(140deg, rgba(15, 102, 131, .74), rgba(4, 32, 55, .82)), url('/stars/liyuxuan/assets/ink-lake.webp') center / cover; box-shadow: inset 0 0 120px rgba(0, 11, 24, .36), 0 24px 60px rgba(0, 0, 0, .18); }
 .ly-wall-pond::before { content: ''; position: absolute; inset: 0; background: repeating-radial-gradient(ellipse at 46% 46%, transparent 0 48px, rgba(177, 240, 248, .1) 49px 50px, transparent 51px 96px); opacity: .5; animation: lyWater 16s ease-in-out infinite alternate; }
-.ly-wall-water-label, .ly-wall-pond-hint { position: absolute; z-index: 1; color: rgba(231, 246, 255, .75); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .08em; }
+.ly-wall-water-label, .ly-wall-pond-hint { position: absolute; z-index: 1; color: rgba(231, 246, 255, .75); font-family: 'DM Mono', var(--ly-cjk), monospace; font-size: 10px; letter-spacing: .08em; }
 .ly-wall-water-label { top: 18px; left: 20px; }
 .ly-wall-pond-hint { right: 20px; bottom: 18px; color: rgba(231, 246, 255, .58); }
 .ly-wall-side { display: grid; align-content: start; gap: 16px; }
@@ -256,7 +279,7 @@ a { color: inherit; }
 .ly-mini-btn.is-danger { color: #ffc3bb; border-color: rgba(255, 130, 117, .3); background: rgba(255, 130, 117, .08); }
 
 
-.ly-footer { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 18px; width: min(1560px, calc(100% - 32px)); margin: 0 auto; padding: 18px 0 28px; color: rgba(169, 201, 215, .68); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .07em; }
+.ly-footer { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 18px; width: min(1560px, calc(100% - 32px)); margin: 0 auto; padding: 18px 0 28px; color: rgba(169, 201, 215, .68); font-family: 'DM Mono', var(--ly-cjk), monospace; font-size: 10px; letter-spacing: .07em; }
 .ly-footer a { color: var(--pond-gold); text-decoration: none; }
 html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidden; }
 .ly-thanks {
@@ -325,13 +348,13 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   inset: 0 18px 0 35%;
   background: url('/stars/liyuxuan/assets/koi-thanks.svg') center / contain no-repeat;
 }
-.ly-thanks-head span { color: var(--pond-gold); font: 11px/1.4 'DM Mono', monospace; letter-spacing: .25em; }
+.ly-thanks-head span { color: var(--pond-gold); font: 11px/1.4 'DM Mono', var(--ly-cjk), monospace; letter-spacing: .25em; }
 .ly-thanks-head h2 {
   display: flex;
   align-items: center;
   gap: 9px;
   margin: 7px 0 0;
-  font: 600 36px/1.3 'Songti SC', 'Noto Serif SC', serif;
+  font: 600 36px/1.3 'Songti SC', 'Noto Serif SC', var(--ly-cjk), serif;
   letter-spacing: .14em;
   color: #fff9e9;
   text-shadow: 0 2px 12px #032538;
@@ -376,7 +399,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   margin: 0;
   padding: 15px 0 30px;
   color: #ffe6ae;
-  font: 15px/1.6 'Songti SC', 'Noto Serif SC', serif;
+  font: 15px/1.6 'Songti SC', 'Noto Serif SC', var(--ly-cjk), serif;
   letter-spacing: .08em;
   text-align: center;
 }
@@ -434,18 +457,18 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 .ly-rotation-close:hover { border-color: var(--pond-gold); background: #123d4e; }
 .ly-rotation-close:focus-visible { outline: 2px solid var(--pond-gold); outline-offset: 2px; }
 .ly-rotation-head { padding: 32px clamp(20px, 5vw, 38px) 22px; background: linear-gradient(135deg, rgba(8, 61, 78, .92), rgba(6, 33, 51, .72)); }
-.ly-rotation-head > span { color: var(--pond-gold); font: 11px/1.4 'DM Mono', monospace; letter-spacing: .2em; }
-.ly-rotation-head h2 { margin: 9px 0 6px; color: #fff9e9; font: 600 clamp(24px, 4vw, 31px)/1.3 'Songti SC', 'Noto Serif SC', serif; letter-spacing: .08em; text-shadow: 0 2px 12px #032538; }
+.ly-rotation-head > span { color: var(--pond-gold); font: 11px/1.4 'DM Mono', var(--ly-cjk), monospace; letter-spacing: .2em; }
+.ly-rotation-head h2 { margin: 9px 0 6px; color: #fff9e9; font: 600 clamp(24px, 4vw, 31px)/1.3 'Songti SC', 'Noto Serif SC', var(--ly-cjk), serif; letter-spacing: .08em; text-shadow: 0 2px 12px #032538; }
 .ly-rotation-head p { max-width: 38em; margin: 0; color: #cce1e7; font-size: 13px; line-height: 1.7; }
 .ly-rotation-form { display: grid; gap: 14px; padding: 23px clamp(20px, 5vw, 38px) 30px; }
 .ly-rotation-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 15px 12px; border: 1px solid rgba(169, 220, 235, .18); border-radius: 15px; background: rgba(3, 27, 45, .55); }
 .ly-rotation-label { display: grid; gap: 3px; min-width: 0; }
 .ly-rotation-label b { color: #fff7dc; font-size: 14px; font-weight: 600; }
 .ly-rotation-label small { color: var(--pond-muted); font-size: 11px; line-height: 1.5; }
-.ly-rotation-field output { color: var(--pond-gold); font: 13px 'DM Mono', monospace; white-space: nowrap; }
+.ly-rotation-field output { color: var(--pond-gold); font: 13px 'DM Mono', var(--ly-cjk), monospace; white-space: nowrap; }
 .ly-rotation-field input[type='range'] { grid-column: 1 / -1; width: 100%; height: 5px; margin: 2px 0 0; accent-color: var(--pond-gold); cursor: pointer; }
 .ly-rotation-field input[type='range']:focus-visible { outline: 2px solid var(--pond-glow); outline-offset: 5px; }
-.ly-rotation-summary { padding: 10px 13px; border-left: 2px solid var(--pond-gold); color: #cce1e7; background: rgba(246, 212, 139, .07); font: 11px/1.6 'DM Mono', monospace; }
+.ly-rotation-summary { padding: 10px 13px; border-left: 2px solid var(--pond-gold); color: #cce1e7; background: rgba(246, 212, 139, .07); font: 11px/1.6 'DM Mono', var(--ly-cjk), monospace; }
 .ly-rotation-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 2px; }
 .ly-rotation-trigger { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: #d2f4f3; cursor: pointer; }
 .ly-rotation-trigger svg { color: var(--pond-glow); }
@@ -530,10 +553,6 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 .ly-brand-mark img, .ly-loading-mark img { width: 100%; height: 100%; object-fit: cover; filter: none; }
 .ly-loading-mark img { border-radius: 50%; }
 .ly-brand-copy small { color: rgba(231, 246, 255, .68); }
-.ly-inner-content .sm-persona { background: rgba(3, 24, 42, .9) !important; border-color: rgba(132, 232, 255, .25) !important; }
-.ly-inner-content .sm-persona h3 { color: #f4fbff !important; }
-.ly-inner-content .sm-persona p { color: #bcd9e4 !important; }
-.ly-inner-content .sm-persona-q { color: #ffe7a9 !important; background: rgba(10, 65, 86, .78) !important; border-color: rgba(246, 212, 139, .42) !important; box-shadow: inset 0 0 18px rgba(132, 232, 255, .08); }
 .ly-inner-content .sm-pass-bar { color: #08263b !important; text-shadow: none; }
 .ly-inner-content .sm-pass-id img { object-fit: cover; }
 .ly-inner-content .sm-portal, .ly-inner-content .sm-p-t { color: #edfaff !important; }
@@ -553,7 +572,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 
 /* 站酷小薇体只有常规字重，浏览器模拟粗体时「鱼」的笔画会变成空心。 */
 .ly-title-name {
-  font-family: 'LyTitle', 'STKaiti', 'KaiTi', serif;
+  font-family: 'LyTitle', 'STKaiti', 'KaiTi', var(--ly-cjk), serif;
   font-weight: 400;
   font-synthesis: none;
   -webkit-text-stroke: .024em currentColor;
@@ -802,7 +821,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 .ly-home-copy h1 {
   display: block;
   margin: 0;
-  font-family: 'STKaiti', 'KaiTi', 'LyTitle', 'Noto Serif SC', serif;
+  font-family: 'STKaiti', 'KaiTi', 'LyTitle', 'Noto Serif SC', var(--ly-cjk), serif;
   font-size: var(--ly-brand-size);
   line-height: 1.36;
   letter-spacing: .05em;
@@ -914,7 +933,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   border-bottom: 1px solid #b9e9eb42;
 }
 .ly-home-heading h2 {
-  font: 650 16px/1.45 'Noto Sans SC', system-ui, sans-serif;
+  font: 650 16px/1.45 var(--ly-cjk), system-ui, sans-serif;
   margin: 0;
   color: #fff7e3;
 }
@@ -1139,7 +1158,6 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 .ly-sky-trigger b { margin-left: auto; font: inherit; font-size: 12px; }
 .ly-sky-trigger svg { width: 14px; }
 .ly-sky-trigger:hover span { text-decoration: underline; text-underline-offset: 4px; }
-.ly-sky-consent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 12px; border-top: 1px solid var(--pond-line); padding-top: 8px; }
 .ly-sky-switch { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; flex: auto; cursor: pointer; user-select: none; }
 .ly-sky-switch input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ly-sky-switch-ui { position: relative; flex: none; width: 48px; height: 28px; padding: 3px; border: 1px solid #98dce973; border-radius: 999px; background: #062236; transition: background .2s, border-color .2s; }
@@ -1147,62 +1165,775 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 .ly-sky-switch input:checked + .ly-sky-switch-ui { border-color: var(--pond-gold); background: #b9852f; }
 .ly-sky-switch input:checked + .ly-sky-switch-ui > span { transform: translateX(20px); background: #fff5c9; }
 .ly-sky-switch input:focus-visible + .ly-sky-switch-ui { outline: 2px solid var(--pond-gold); outline-offset: 3px; }
-.ly-sky-switch b { color: #fff5d6; font-size: 13px; }
-.ly-sky-switch-state { color: var(--pond-muted); font-size: 12px; }
-.ly-sky-switch input:checked ~ .ly-sky-switch-state { color: var(--pond-gold); }
 .ly-sky-switch input:disabled { cursor: wait; }
 .ly-sky-switch input:disabled + .ly-sky-switch-ui { opacity: .55; }
-.ly-sky-consent-row > .ly-btn { margin-left: auto; min-height: 44px; font-size: 12px; padding-inline: 9px; }
-.ly-weather #lySkyConsentText { color: #fff0c4; margin-top: 3px; }
 html:has(.ly-weather[open]) { overflow: hidden; }
-.ly-weather {
-  max-width: none;
-  width: min(448px, 100% - 24px);
-  max-height: calc(100dvh - 24px);
-  padding: clamp(16px, 4vw, 26px);
-  background: radial-gradient(ellipse at 86% 0%, #185970 0%, transparent 52%), #08293d;
-  color: var(--pond-text);
-  border: 1px solid #89d8e080;
-  border-radius: 22px;
-  box-shadow: 0 20px 50px #04162466;
-  overscroll-behavior: contain;
-  font-size: 14px;
-  scrollbar-width: thin;
+#lyWeather { max-width: none; overscroll-behavior: contain; scrollbar-width: thin; }
+#lyWeather .ly-sky-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
+#lyWeather .ly-sky-actions { display: flex; }
+#lyWeather fieldset { min-width: 0; }
+#lyWeather select { width: 100%; }
+#lyWeather button:disabled { opacity: .56; cursor: default; }
+#lyWeather small a { white-space: nowrap; }
+/* 鱼塘天气：弹窗内的池景和手动预览控件 */
+#lyWeather {
+  --art: PondArt, PhotoHan, var(--ly-cjk), serif;
+  --ui: var(--ly-cjk), system-ui, sans-serif;
+  --mist: #afd2d9;
+  --warm: #ffdea1;
+  --fieldpad: 30px;
+  --zenith: #0d384f;
+  --sky: #285f73;
+  --horizon: #91c7cc;
+  --hills: #225468;
+  --flare: #f1cf8c50;
+  font: 400 15px/1.5 var(--ui);
+  padding: 0;
+  width: min(460px, 100vw - 30px);
+  max-height: calc(100dvh - 22px);
+  overflow: auto;
+  border: 1px solid #abd9db8c;
+  border-radius: 26px;
+  color: #f6f5e2;
+  background: #0c3043;
+  box-shadow:
+    0 30px 85px #031b2e86,
+    0 6px 22px #0011254d;
+  color-scheme: dark;
+  scrollbar-color: #79a4ad transparent;
 }
-.ly-weather::backdrop { background: #00132691; backdrop-filter: blur(4px); }
-.ly-weather h2 { margin: 0 46px 16px 0; font: bold 23px/1.45 'STKaiti', 'KaiTi', serif; color: #fff5d6; }
-.ly-sky-close {
+#lyWeather::backdrop {
+  background: #011c2c8f;
+  backdrop-filter: blur(6px) saturate(0.83);
+}
+#lyWeather form {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+#lyWeather [hidden] {
+  display: none !important;
+}
+#lyWeather button,
+#lyWeather select,
+#lyWeather summary {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#lyWeather button {
+  font-family: var(--ui);
+  letter-spacing: 0.045em;
+}
+#lyWeather :focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: 3px;
+}
+#lyWeather[data-season='spring'] {
+  --sky: #206578;
+  --horizon: #acd7be;
+  --hills: #1a6068;
+}
+#lyWeather[data-season='summer'] {
+  --sky: #166986;
+  --horizon: #8ddfdb;
+  --hills: #135267;
+}
+#lyWeather[data-season='autumn'] {
+  --sky: #4b636f;
+  --horizon: #ffc47f;
+  --hills: #594b4a;
+}
+#lyWeather[data-weather='cloud'],
+#lyWeather[data-weather='rain'] {
+  --sky: #3e6176;
+  --horizon: #7aa2b6;
+  --hills: #294f66;
+  --flare: #dbf5ff26;
+}
+#lyWeather[data-weather='snow'] {
+  --sky: #386280;
+  --horizon: #b3d9eb;
+  --hills: #476b85;
+  --flare: #ecffff40;
+}
+#lyWeather[data-period='night'] {
+  --zenith: #0d203d;
+  --sky: #223f68;
+  --horizon: #587d98;
+  --hills: #152d4a;
+  --flare: #b2d9ff38;
+}
+#lyWeather .bay {
+  height: 218px;
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  padding: 15px 0 7px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 30%, var(--flare), transparent 39%),
+    linear-gradient(180deg, var(--zenith), var(--sky) 37%, var(--horizon) 62%, #235568 65%, #0c3043 99%);
+}
+#lyWeather .bay:after {
+  content: '';
   position: absolute;
-  top: 10px;
-  right: 10px;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 37% 38% at 50% 68%, #092e43bd 0%, #0d364a4d 58%, transparent),
+    linear-gradient(#0515270a 45%, #061e330a 65%, #0c3043cf 90%, #0c3043);
+}
+#lyWeather .panorama,
+#lyWeather #skyFall {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+#lyWeather .far {
+  color: var(--hills);
+}
+#lyWeather h2 {
+  margin: 0;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 17px/1.4 var(--art);
+  letter-spacing: 0.19em;
+  color: #fff2d1;
+  text-shadow: 0 1px 4px #01233880;
+}
+#lyWeather h2:before,
+#lyWeather h2:after {
+  content: '';
+  width: 34px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #fde6aeae);
+}
+#lyWeather h2:after {
+  transform: scaleX(-1);
+}
+#lyWeather .ly-sky-close {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
-  color: #f5faff;
-  font-size: 24px;
   background: none;
-  border: 0;
+  border: none;
+  color: #fff9e6;
+  z-index: 2;
+}
+#lyWeather .ly-sky-close svg,
+#lyWeather summary svg,
+#lyWeather .ly-sky-options svg,
+#lySkyPreview svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+#lyWeather .ly-sky-close svg {
   border-radius: 50%;
+  border: 1px solid #acdce347;
+  padding: 5px;
+  width: 31px;
+  height: 31px;
+  background: #05213733;
+}
+#lyWeather .ly-sky-close:hover svg {
+  background: #e2ffff22;
+}
+#lyWeather .sky-emblem {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  margin: 5px auto;
+  filter: drop-shadow(0 0 11px #f8d88b49);
+}
+#lyWeather .sky-emblem svg {
+  width: 100%;
+  height: 100%;
+}
+#lyWeather .sky-emblem :is(.solar, .lunar, .mist, .downpour, .flakes) {
+  display: none;
+  transform-origin: center;
+}
+#lyWeather[data-period='day'] .solar,
+#lyWeather[data-period='night'] .lunar,
+#lyWeather:not([data-weather='sun']) .mist,
+#lyWeather[data-weather='rain'] .downpour,
+#lyWeather[data-weather='snow'] .flakes {
+  display: block;
+}
+#lyWeather:not([data-weather='sun']) :is(.solar, .lunar) {
+  transform: translate(10px, -15px) scale(0.65);
+}
+#lyWeather .sunray {
+  transform-origin: 42px 42px;
+}
+#lyWeather #lySkyNow {
+  font: 400 32px/1.26 var(--art);
+  letter-spacing: 0.09em;
+  color: #fffbeb;
+  text-shadow: 0 2px 9px #072e45a1;
+}
+#lyWeather #lySkyTime {
+  font: 400 14px/1.5 var(--ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  margin: 5px 12px 0;
+  color: #e3f3f4;
+  text-shadow: 0 1px 3px #143745;
+  max-width: 90%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#lyWeather .sky-fields {
+  padding: 6px var(--fieldpad) 16px;
+  background: linear-gradient(180deg, #0c3043, #0a2b3e);
+}
+#lyWeather .sky-permission {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#lyWeather .sky-scope {
+  flex: 1;
+  min-width: 0;
+}
+#lyWeather .sky-scope label,
+#lyWeather legend {
+  display: block;
+  color: #fff3d7;
+  font: 500 17px/1.5 var(--ui);
+  letter-spacing: 0.055em;
+}
+#lyWeather .sky-scope label {
+  display: inline-block;
   cursor: pointer;
 }
-.ly-sky-close:hover { background-color: #ffffff22; }
-.ly-sky-readout { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--pond-glow); overflow-wrap: anywhere; }
-.ly-sky-readout strong { font-size: 17px; }
-.ly-sky-readout span { margin-left: auto; font-variant-numeric: tabular-nums; }
-.ly-weather p { margin: 10px 0; font-size: 13px; line-height: 1.65; color: #cde8f0; }
-.ly-weather fieldset { border: 0; margin: 18px 0 12px; padding: 12px 0 0; min-width: 0; border-top: 1px solid var(--pond-line); }
-.ly-weather legend { padding: 0 10px 0 0; color: #fff5d6; }
-.ly-sky-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
-.ly-sky-options label { color: var(--pond-muted); font-size: 13px; }
-.ly-weather select {
-  width: 100%; min-height: 44px; margin-top: 5px; padding: 0 6px;
-  border: 1px solid #98dce973; color: #ebfeff; background: #062236; border-radius: 9px;
+#lyWeather .sky-scope p,
+#lyWeather #lySkyStatus {
+  margin: 2px 0 0;
+  color: var(--mist);
+  font: 400 13px/1.55 var(--ui);
 }
-.ly-sky-actions { display: flex; gap: 10px; margin-top: 14px; }
-.ly-sky-actions .ly-btn { padding-inline: 6px; min-height: 44px; flex: auto; }
-.ly-weather button:disabled { opacity: .56; cursor: default; transform: none; }
-.ly-weather :focus-visible { outline: 2px solid var(--pond-gold); outline-offset: 2px; }
-.ly-weather small { line-height: 1.6; color: #badbe6; }
-.ly-weather small a { white-space: nowrap; }
+#lyWeather #lySkyStatus:not(:empty) {
+  text-align: center;
+  padding: 0 0 10px;
+}
+#lyWeather #lySkyStatus:empty {
+  display: none;
+}
+#lyWeather .ly-sky-switch {
+  flex: 0 0 auto;
+  justify-content: center;
+  width: 48px;
+  min-height: 46px;
+}
+#lyWeather .ly-sky-switch-ui {
+  background: #365666;
+  border: 1px solid #a2c3c962;
+}
+#lyWeather .ly-sky-switch-ui > span {
+  background: #f1f7ef;
+}
+#lyWeather .ly-sky-switch input:checked + .ly-sky-switch-ui {
+  background: linear-gradient(125deg, #e8b762, #fce29a);
+  border-color: #ffe4a1;
+}
+#lyWeather .ly-sky-switch input:checked + .ly-sky-switch-ui > span {
+  background: #0d4050;
+}
+#lyWeather #lySkySync {
+  font-size: 13px;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  color: var(--warm);
+  min-height: 44px;
+  padding: 0 5px;
+}
+#lyWeather #skyPrivacyBox {
+  border-bottom: 1px solid #85b8c040;
+  padding-bottom: 11px;
+  margin-bottom: 16px;
+}
+#lyWeather summary {
+  margin-top: 2px;
+  padding-left: 0;
+  text-indent: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  list-style: none;
+  font-size: 13px;
+  color: #bad7dd;
+  line-height: 1.45;
+}
+#lyWeather summary::-webkit-details-marker {
+  display: none;
+}
+#lyWeather summary svg {
+  width: 16px;
+  height: 16px;
+  color: #b2d6dc;
+  stroke-width: 1.4;
+}
+#lyWeather summary:hover,
+#lyWeather summary:hover svg,
+#lyWeather details[open] summary svg {
+  color: var(--warm);
+}
+#lyWeather #lySkyPrivacy {
+  font-size: 13px;
+  padding: 8px 12px;
+  margin: 0 0 5px;
+  line-height: 1.72;
+  background: #0b2838;
+  border-left: 2px solid #c6ae76;
+  border-radius: 0 8px 8px 0;
+  color: #d1e5e7;
+}
+#lyWeather fieldset {
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+#lyWeather legend {
+  padding: 0;
+  margin: 0 0 12px;
+}
+#lyWeather .ly-sky-options {
+  gap: 12px;
+}
+#lyWeather .ly-sky-options label {
+  display: block;
+  font-size: 13px;
+  color: #b5d5db;
+  position: relative;
+}
+#lyWeather .ly-sky-options label > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+#lyWeather .ly-sky-options svg {
+  position: absolute;
+  left: 11px;
+  color: var(--warm);
+  width: 17px;
+  height: 17px;
+  pointer-events: none;
+  stroke-width: 1.5;
+}
+#lyWeather .ly-sky-options label > span:after {
+  content: '';
+  position: absolute;
+  right: 13px;
+  width: 6px;
+  height: 6px;
+  top: 18px;
+  transform: rotate(45deg);
+  border: solid #bddde4;
+  border-width: 0 1.5px 1.5px 0;
+  pointer-events: none;
+}
+#lyWeather select {
+  flex: 1;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 11px;
+  border: 1px solid #7db4bc65;
+  background: #193f51;
+  color: #f7f9ed;
+  font: 400 15px/1.45 var(--ui);
+  margin: 0;
+  padding: 0 18px 0 37px;
+  min-height: 46px;
+  min-width: 0;
+}
+#lyWeather select:hover {
+  border-color: #add6ddbb;
+}
+#lyWeather option {
+  background: #153a4e;
+  color: white;
+}
+#lyWeather .ly-sky-actions {
+  margin-top: 21px;
+  gap: 12px;
+}
+#lyWeather .ly-sky-actions button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 47px;
+  flex: 1;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 550;
+  letter-spacing: 0.1em;
+}
+#lyWeather #lySkyPreview {
+  color: #163b46;
+  background: linear-gradient(175deg, #ffebbb, #f6cf8a);
+  box-shadow:
+    inset 0 1px #fff4ce,
+    0 5px 18px #03172359;
+  border: 1px solid #f7d59a;
+}
+#lyWeather #lySkyAuto {
+  background: #ffffff07;
+  border: 1px solid #a8d7e075;
+  color: #e5f5f6;
+}
+#lyWeather .ly-sky-actions button:hover {
+  filter: brightness(1.06);
+}
+#lyWeather small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font: 400 12px/1.44 var(--ui);
+  color: #97bbc4;
+  margin-top: 15px;
+}
+#lyWeather small i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #a6c6cb;
+}
+#lyWeather small a {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+#lyWeather small a:hover {
+  text-decoration: underline;
+  color: #ffe8be;
+}
+#skyFall i {
+  display: block;
+  position: absolute;
+  top: -14px;
+  height: 3px;
+  width: 3px;
+  border-radius: 50%;
+  background: #fefff7;
+}
+#lyWeather[data-weather='rain'] #skyFall i {
+  width: 1px;
+  height: 14px;
+  background: linear-gradient(transparent, #cdeeff);
+}
+#lyWeather #skyFall i.spring {
+  background: #ffd0d6;
+  width: 6px;
+  border-radius: 80% 10%;
+}
+#lyWeather #skyFall i.autumn {
+  background: #ffcd81;
+  width: 7px;
+  border-radius: 95% 20%;
+}
+#lyWeather .panorama .shoal {
+  filter: drop-shadow(0 0 2px #fff6b65e);
+}
+#lyWeather summary:before {
+  display: none !important;
+}
+#lyWeather:is([data-weather='rain'], [data-weather='snow']) .stardust {
+  opacity: 0;
+  animation: none;
+}
+#lyWeather .bay .panorama > rect:last-of-type {
+  opacity: 0.65;
+}
+#lyWeather .bay #lySkyNow,
+#lyWeather .bay #lySkyTime {
+  position: relative;
+  text-shadow:
+    0 2px 5px #072233,
+    0 0 14px #082741;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lyWeather[open] {
+    animation: lift-sky 0.32s cubic-bezier(0.18, 0.77, 0.34, 1);
+  }
+  #lyWeather[open] .sunray {
+    animation: skyturn 65s linear infinite;
+  }
+  #lyWeather[open] .shoal {
+    animation: pond-swim 5.2s ease-in-out alternate infinite;
+  }
+  #lyWeather[open] .opposite {
+    animation-duration: 6.7s;
+    animation-direction: alternate-reverse;
+  }
+  #lyWeather[open] .glitter,
+  #lyWeather[open][data-weather='sun'] .stardust,
+  #lyWeather[open] #skyFall i {
+    animation: tide-glow 3s infinite alternate ease-in-out;
+  }
+  #lyWeather[open] #skyFall i.drop {
+    animation-name: weather-drift;
+    animation-direction: normal;
+    animation-timing-function: linear;
+  }
+  #lyWeather[open][data-weather='rain'] #skyFall i.drop {
+    animation-name: weather-rain;
+  }
+  #lyWeather[open] #lySkyPreview {
+    transition:
+      filter 0.2s,
+      transform 0.22s;
+  }
+  #lyWeather[open] #lySkyPreview:active {
+    transform: translateY(2px);
+  }
+  @keyframes lift-sky {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+  @keyframes skyturn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @keyframes pond-swim {
+    0% {
+      translate: -7px 2px;
+    }
+    100% {
+      translate: 7px -2px;
+    }
+  }
+  @keyframes tide-glow {
+    from {
+      opacity: 0.4;
+    }
+    to {
+      opacity: 0.97;
+    }
+  }
+  @keyframes weather-drift {
+    from {
+      transform: translate(0, 0);
+    }
+    to {
+      transform: translate(-36px, 215px) rotate(270deg);
+    }
+  }
+  @keyframes weather-rain {
+    from {
+      transform: translate(0, 0) rotate(13deg);
+    }
+    to {
+      transform: translate(-51px, 228px) rotate(13deg);
+    }
+  }
+}
+@media (max-width: 480px) {
+  #lyWeather {
+    --fieldpad: 21px;
+    border-radius: 23px;
+  }
+  #lyWeather .bay {
+    height: 203px;
+  }
+  #lyWeather .ly-sky-options {
+    gap: 8px;
+  }
+  #lyWeather .ly-sky-options svg {
+    left: 9px;
+    width: 16px;
+    height: 16px;
+  }
+  #lyWeather select {
+    font-size: 15px;
+    padding-left: 31px;
+    padding-right: 16px;
+  }
+  #lyWeather .ly-sky-options label > span:after {
+    right: 10px;
+  }
+  #lyWeather .sky-scope label,
+  #lyWeather legend {
+    font-size: 16px;
+  }
+  #lyWeather .sky-emblem {
+    width: 73px;
+    height: 73px;
+  }
+  #lyWeather #lySkyNow {
+    font-size: 29px;
+  }
+}
+@media (max-width: 370px) {
+  #lyWeather {
+    --fieldpad: 16px;
+    width: calc(100vw - 20px);
+  }
+  #lyWeather .ly-sky-options svg {
+    display: none;
+  }
+  #lyWeather select {
+    padding-left: 12px;
+  }
+  #lyWeather .sky-permission {
+    gap: 6px;
+  }
+  #lyWeather #lySkySync {
+    font-size: 12px;
+    padding: 0;
+  }
+  #lyWeather .sky-scope label {
+    font-size: 15px;
+  }
+  #lyWeather .sky-scope p,
+  #lyWeather summary {
+    font-size: 12px;
+  }
+}
+@media (max-height: 660px) {
+  #lyWeather .bay {
+    height: 161px;
+    padding: 10px 0 8px;
+  }
+  #lyWeather .sky-emblem {
+    width: 56px;
+    height: 56px;
+    margin: 1px auto;
+  }
+  #lyWeather #lySkyNow {
+    font-size: 25px;
+  }
+  #lyWeather #lySkyTime {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+  #lyWeather .sky-fields {
+    padding-block: 6px 10px;
+  }
+  #lyWeather #skyPrivacyBox {
+    padding-bottom: 5px;
+  }
+  #lyWeather .ly-sky-actions,
+  #lyWeather small {
+    margin-top: 10px;
+  }
+  #lyWeather legend {
+    margin-bottom: 5px;
+  }
+}
+@media (min-width: 561px) and (max-height: 480px) {
+  #lyWeather {
+    width: min(730px, 100vw - 20px);
+    --fieldpad: 15px;
+  }
+  #lyWeather form {
+    display: grid;
+    grid-template-columns: 34% 66%;
+  }
+  #lyWeather .bay {
+    height: auto;
+    min-height: 100%;
+    padding: 34px 0 22px;
+  }
+  #lyWeather .ly-sky-close {
+    position: absolute;
+    right: auto;
+    left: 5px;
+    top: 5px;
+  }
+  #lyWeather .bay .panorama {
+    width: 136%;
+    left: -18%;
+  }
+  #lyWeather .sky-emblem {
+    width: 64px;
+    height: 64px;
+    margin: 6px 0;
+  }
+  #lyWeather .sky-fields {
+    padding: 12px var(--fieldpad) 10px;
+  }
+  #lyWeather .ly-sky-options {
+    gap: 8px;
+  }
+  #lyWeather .sky-scope label,
+  #lyWeather legend {
+    font-size: 15px;
+  }
+  #lyWeather #lySkyPrivacy {
+    max-height: 68px;
+    overflow: auto;
+  }
+  #lyWeather .ly-sky-options svg {
+    left: 8px;
+  }
+  #lyWeather select {
+    padding-left: 31px;
+  }
+  #lyWeather .ly-sky-options label > span:after {
+    right: 10px;
+  }
+  #lyWeather #lySkyTime {
+    max-width: 88%;
+    white-space: normal;
+    text-align: center;
+  }
+  #lyWeather #lySkyNow {
+    font-size: 22px;
+    text-align: center;
+  }
+}
+@media (max-width: 650px) and (max-height: 360px) {
+  #lyWeather summary {
+    min-height: 30px;
+    font-size: 12px;
+  }
+  #lyWeather .sky-fields {
+    padding-block: 7px;
+  }
+  #lyWeather #skyPrivacyBox {
+    margin-bottom: 7px;
+  }
+  #lyWeather small {
+    margin-top: 5px;
+  }
+  #lyWeather .ly-sky-actions button {
+    min-height: 42px;
+  }
+}
 
 /* Night swim A · only the six new foregrounds */
 .a-page {
@@ -1211,7 +1942,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   --muted: #c2dce5;
   --line: #b0ecff40;
   --dark: #06233a;
-  --script: "STKaiti", "KaiTi", "FangSong", "Noto Serif SC", serif;
+  --script: "STKaiti", "KaiTi", "FangSong", "Noto Serif SC", var(--ly-cjk), serif;
   width: min(1190px, 94%);
   margin: auto;
   color: #f4fdff;
@@ -1311,6 +2042,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-page .a-tab small {
   font:
     13px Consolas,
+    var(--ly-cjk),
     monospace;
   color: inherit;
 }
@@ -1345,8 +2077,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-tools,
 .a-tail,
 .a-feet,
-.a-controls,
-.a-index {
+.a-controls {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1385,13 +2116,11 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 }
 .a-over,
 .a-sky,
-.a-index,
 .a-controls span,
-#aIndex,
 .a-end {
   font:
     13px/1.5 Consolas,
-    "Microsoft YaHei",
+    var(--ly-cjk),
     sans-serif;
   letter-spacing: 0.065em;
   color: var(--gold);
@@ -1413,8 +2142,8 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-mast {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(37%, 405px) minmax(0, 1fr);
-  grid-template-areas: "ink photos act";
+  grid-template-columns: minmax(0, 1fr) min(44%, 510px) minmax(0, 1fr);
+  grid-template-areas: "ink photos .";
   gap: 20px;
   align-items: center;
   margin-bottom: 24px;
@@ -1453,28 +2182,14 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-page .a-sky:hover {
   color: var(--gold);
 }
-.a-nav {
-  position: relative;
-  z-index: 1;
-  grid-area: act;
-  justify-self: end;
-  display: grid;
-  gap: 14px;
-  justify-items: end;
-  max-width: 100%;
-  width: 100%;
-}
-.a-nav .a-row {
-  justify-content: end;
-}
-.a-mast .ly-photo-tow {
-  grid-area: photos;
-  width: calc(100% - 2 * var(--school));
-  --rim: clamp(8px, 0.8vw, 13px);
-  --school: clamp(26px, 3.3vw, 44px);
-  margin-block: var(--school);
-  height: clamp(125px, 17vh, 188px);
-  max-width: 100%;
+/* Only the inner-page header reserves this space for the shared portrait and its koi. */
+.a-mast #lake .ly-photo-tow {
+  grid-area: auto;
+  --rim: 2px;
+  --school: clamp(24px, 3.3vw, 44px);
+  width: calc(100% - 1.5 * var(--school));
+  height: clamp(150px, min(24svh, 22vw), 248px);
+  margin-block: calc(.8 * var(--school));
 }
 .a-search {
   display: flex;
@@ -1551,7 +2266,28 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: clamp(4px, 1vw, 12px);
+}
+#clipEnd [data-clip-page] {
+  padding-inline: clamp(9px, 2vw, 18px);
+  letter-spacing: normal;
+}
+#clipEnd [data-clip-page][aria-label] {
+  padding-inline: 0;
+  width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+#clipEnd [aria-current="page"] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #06283a;
+  text-shadow: none;
+  cursor: default;
+}
+#clipEnd[aria-busy="true"] { opacity: .65; cursor: progress; }
+@media (max-width: 375px) {
+  #clipEnd [data-clip-page][aria-label] { width: 38px; min-height: 38px; }
+  #clipEnd [data-clip-page] { padding-inline: 8px; font-size: 13px; }
 }
 .a-end {
   text-align: center;
@@ -1635,7 +2371,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 }
 .a-duration {
   right: 12px;
-  font-family: Consolas, monospace;
+  font-family: Consolas, var(--ly-cjk), monospace;
 }
 .a-platform {
   left: 12px;
@@ -1659,7 +2395,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 }
 .a-featureText h2 {
   font:
-    600 clamp(21px, 1.72vw, 27px)/1.5 "Microsoft YaHei",
+    600 clamp(21px, 1.72vw, 27px)/1.5 var(--ly-cjk),
     system-ui,
     sans-serif;
   letter-spacing: 0.005em;
@@ -1687,8 +2423,19 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   font-size: 15px;
 }
 #library {
+  /* 少量结果或空列表也要能滚动到搜索位置。 */
+  min-height: calc(100svh - 160px);
   margin-top: 46px;
 }
+.clip-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.clip-search .a-search { flex: 1; min-width: 0; }
+.clip-search input { min-width: 0; }
+#clipStatus:not(:empty) { margin-top: 16px; text-align: center; }
 .a-tools,
 .a-tabs {
   border-block: 1px solid var(--line);
@@ -1699,12 +2446,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-tools .a-row,
 .a-tabs {
   gap: 6px;
-}
-.a-index {
-  font-size: 14px;
-  gap: 4px 12px;
-  margin: 8px 0;
-  color: var(--muted);
 }
 .a-page select,
 .a-form :is(input, textarea, select) {
@@ -1732,7 +2473,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-clip,
 .a-tile,
 .a-note,
-.a-post,
 .a-types a,
 .a-review {
   background: #052940de;
@@ -1759,7 +2499,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 }
 .a-clipText p,
 .a-note p,
-.a-post p,
 #draftLetter p,
 #mock p {
   white-space: pre-wrap;
@@ -1804,7 +2543,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 
 .a-profile,
 .a-write,
-.a-stage,
 .a-bay,
 .a-making {
   display: grid;
@@ -1813,12 +2551,54 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   gap: clamp(24px, 4.5vw, 68px);
 }
 .a-profile {
-  grid-template-columns: 1.35fr 1fr;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: 38% 62%;
   gap: 0;
+  min-height: clamp(292px, 28vw, 372px);
+  background:
+    linear-gradient(110deg, #05243bec, #063650c2 36%, #082d43 65%),
+    url('/stars/liyuxuan/assets/ink-lake.webp') left center / cover no-repeat #082d43;
 }
-.a-profile > div:first-child,
+.a-profile .profile-copy {
+  z-index: 1;
+  padding-block: clamp(20px, 2.3vw, 32px);
+  padding-left: clamp(28px, 4vw, 58px);
+}
+.a-profile .a-over { flex-wrap: wrap; gap: 4px 15px; }
+.a-profile .a-over span + span { border-left: 1px solid #ffdf9c73; padding-left: 15px; }
+.a-profile .profile-role { display: flex; align-items: center; flex-wrap: wrap; }
+.a-profile .profile-role { gap: 4px 18px; color: #e6f6f7; }
+.a-profile #badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font-size: var(--pond-button-size);
+}
+.a-profile #badge::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.a-profile #badge[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
+.a-profile #badgeNote {
+  margin: 7px 0 12px;
+  padding-inline-start: 12px;
+  border-left: 2px solid #ffdb8e8c;
+  font-size: var(--pond-note-size);
+  color: #ebdfc4;
+}
+.a-profile #badgeNote[hidden] + .profile-actions { margin-top: 16px; }
+.a-profile .profile-actions .a-gold { padding-inline: clamp(18px, 2vw, 30px); }
+.a-profile:has(.a-portrait[hidden]) .profile-copy { grid-column: 1 / -1; padding-right: 5%; }
 .a-write,
-.a-post,
 .a-review,
 .a-manuscript,
 .a-infoBox {
@@ -1829,38 +2609,90 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   margin-block: 14px;
 }
 .a-profile p,
-.a-post p,
 .a-write p,
 .a-review p {
   margin: 15px 0 22px;
 }
 .a-portrait {
-  background: url("/stars/liyuxuan/assets/hero-portrait.jpg") center 59% / cover;
+  position: relative;
   align-self: stretch;
-  min-height: 350px;
-  mask-image: linear-gradient(to right, transparent, #000 31%);
+  margin-left: -14%;
+  isolation: isolate;
 }
+.a-portrait .profile-zoom {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  touch-action: pan-y pinch-zoom;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 34%);
+}
+.a-portrait .profile-zoom img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center 40%;
+  user-select: none;
+  pointer-events: none;
+}
+.a-portrait .profile-zoom img[data-cover="100"] { object-position: center 7%; }
+.a-portrait .profile-zoom::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #041d30cd, transparent 32%);
+}
+.a-portrait .profile-turns, .a-portrait .profile-caption {
+  position: absolute;
+  bottom: 22px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.a-portrait .profile-caption {
+  right: 140px;
+  min-height: 44px;
+  color: #fff9e8;
+  text-shadow: 0 1px 5px #001a2d;
+  letter-spacing: .12em;
+  font: 400 17px/1.4 PhotoHan, var(--pond-heading);
+  pointer-events: none;
+}
+.a-portrait .profile-caption:has(+ [hidden]) { right: 24px; }
+.a-portrait .arch-turn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ecfaff9c;
+  border-radius: 50%;
+  background: #0629406b;
+}
+.a-portrait .arch-turn:hover { color: var(--gold); background: #082338ae; }
+.a-portrait .arch-svg { stroke: currentColor; stroke-width: 1.6; fill: none; width: 21px; height: 21px; }
+.a-portrait .back svg { transform: rotate(180deg); }
+.a-portrait .profile-zoom:focus-visible { outline-offset: -4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .a-portrait .profile-zoom img { animation: profile-reveal .35s ease-out; }
+}
+@keyframes profile-reveal { from { opacity: .55; } }
 .a-archive {
   animation: none;
 }
-.a-archive .sm-persona-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-.a-archive .sm-persona,
-.a-archive .sm-mile,
-.a-archive .sm-acc-item {
+.a-archive .sm-mile {
   background: #052840db !important;
   border: 1px solid var(--line) !important;
   border-radius: 14px;
 }
-.a-archive .sm-persona h3,
-.a-archive .sm-mile h3,
-.a-archive .sm-acc-term {
+.a-archive .sm-mile h3 {
   color: #fff !important;
 }
-.a-archive .sm-persona p,
 .a-archive .sm-mile p {
   margin-top: 10px;
   color: #e0f4fa !important;
@@ -1877,109 +2709,194 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-archive .sm-mile-yr {
   background: #082c45 !important;
 }
-.a-archive .sm-persona-q {
-  color: #ffe6b4 !important;
-}
-.a-archive .sm-mile-stamp,
-.a-archive .sm-acc-cat {
+.a-archive .sm-mile-stamp {
   color: var(--foam) !important;
 }
-.a-page #dict {
-  margin-top: 58px;
+/* The archive shares the bright pond. Use one dark backing for the whole dictionary. */
+#dict {
+  max-width: 1090px;
+  margin: 58px auto 0;
+  padding: clamp(22px, 3vw, 40px);
+  border-radius: 24px;
+  background: linear-gradient(145deg, #082a39ef, #0a3045e8 58%, #052639ee);
+  text-shadow: none;
 }
-.a-page #dict .sm-sec-h2 {
-  font-size: 30px;
+#dict .lexicon-heading {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: clamp(24px, 3vw, 40px);
 }
+#dict .sm-sec-h2 {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2vw, 23px);
+  margin: 0;
+}
+#dict .sm-sec-h2 i {
+  position: relative;
+  width: clamp(45px, 7vw, 100px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffdba888);
+}
+#dict .sm-sec-h2 i:last-child { transform: rotate(180deg); }
+#dict .sm-sec-h2 i::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  background: var(--gold);
+  rotate: 45deg;
+}
+#dict #memeSubmit {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 6px;
+  padding: 0 14px;
+  min-height: 40px;
+  border: 1px solid #e2c58a80;
+  border-radius: 24px;
+  color: var(--gold);
+  font-size: var(--pond-button-size);
+  white-space: nowrap;
+}
+#dict #memeSubmit span { font: 300 18px/1 var(--pond-ui); }
+#dict #memeSubmit:hover { background: #ffdf9f1f; }
+#dict :focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 #dict .sm-lex-bar {
   display: flex;
+  position: relative;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+#dict .search-icon {
+  position: absolute;
+  left: 18px;
+  top: 12px;
+  color: #a8cbd4;
+  display: flex;
+  pointer-events: none;
 }
 #dict .sm-search-inp {
-  min-height: 45px;
+  flex: 1 0 210px;
+  min-width: 0;
   max-width: 100%;
-  padding-inline: 16px;
+  padding: 0 15px 0 49px;
+  height: 46px;
+  border-radius: 24px;
+  font: inherit;
+}
+#dict .sm-search-inp::placeholder { color: #adc5cc; }
+#dict .sm-fpill {
+  font: 500 var(--pond-button-size)/1.45 var(--pond-ui);
+  min-height: 40px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 8px 18px;
+}
+#dict .sm-fpill:not(.is-on) { background: none !important; }
+#dict .sm-fpill.is-on { background: #f6dca9 !important; }
+#dict .sm-acc-list { display: block; border-top: 1px solid #d2e6e733; }
+#dict [hidden] { display: none !important; }
+#dict .sm-acc-item {
+  border: 0;
+  border-bottom: 1px solid #d2e6e733;
+  border-radius: 0;
+  background: transparent;
+}
+#dict .sm-acc-item.is-open {
+  background: linear-gradient(90deg, #689eaf10, #6397a820 55%, #689eaf10);
 }
 #dict .sm-acc-head {
-  min-height: 56px;
+  min-height: 72px;
+  padding: 15px 16px;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 12px;
+  font-family: var(--pond-ui);
 }
-#dict .sm-fpill {
-  min-height: 44px;
-  padding: 8px 16px;
-  font-size: 14px;
+#dict .sm-acc-no { padding: 0; color: #94b7c4; background: none; font-weight: 400; }
+#dict .sm-acc-term { padding: 0; font-size: var(--pond-card-size); color: #f2f5ed; font-weight: 600; }
+#dict :is(.is-open, .sm-acc-item:hover) .sm-acc-term { color: var(--gold); }
+#dict .sm-acc-right { padding: 0; gap: 6px; }
+#dict .sm-acc-cat {
+  padding: 0;
+  font-size: var(--pond-note-size);
+  font-weight: 500;
+  color: #a7c6ce;
+  background: none;
 }
-.a-stage {
-  grid-template-columns: 1.35fr 1fr;
-  margin: 36px 0 0;
+#dict .sm-acc-chev { font-size: 13px; color: var(--gold); line-height: 1; }
+#dict .sm-acc-body { padding: 0 72px 24px 84px; border: 0; color: #d4e6e9; }
+#dict .sm-acc-body > div:last-child:not(.ly-meme-actions),
+#dict .sm-acc-body > div:has(+ .ly-meme-actions) {
+  color: #aac9d4 !important;
+  font-size: var(--pond-note-size) !important;
 }
-#aPrint {
+#dict .sm-empty { background: none; color: #edfaff; border: 0; }
+#dict .sm-empty p { color: #bdd7df; margin: 0; }
+@media (max-width: 680px) {
+  #dict { padding: 24px 18px 12px; }
+  #dict .sm-lex-bar { gap: 9px; margin-bottom: 19px; }
+  #dict .sm-search-inp { flex-basis: 100%; margin-bottom: 5px; }
+  #dict .sm-fpill { min-height: 36px; padding: 7px 15px; }
+  #dict .sm-acc-head {
+    min-height: 60px;
+    padding: 12px 2px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  #dict .sm-acc-no { display: none; }
+  #dict .sm-acc-cat { max-width: 7em; }
+  #dict .sm-acc-body { padding: 0 10px 20px 3px; }
+}
+@media (max-width: 560px) {
+  #dict .lexicon-heading { grid-template-columns: 1fr auto; }
+  #dict .sm-sec-h2 { grid-column: 1; }
+  #dict .sm-sec-h2 i:first-child { display: none; }
+  #dict .sm-sec-h2 i:last-child { flex: 1; width: auto; }
+}
+#dict .sm-acc-list {
+  overflow-anchor: none;
+}
+#dict .ly-meme-panel {
   display: grid;
-  justify-items: center;
-  position: relative;
-  gap: 7px;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  opacity: 0;
 }
-.a-print,
-.a-mirror,
-.a-strip button,
+#dict .sm-acc-item.is-open .ly-meme-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+#dict .ly-meme-panel > div {
+  overflow: hidden;
+  min-height: 0;
+}
+#dict .ly-meme-panel .sm-acc-body {
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #dict .ly-toggling .ly-meme-panel {
+    transition: grid-template-rows 240ms cubic-bezier(.22,.7,.24,1), opacity 180ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dict .sm-acc-chev { transition: none; }
+}
+
 .a-tile > button {
   display: block;
   border: none;
   overflow: hidden;
   padding: 0;
   background: transparent;
-}
-.a-page .a-print {
-  cursor: zoom-in;
-}
-.a-print img {
-  max-width: 100%;
-  max-height: 400px;
-  display: block;
-  object-fit: contain;
-  box-shadow: 0 15px 44px #02182d70;
-  border-radius: 6px;
-}
-.a-mirror {
-  height: 65px;
-  mask-image: linear-gradient(#0009, transparent);
-  filter: blur(1px);
-}
-.a-mirror img {
-  display: block;
-  max-width: 100%;
-  max-height: 400px;
-  transform: scaleY(-1) skewX(-7deg);
-  object-fit: contain;
-}
-.a-caption {
-  margin-bottom: 50px;
-}
-.a-caption h2 {
-  margin: 22px 0 8px;
-}
-.a-caption p {
-  margin-bottom: 10px;
-}
-.a-strip {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-}
-.a-strip button {
-  border-radius: 8px;
-  border: 2px solid transparent;
-  opacity: 0.82;
-}
-.a-strip button:is(:hover, [aria-pressed="true"]) {
-  border-color: var(--gold);
-  opacity: 1;
-}
-.a-strip img {
-  aspect-ratio: 1;
-  object-fit: cover;
-  width: 100%;
-  display: block;
 }
 .a-page .a-tile > button {
   cursor: zoom-in;
@@ -2025,7 +2942,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-bottles {
   position: relative;
   container-type: inline-size;
-  height: 421px;
+  height: 390px;
   isolation: isolate;
 }
 .a-bottles .ly-bottle-nick {
@@ -2038,16 +2955,22 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   color: var(--gold);
   box-shadow: 0 0 0 1px #ffdf9caa;
 }
+@container (max-width: 540px) {
+  .a-bottles .ly-drift-bottle:nth-of-type(4n+1) { left: max(12.5%, 41px); }
+  .a-bottles .ly-drift-bottle:nth-of-type(4n+4) { left: min(87.5%, 100% - 41px); }
+}
 .a-pages {
   justify-content: center;
 }
-.a-post {
-  position: relative;
-  background: linear-gradient(140deg, #0f4a61ee, #062840ed);
-  border: 1px solid #e8d29683;
-  box-shadow: 0 12px 36px #0019324a;
+.letter-actions {
+  justify-content: center;
+  margin-top: 12px;
+  gap: 16px;
 }
-.a-post:after,
+.a-bottles:not(:has(button)) {
+  display: grid;
+  place-items: center;
+}
 .a-review:after {
   content: "";
   width: 46px;
@@ -2060,23 +2983,122 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   transform: rotate(8deg);
   opacity: 0.65;
 }
-#envelope {
-  margin-bottom: 20px;
+.a-bay .a-write {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: clamp(20px, 2.4vw, 32px);
 }
-#envelope h3 {
-  margin-top: 14px;
+.a-write h2 { margin-bottom: 6px; }
+#smWallForm .a-row { gap: 8px; }
+#smWallForm .a-btn { padding-inline: 14px; }
+#smWallForm #chars { margin-right: auto; }
+html:has(#letterPaper[open]) { overflow: hidden; }
+#letterPaper {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  width: min(450px, 92vw);
+  max-height: 92dvh;
+  overflow: hidden;
+  color: #44372a;
+  background: #f8efd9;
+  box-shadow: 0 25px 100px #06171f88;
+  text-shadow: none;
+  color-scheme: light;
 }
-#envelope p {
-  font: 23px/1.85 var(--script);
-  color: #fffae9;
+#letterPaper::backdrop {
+  background: #001f32a1;
+  backdrop-filter: blur(10px);
 }
-#envelope .a-info {
-  color: var(--gold);
-  font-size: 13px;
+@media (prefers-reduced-motion: no-preference) {
+  #letterPaper[open] { animation: letter-unseal .42s cubic-bezier(.18,.7,.25,1); }
 }
-.a-write {
-  grid-template-columns: 1fr 1.3fr;
+@keyframes letter-unseal {
+  from { opacity: 0; transform: translateY(20px) rotate(-3deg); }
 }
+#paperBody {
+  --paper-inset: clamp(20px, 4vw, 37px);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(92dvh - 20px);
+  border: 1px solid #bda46b70;
+  background:
+    radial-gradient(ellipse at top left, #fff8e8, transparent 65%),
+    repeating-linear-gradient(110deg, #b6906406 0, transparent 2px);
+}
+.paper-scroll {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--paper-inset) var(--paper-inset);
+  scrollbar-color: #bda46b99 transparent;
+  scrollbar-width: thin;
+}
+#letterPaper button {
+  color: #80522e;
+  background: transparent;
+  border: 0;
+  padding-inline: 10px;
+}
+#letterPaper #shutLetter {
+  position: absolute;
+  z-index: 1;
+  right: 14px;
+  top: 14px;
+  background: #f8efd9ed;
+  color: #736148;
+}
+#letterPaper button:enabled:hover { background: #ad8e5c27; color: #9e3827; }
+#letterPaper button:focus-visible { outline-color: #875c35; }
+#letterPaper .jar {
+  position: absolute;
+  top: 5px;
+  right: var(--paper-inset);
+  width: clamp(54px, 8vw, 70px);
+  transform: rotate(20deg);
+}
+.paper-date {
+  font: italic 17px Georgia, var(--ly-cjk), serif;
+  letter-spacing: .09em;
+  color: #886844;
+  padding: var(--paper-inset) 46px 0 var(--paper-inset);
+  flex-shrink: 0;
+}
+.paper-scroll:focus-visible { outline: 2px solid #875c35; outline-offset: -2px; }
+#paperTitle {
+  font: 400 clamp(23px, 5vw, 27px)/1.4 var(--script);
+  letter-spacing: .1em;
+  margin: 30px 0 23px;
+  color: #7e422b;
+}
+#paperBody .paper-ink {
+  font: 400 clamp(17px, 3vw, 19px)/2.15 var(--pond-ui);
+  letter-spacing: .08em;
+  min-height: 6.45em;
+  background: repeating-linear-gradient(transparent 0 calc(2.15em - 1px), #a9956a47 calc(2.15em - 1px) 2.15em);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: inherit;
+}
+.paper-sign {
+  margin: 25px 0 35px;
+  font-size: 16px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.paper-sign .a-verified { color: #206865; white-space: nowrap; }
+.paper-foot {
+  border-top: 1px solid #a9956a57;
+  padding-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#letterPaper .a-heart[aria-pressed="true"], #paperStatus { color: #a83c2b; opacity: 1; }
 .a-form {
   display: grid;
   gap: 18px;
@@ -2114,6 +3136,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   resize: vertical;
   min-height: 108px;
 }
+#smSubmitForm #check:empty { display: none; }
 .a-form .a-row {
   justify-content: space-between;
 }
@@ -2122,26 +3145,56 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   background: #06223bc4;
   border-left: 2px solid var(--gold);
 }
+@media (min-width: 1100px) {
+  #letterGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .a-note {
-  padding: 22px;
-  gap: 14px;
+  position: relative;
+  padding: 18px;
+  gap: 12px;
+}
+.a-note .a-info { flex-wrap: nowrap; }
+.a-note b {
+  color: var(--foam);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.a-note strong { flex-shrink: 0; color: var(--gold); }
+.a-note p {
+  color: #fff6e6;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  min-height: 2lh;
 }
 .a-note > .a-row {
   margin-top: auto;
-  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  gap: 6px;
 }
-.a-note .a-heart {
-  margin-left: auto;
-  padding: 6px 12px;
+.a-note [data-letter] { margin-left: auto; }
+.a-note [data-letter]::after { content: ""; position: absolute; inset: 0; }
+.a-note .a-heart { position: relative; padding: 6px 12px; }
+#noteEnd {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
 }
-.a-note p {
-  font-size: 16px;
-  color: #fff6e6;
+#letterPages {
+  justify-content: center;
+  padding: 8px;
+  background: #052940de;
+  border: 1px solid #aed6e142;
+  border-radius: 32px;
+  gap: clamp(8px, 2vw, 24px);
 }
+#pageNo { font-size: 14px; font-variant-numeric: tabular-nums; }
 #letters .a-heading .a-row {
   width: min(360px, 100%);
 }
-.a-write h2,
 .a-manuscript h2,
 .a-review h2 {
   margin: 14px 0 22px;
@@ -2243,7 +3296,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
     grid-template-columns: 1.3fr 1fr;
     gap: 20px;
   }
-  .a-post,
   .a-write,
   .a-review,
   .a-manuscript {
@@ -2260,14 +3312,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
     font-size: 20px;
   }
   .a-mast {
-    grid-template-columns: 1fr 34% 1fr;
     gap: 12px;
-  }
-  .a-nav .a-row {
-    gap: 8px;
-  }
-  .a-nav .a-btn {
-    padding-inline: 13px;
   }
   .a-catalog,
   .a-album,
@@ -2304,13 +3349,12 @@ html:has(.ly-weather[open]) { overflow: hidden; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .a-mast {
-    grid-template-columns: 1fr 0.92fr 1.15fr;
+    grid-template-columns: minmax(192px, 1fr) 46% 1fr;
   }
   .a-ink h1 {
     font-size: 36px;
   }
-  .a-archive .sm-mile-track,
-  .a-archive .sm-persona-grid {
+  .a-archive .sm-mile-track {
     grid-template-columns: 1fr;
   }
   .a-controls {
@@ -2318,48 +3362,31 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   }
   .a-bay,
   .a-making,
-  .a-write,
-  .a-stage {
+  .a-write {
     grid-template-columns: 1fr;
   }
   .a-review {
     position: relative;
     top: auto;
   }
-  .a-strip {
-    max-width: 460px;
-  }
-  .a-caption {
-    margin: 0;
-  }
-  .a-stage {
-    gap: 6px;
-  }
-  .a-profile {
-    grid-template-columns: 1.35fr 0.85fr;
-  }
-  .a-profile > div:first-child {
-    padding: 24px;
-  }
-  .a-post {
-    min-height: 260px;
-  }
+  .a-profile { grid-template-columns: 43% 57%; }
+  .a-profile .profile-copy { padding: 28px 0 28px 26px; }
 }
 @media (max-width: 760px) {
   .a-page {
     width: min(100% - 12px, 600px);
   }
   .a-mast {
-    grid-template-columns: 44% 56%;
-    grid-template-areas: "ink photos" "act act";
+    grid-template-columns: clamp(118px, 35vw, 40%) minmax(0, 1fr);
+    grid-template-areas: "ink photos";
     gap: 0;
     margin: 0 0 22px;
   }
-  .a-mast .ly-photo-tow {
-    --school: 24px;
-    --rim: 7px;
-    height: clamp(94px, 26vw, 144px);
-    margin-block: 30px;
+  .a-mast #lake .ly-photo-tow {
+    --school: 20px;
+    width: calc(100% - 24px);
+    height: clamp(108px, 33vw, clamp(150px, 42svh, 185px));
+    margin-block: 20px;
   }
   .a-ink h1 {
     font-size: clamp(25px, 6.6vw, 37px);
@@ -2377,18 +3404,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .a-page .a-sky {
     font-size: 12px;
     letter-spacing: 0;
-  }
-  .a-nav {
-    justify-self: stretch;
-    justify-items: stretch;
-    gap: 10px;
-  }
-  .a-nav .a-row {
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .a-nav .a-btn {
-    flex: 1;
   }
   .a-search {
     width: 100%;
@@ -2453,43 +3468,35 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .a-tabs {
     gap: 4px;
   }
-  .a-index {
-    gap: 0 12px;
+  .a-profile { grid-template-columns: 1fr; min-height: 0; background: #082d43; }
+  .a-profile .profile-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 4px clamp(16px, 5vw, 30px) 16px;
   }
-  .a-index .a-btn {
-    font-size: 13px;
-  }
-  .a-profile {
-    grid-template-columns: 1fr;
-    position: relative;
-    isolation: isolate;
-  }
-  .a-profile > div:first-child {
-    padding-top: 182px;
-  }
+  .a-profile .profile-copy > * { grid-column: 1 / -1; }
+  .a-profile .profile-copy h2 { grid-column: 1; margin: 2px 0; }
+  .a-profile .profile-actions { grid-column: 2; grid-row: 2; }
+  .a-profile #badgeNote[hidden] + .profile-actions { margin-top: 0; }
+  .a-profile:has(.a-portrait[hidden]) .profile-copy { padding-top: 24px; }
+  .a-profile .a-over { font-size: 12px; gap: 4px 10px; }
+  .a-profile .a-over span + span { padding-left: 10px; }
+  .a-profile .profile-actions .a-gold { padding-inline: clamp(10px, 10vw - 22px, 16px); }
+  .a-profile .profile-bio { margin: 4px 0; }
   .a-portrait {
-    position: absolute;
-    inset: 0 0 auto;
-    min-height: 260px;
-    z-index: -1;
-    mask-image: linear-gradient(black 46%, transparent);
-    background-position: 50% 61%;
+    grid-row: 1;
+    width: 100%;
+    margin: 0;
+    aspect-ratio: 1.5;
   }
-  .a-profile .a-over {
-    font-size: 12px;
-    letter-spacing: 0.02em;
-  }
-  .a-profile .a-btn {
-    padding-inline: 12px;
-  }
+  .a-portrait .profile-zoom { mask-image: linear-gradient(#000 70%, transparent 100%); }
+  .a-portrait .profile-zoom::after { background: linear-gradient(0deg, #082d43, transparent 42%); }
+  .a-portrait .profile-turns { bottom: 12px; right: 16px; gap: 8px; }
+  .a-portrait .profile-caption { bottom: 12px; right: auto; left: 20px; font-size: 16px; }
   .a-archive .sm-mile-track {
     display: grid !important;
-  }
-  .a-page #dict .sm-sec-head {
-    flex-wrap: wrap;
-  }
-  #dict .sm-search-inp {
-    flex-basis: 100%;
   }
   .a-page .a-back {
     bottom: 86px;
@@ -2525,7 +3532,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .a-review,
   .a-manuscript,
   .a-infoBox,
-  .a-post,
   .a-write {
     padding: 20px;
   }
@@ -2538,21 +3544,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .a-pages .a-btn {
     padding-inline: 12px;
     font-size: 13px;
-  }
-  .a-post:after {
-    width: 34px;
-    height: 46px;
-    right: 9px;
-    bottom: 12px;
-  }
-  .a-stage {
-    margin-top: 24px;
-  }
-  .a-mirror {
-    height: 43px;
-  }
-  .a-caption h2 {
-    margin-top: 12px;
   }
   .a-tile > div {
     padding: 12px;
@@ -2593,12 +3584,8 @@ html:has(.ly-weather[open]) { overflow: hidden; }
     margin: 0;
     width: 100%;
   }
-  .a-note {
-    padding: 19px;
-  }
-  .a-caption .a-row {
-    gap: 8px;
-  }
+  .a-note { padding: 16px 18px; gap: 8px; }
+  .a-note p { min-height: 0; }
   .a-page .a-tabs .a-tab {
     font-size: 13px;
   }
@@ -2622,14 +3609,13 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .a-page .a-tile .a-btn {
     padding-inline: 2px;
   }
+  #smWallForm #chars { width: 100%; }
+  #letterPages .a-btn { padding-inline: 10px; }
   .a-page .a-pages .a-btn {
     padding: 4px 8px;
   }
   .a-types a {
     padding: 11px;
-  }
-  .a-post:after {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2653,6 +3639,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   border-block: 1px solid var(--line);
   font:
     14px Consolas,
+    var(--ly-cjk),
     sans-serif;
 }
 .a-break .a-btn {
@@ -2703,9 +3690,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 
 .a-page .a-ink,
 .a-page .a-heading,
-.a-page .a-caption,
 .a-page .a-tabs,
-.a-page .a-index,
 .a-page .a-tools,
 .a-page .a-end,
 .a-page .a-pages {

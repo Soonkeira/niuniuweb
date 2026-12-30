@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/stars/liyuxuan/style.css?v=__V_CSS__">
 <link rel="stylesheet" href="/stars/liyuxuan/portraits.css?v=__V_CSS__">
 <link rel="stylesheet" href="/stars/liyuxuan/companion.css?v=__V_CSS__">
+<link rel="stylesheet" href="/stars/liyuxuan/theme.css?v=__V_CSS__">
 </head>
 <body class="ly-font-pending ly-opening">
 <div class="ly-shell" id="lyShell">
@@ -30,11 +31,11 @@
 
       <nav class="ly-nav" id="dock" aria-label="鲤鱼炫站内导航">
         <a class="ly-nav-link is-on" href="#/home" data-route="home"><i aria-hidden="true"></i><span>池面</span></a>
-        <a class="ly-nav-link" href="#/archive" data-route="archive"><i aria-hidden="true"></i><span>鱼塘档案</span></a>
-        <a class="ly-nav-link" href="#/clips" data-route="clips"><i aria-hidden="true"></i><span>水下切片</span></a>
-        <a class="ly-nav-link" href="#/gallery" data-route="gallery"><i aria-hidden="true"></i><span>倒影图库</span></a>
+        <a class="ly-nav-link" href="#/archive" data-route="archive" aria-label="鱼塘档案"><i aria-hidden="true"></i><span><span class="nav-prefix">鱼塘</span>档案</span></a>
+        <a class="ly-nav-link" href="#/clips" data-route="clips" aria-label="水下切片"><i aria-hidden="true"></i><span><span class="nav-prefix">水下</span>切片</span></a>
+        <a class="ly-nav-link" href="#/gallery" data-route="gallery" aria-label="倒影图库"><i aria-hidden="true"></i><span><span class="nav-prefix">倒影</span>图库</span></a>
         <a class="ly-nav-link" href="#/wall" data-route="wall"><i aria-hidden="true"></i><span>漂流瓶</span></a>
-        <a class="ly-nav-link" href="#/submit" data-route="submit"><i aria-hidden="true"></i><span>投放投稿</span></a>
+        <a class="ly-nav-link" href="#/submit" data-route="submit" aria-label="投放投稿"><i aria-hidden="true"></i><span><span class="nav-prefix">投放</span>投稿</span></a>
         <button type="button" data-panel="more" class="ly-nav-link ly-more" id="lyMore" aria-expanded="false" aria-controls="lyMorePanel"><i aria-hidden="true"></i>更多</button>
         <div id="lyMorePanel" hidden>
           <button class="ly-nav-link ly-thanks-trigger" id="lyThanksTrigger" type="button" aria-haspopup="dialog" aria-controls="lyThanks">
@@ -45,9 +46,9 @@
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
             <span>轮换维护</span>
           </button>
-          <button type="button" class="ly-nav-link" data-info="live">直播数据</button>
-          <button type="button" class="ly-nav-link" data-info="notice">鱼塘公告</button>
-          <button type="button" class="ly-nav-link" data-info="weather">鱼塘天气</button>
+          <button type="button" class="ly-nav-link" data-info="live"><svg class="nav-symbol" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg>直播数据</button>
+          <button type="button" class="ly-nav-link" data-info="notice"><svg class="nav-symbol" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h5l12-4v16L8 15H3zM8 7v8m-3 0 2 6h4l-2-5"/></svg>鱼塘公告</button>
+          <button type="button" class="ly-nav-link" data-info="weather"><svg class="nav-symbol" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="scale(.375)" stroke-width="4.4"><path d="M32 4v6m0 44v6M4 32h6m44 0h6M12 12l5 5m30 30 5 5M12 52l5-5m30-30 5-5"/><circle cx="32" cy="32" r="14"/></g></svg>鱼塘天气</button>
         </div>
       </nav>
 
@@ -119,39 +120,95 @@
   </div>
 </dialog>
 
-<dialog class="ly-weather" id="lyWeather" aria-labelledby="lyWeatherTitle" closedby="any">
+<dialog id="lyWeather" class="ly-weather" aria-labelledby="lyWeatherTitle" closedby="any">
   <form method="dialog">
-    <button class="ly-sky-close" aria-label="关闭鱼塘天气" autofocus>×</button>
-    <h2 id="lyWeatherTitle">鱼塘天气</h2>
-    <div class="ly-sky-readout">
+    <header class="bay">
+      <svg class="panorama" viewBox="0 0 480 222" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lySky-mirror" x2="0" y2="1"><stop stop-color="#77d6cc" stop-opacity=".56"/><stop offset=".37" stop-color="#388795" stop-opacity=".38"/><stop offset="1" stop-color="#0d3448" stop-opacity="0"/></linearGradient>
+          <linearGradient id="lySky-tide" x2="0" y2="1"><stop stop-color="#092e43" stop-opacity="0"/><stop offset="1" stop-color="#0c3043"/></linearGradient>
+          <linearGradient id="lySky-glint" x2=".97" y2=".03"><stop stop-color="#ffe8a2" stop-opacity="0"/><stop offset=".45" stop-color="#ffefbc"/><stop offset=".98" stop-color="#ffe8a2" stop-opacity="0"/></linearGradient>
+          <g id="lySky-sedge" fill="currentColor"><path d="M0 0Q-1-40-18-66Q-3-55 0 0M0 0Q-13-38-36-44Q-13-43 0 0M0 0Q2-45 21-65Q11-46 0 0M0 0Q10-26 30-31Q15-29 0 0M-1 0Q-1-51 2-75Q4-44-1 0"/><path d="M7-68Q10-82 21-86Q19-72 7-68M-16-40Q-26-42-30-55Q-20-53-16-40Z"/></g>
+          <g id="lySky-pondFish" fill="#ffe5a3"><path d="M0 0C-9-2-12-7-17-6C-13-3-12-1-12 0Q-14 4-18 6Q-11 7-4 2Q13 8 21 0Q14-8 0 0Z"/><path d="M11 1Q9 7 2 7L6 2M7-1Q2-6-3-5L2-1"/><circle cx="16" cy="-1" r="1" fill="#11455b"/></g>
+          <path id="lySky-spark" d="M0-5Q0 0 4 0Q0 0 0 5Q0 0-4 0Q0 0 0-5" fill="#fff1b7"/>
+        </defs>
+        <g class="far" fill="currentColor">
+          <path opacity=".36" d="M-3 93Q29 99 46 89T88 101T116 107T143 111Q168 122 197 126L265 123Q297 120 325 103T366 97Q401 83 418 88T457 80L490 69V142H-3Z"/>
+          <path opacity=".49" d="M-4 86Q28 99 62 105T110 120T166 128L280 135Q296 130 329 124T361 112Q394 99 425 102T484 79L485 147H-4Z"/>
+          <path opacity=".75" d="M-5 110Q19 108 45 116T87 125Q114 128 133 134L310 135Q361 132 388 123T435 112T486 98L490 151H-5Z"/>
+        </g>
+        <path d="M0 136H480V226H0Z" fill="url(#lySky-mirror)"/>
+        <g stroke-linecap="round" fill="none">
+          <path stroke="#e1f9e8" opacity=".41" d="M-2 136H129M342 136H478M23 145H57M84 141H104M426 147H487M387 141H407M86 149H127M374 154H404M50 155H80M6 163H71M418 164H446"/>
+          <path class="glitter" stroke="url(#lySky-glint)" stroke-width="1.4" d="M91 137H378M24 145H130M335 144H456M42 160H156M363 159H435M89 176H150M340 172H401M124 192H349M174 197H324M122 203H364M219 208H257"/>
+        </g>
+        <g color="#113e50">
+          <path fill="currentColor" d="M0 149Q36 147 54 165T113 197L100 228H0M480 140Q434 161 433 175T390 202L376 226H480"/>
+          <use href="#lySky-sedge" transform="translate(18 166) rotate(-12) scale(.84)"/>
+          <use href="#lySky-sedge" transform="translate(41 174) rotate(21) scale(.48)"/>
+          <use href="#lySky-sedge" transform="translate(457 169) scale(-.79 .77)"/>
+          <use href="#lySky-sedge" transform="translate(474 154) rotate(-29) scale(.65)"/>
+        </g>
+        <g class="shoal">
+          <use href="#lySky-pondFish" transform="translate(96 173) rotate(-16) scale(.92)"/>
+          <use href="#lySky-pondFish" transform="translate(68 185) rotate(-8) scale(.58)" opacity=".78"/>
+          <path d="M26 180Q43 184 74 179M32 193Q43 192 55 189" fill="none" stroke="#f9df93" opacity=".62"/>
+        </g>
+        <g class="shoal opposite" transform="translate(474 5) scale(-1 1)">
+          <use href="#lySky-pondFish" transform="translate(94 173) rotate(-8) scale(.79)"/>
+          <path d="M29 174Q48 171 76 175M52 180L69 178" fill="none" stroke="#ffe5ad" opacity=".6"/>
+        </g>
+        <rect y="166" width="480" height="57" fill="url(#lySky-tide)"/>
+        <g class="stardust"><use href="#lySky-spark" x="169" y="67"/><use href="#lySky-spark" x="318" y="85"/><use href="#lySky-spark" x="282" y="30"/><use href="#lySky-spark" x="124" y="86"/></g>
+        <g stroke="#eafffc" fill="none" opacity=".68" stroke-linecap="round"><path d="M63 77Q69 76 72 80Q74 75 81 74M81 87Q85 86 88 89Q91 85 94 85M383 60Q389 60 391 64Q394 60 401 60"/></g>
+      </svg>
+      <div id="skyFall" aria-hidden="true"></div>
+      <h2 id="lyWeatherTitle">鱼塘天气</h2>
+      <button class="ly-sky-close" type="submit" aria-label="关闭鱼塘天气" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="sky-emblem" aria-hidden="true">
+        <svg viewBox="0 0 84 84">
+          <defs>
+            <radialGradient id="lySky-dayGold" cx=".35" cy=".19" r=".81"><stop stop-color="#fffde9"/><stop offset=".46" stop-color="#ffe7a5"/><stop offset="1" stop-color="#f4ac51"/></radialGradient>
+            <linearGradient id="lySky-fogCloud" x2="0" y2="1"><stop stop-color="#fffbe5"/><stop offset="1" stop-color="#badddf"/></linearGradient>
+          </defs>
+          <g class="solar"><g class="sunray" fill="none" stroke="#ffe59f" stroke-width="2.2" stroke-linecap="round"><path d="M42 7v7" transform="rotate(0.0 42 42)"/><path d="M42 7v4" transform="rotate(22.5 42 42)"/><path d="M42 7v7" transform="rotate(45.0 42 42)"/><path d="M42 7v4" transform="rotate(67.5 42 42)"/><path d="M42 7v7" transform="rotate(90.0 42 42)"/><path d="M42 7v4" transform="rotate(112.5 42 42)"/><path d="M42 7v7" transform="rotate(135.0 42 42)"/><path d="M42 7v4" transform="rotate(157.5 42 42)"/><path d="M42 7v7" transform="rotate(180.0 42 42)"/><path d="M42 7v4" transform="rotate(202.5 42 42)"/><path d="M42 7v7" transform="rotate(225.0 42 42)"/><path d="M42 7v4" transform="rotate(247.5 42 42)"/><path d="M42 7v7" transform="rotate(270.0 42 42)"/><path d="M42 7v4" transform="rotate(292.5 42 42)"/><path d="M42 7v7" transform="rotate(315.0 42 42)"/><path d="M42 7v4" transform="rotate(337.5 42 42)"/></g><circle cx="42" cy="42" r="21" fill="url(#lySky-dayGold)" stroke="#fff3c3" stroke-width="1.6"/></g>
+          <g class="lunar"><path fill="url(#lySky-dayGold)" stroke="#fff3c3" d="M49 12A30 30 0 1 0 71 54Q52 61 41 45Q32 29 49 12Z"/><path fill="#fff8d1" d="M59 17q0 11 10 11-10 0-10 10 0-10-10-10 10 0 10-11M71 35q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5"/></g>
+          <g class="mist"><path fill="url(#lySky-fogCloud)" stroke="#ffffef" stroke-width="1.4" d="M21 61A13 13 0 1 1 24 35C26 15 58 12 61 36C79 34 83 61 66 61Z"/></g>
+          <path class="downpour" d="M29 67l-4 8m18-8-4 8m18-8-4 8" stroke="#a7edff" stroke-linecap="round" stroke-width="3"/>
+          <g class="flakes" fill="#fff"><circle cx="29" cy="70" r="2.6"/><circle cx="43" cy="75" r="2.5"/><circle cx="57" cy="69" r="2.6"/></g>
+        </svg>
+      </div>
       <strong id="lySkyNow"></strong>
-      <span id="lySkyTime"></span>
-    </div>
-    <p id="lySkyStatus" role="status"></p>
-    <div class="ly-sky-consent-row">
-      <label class="ly-sky-switch">
-        <input id="lySkyConsent" type="checkbox" role="switch" aria-describedby="lySkyConsentText lySkyPrivacy" autocomplete="off" disabled>
-        <span class="ly-sky-switch-ui" aria-hidden="true"><span></span></span>
-        <b>持续同步天气</b>
-        <span class="ly-sky-switch-state" id="lySkyConsentState" aria-hidden="true">未开启</span>
-      </label>
-      <button type="button" class="ly-btn ly-btn-ghost" id="lySkySync" disabled>立即同步</button>
-    </div>
-    <p id="lySkyConsentText" role="status">正在确认账户…</p>
-    <p id="lySkyPrivacy">每 15 分钟由 GeoJS 按公网 IP 估算城市，向 Open-Meteo 发送保留一位小数的经纬度。两家服务都能看到你的 IP，代理可能影响定位。鱼塘只记住开关。</p>
-    <fieldset>
-      <legend>预览池面</legend>
-      <div class="ly-sky-options">
-        <label>时间<select id="lySkyPeriod"><option value="day">白天</option><option value="night">夜晚</option></select></label>
-        <label>季节<select id="lySkySeason"><option value="spring">春</option><option value="summer">夏</option><option value="autumn">秋</option><option value="winter">冬</option></select></label>
-        <label>天气<select id="lySkyWeather"><option value="sun">晴天</option><option value="cloud">多云</option><option value="rain">雨天</option><option value="snow">雪天</option></select></label>
+      <div id="lySkyTime"></div>
+    </header>
+    <section class="sky-fields">
+      <p id="lySkyStatus" role="status"></p>
+      <div class="sky-permission">
+        <div class="sky-scope"><label for="lySkyConsent">同步当地天气</label><p id="lySkyConsentText" role="status">正在确认账户…</p></div>
+        <button type="button" id="lySkySync" hidden>立即同步</button>
+        <label class="ly-sky-switch"><input id="lySkyConsent" type="checkbox" role="switch" aria-describedby="lySkyConsentText skyShort lySkyPrivacy" autocomplete="off" disabled><span class="ly-sky-switch-ui" aria-hidden="true"><span></span></span></label>
       </div>
-      <div class="ly-sky-actions">
-        <button type="button" class="ly-btn ly-btn-ghost" id="lySkyPreview">查看预览</button>
-        <button type="button" class="ly-btn ly-btn-ghost" id="lySkyAuto">恢复自动</button>
-      </div>
-    </fieldset>
-    <small>属地由 GeoJS 提供 · 天气来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
+      <details id="skyPrivacyBox">
+        <summary><span id="skyShort">按公网 IP 估算城市，每 15 分钟更新</span><svg aria-label="查看数据使用说明" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8v.6" stroke-width="2"/></svg></summary>
+        <p id="lySkyPrivacy">开启后，GeoJS 会按你的公网 IP 估算城市，Open-Meteo 会收到保留一位小数的经纬度。两家服务都能看到你的 IP，使用代理可能影响定位。鱼塘只保存开关设置。</p>
+      </details>
+      <fieldset>
+        <legend>池面景色</legend>
+        <div class="ly-sky-options">
+          <label>时间<span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+            <select id="lySkyPeriod"><option value="day">白天</option><option value="night">夜晚</option></select></span></label>
+          <label>季节<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18C1 7 12 6 21 3c0 10-3 18-14 16M3 22L16 9"/></svg>
+            <select id="lySkySeason"><option value="spring">春</option><option value="summer">夏</option><option value="autumn">秋</option><option value="winter">冬</option></select></span></label>
+          <label>天气<span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="lySkyWeatherIcon"/></svg>
+            <select id="lySkyWeather"><option value="sun">晴天</option><option value="cloud">多云</option><option value="rain">雨天</option><option value="snow">雪天</option></select></span></label>
+        </div>
+        <div class="ly-sky-actions">
+          <button type="button" id="lySkyAuto" hidden>恢复自动</button>
+          <button type="button" id="lySkyPreview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9Q6 5 11 8T22 8M2 14Q6 10 11 13T22 13M4 19Q7 16 11 18T20 18"/></svg>预览</button>
+        </div>
+      </fieldset>
+      <small>GeoJS <i></i> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
+    </section>
   </form>
 </dialog>
 

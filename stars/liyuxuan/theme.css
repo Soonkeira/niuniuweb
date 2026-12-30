@@ -1,0 +1,289 @@
+/* Typography. Keep the native Chinese faces and the station's local fallbacks. */
+:root {
+  --pond-ui: var(--ly-cjk), 'Apple Color Emoji', 'Segoe UI Emoji', 'Pond Emoji', system-ui, sans-serif;
+  /* Preserve the PR font order, including the generic family, before covering missing CJK glyphs. */
+  --pond-missing-glyphs: "Pond Sans", "Pond Text";
+  --pond-heading: "STKaiti", "KaiTi", "FangSong", "Noto Serif SC", serif, var(--pond-missing-glyphs);
+  --pond-kai: "STKaiti", "KaiTi", serif, var(--pond-missing-glyphs);
+  --pond-page-size: clamp(36px, 3.75vw, 56px);
+  --pond-section-size: clamp(26px, 2.24vw, 34px);
+  --pond-card-size: 18px;
+  --pond-body-size: 15px;
+  --pond-note-size: 13px;
+  --pond-button-size: 14px;
+  --pond-soft-shadow: 0 1px 3px #032237bf, 0 2px 8px #01203461;
+}
+@media (max-width:760px) {
+  :root {
+    --pond-page-size: clamp(24px, 6.95vw, 30px);
+    --pond-section-size: clamp(22px, 6vw, 24px);
+    --pond-card-size: 16px;
+    --pond-body-size: 14px;
+    --pond-note-size: 12px;
+    --pond-button-size: 13px;
+  }
+}
+/* Existing navigation and live rail, independent of the brand, poem and photographs. */
+#dock > :is(a,button), #lyMorePanel .ly-nav-link, .ly-action-link, .ly-huya-link {
+  font-family: var(--pond-ui);
+  font-weight: 500;
+}
+#dock > :is(a,button) {text-shadow: 0 1px 3px #012238b3}
+@media (min-width:1100px) {
+  #dock > :is(a,button) {font-size:13px; letter-spacing:.035em}
+}
+#lake .pond-summary button {
+  font: 400 clamp(11px,.91vw,13px)/1.45 var(--pond-ui);
+}
+#lake .pond-summary :is(strong,b) {
+  font-size: clamp(14px,1.3vw,20px);
+  font-weight: 500;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+#lake .pond-summary #pondStatus.is-on {font-weight:600}
+/* Five inner pages share one scale. Keep titles distinct from captions and controls. */
+.a-page {
+  --script: var(--pond-heading);
+  font: 400 var(--pond-body-size)/1.7 var(--pond-ui);
+  text-shadow: 0 1px 3px #00223666;
+}
+.a-page :is(.a-ink,.a-heading,.a-tabs,.a-index,.a-tools,.a-end,.a-pages) {
+  text-shadow: var(--pond-soft-shadow);
+}
+.a-page .a-ink h1 {
+  font: 600 var(--pond-page-size)/1.26 var(--pond-heading);
+  letter-spacing:.055em;
+}
+.a-page .a-over {
+  font: 500 var(--pond-note-size)/1.5 var(--pond-ui);
+  letter-spacing:.075em;
+}
+.a-page .a-ink .a-over {font-size:clamp(11px,.9vw,13px);letter-spacing:.1em}
+.a-page .a-sky {font-family:var(--pond-ui);font-weight:400;letter-spacing:.025em}
+.a-page h2, .a-page #dict .sm-sec-h2, .a-page .a-heading h2 {
+  font: 500 var(--pond-section-size)/1.35 var(--pond-heading);
+  letter-spacing:.04em;
+}
+.a-page .a-profile h2 {
+  font: 600 clamp(36px,3.8vw,56px)/1.24 var(--pond-heading);
+  letter-spacing:.05em;
+}
+.a-page .a-archive .mem-text h3 {
+  font: 500 clamp(19px,1.75vw,26px)/1.42 var(--pond-kai);
+  letter-spacing:.035em;
+}
+.a-page h3, .a-page .a-archive .reel h3, .a-page .a-tile h3 {
+  font: 600 var(--pond-card-size)/1.52 var(--pond-ui);
+  letter-spacing:.01em;
+}
+.a-page .a-featureText h2 {
+  font: 600 clamp(17px,1.44vw,21px)/1.55 "Microsoft YaHei", system-ui, sans-serif, var(--pond-missing-glyphs);
+  letter-spacing:.005em;
+}
+.a-page :is(.a-profile,.a-write,.a-review,.a-note,.mem-text,.a-clipText) p,
+.a-page #dict .sm-acc-body {
+  font: 400 var(--pond-body-size)/1.82 var(--pond-ui);
+}
+.a-page :is(.a-profile,.a-clipText,.a-feet,.a-info,.a-form) :is(b,strong) {font-weight:500}
+.a-page :is(.a-btn:not(.a-round),.a-tabs button), .ly-btn {
+  font: 500 var(--pond-button-size)/1.45 var(--pond-ui);
+  letter-spacing:.015em;
+}
+.a-page :is(.a-index,.a-controls span,.a-end,.a-break,.a-info,.a-feet), .ly-rotation-field output {
+  font-family:var(--pond-ui);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.025em;
+}
+.a-page small,.a-page .a-tile small,.a-page .mem-index,.a-page .a-info {font-size:var(--pond-note-size)}
+.a-page :is(.a-btn,.a-glass,.a-featureText,.a-tile,.a-clipText) {text-shadow:none}
+.ly-rotation-head h2, .ly-thanks-head h2, #pondDetails h2, #sequence .box-title h2 {
+  font-size: clamp(20px,1.8vw,26px);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing:.035em;
+}
+.ly-rotation-head h2, .ly-thanks-head h2 {font-family: "Songti SC", "Noto Serif SC", serif, var(--pond-missing-glyphs)}
+#pondDetails h2 {font-family: "Noto Sans SC", system-ui, sans-serif, var(--pond-missing-glyphs)}
+#sequence .box-title h2, #lyWeather h2 {font-family: var(--pond-kai)}
+.ly-rotation-label b, .ly-thanks-list h3 {font-weight:500}
+@media (max-width:760px) {
+  .a-page .a-ink h1 {letter-spacing:.025em}
+  .a-page .a-ink .a-over {letter-spacing:.04em}
+  .a-page .a-profile .a-over {letter-spacing:.02em}
+  .a-page .a-profile h2 {font-size:clamp(32px,9vw,40px)}
+  .a-page .a-profile .a-btn {font-size:13px}
+}
+/* Avoid one-character final lines on short bios and featured clip titles. */
+.a-page .a-profile p, .a-page .a-featureText h2, .a-page .a-clipText h3 {
+  text-wrap: balance;
+}
+
+/* One primary navigation. The companion retains its own radial map. */
+#lake #quickSlot { display: none }
+#dock > :is(a,button) {
+  --icon-size: 1;
+  position: relative;
+  color: #dfedf1;
+  text-shadow: 0 1px 4px #021e30da;
+  isolation: isolate;
+}
+#dock > [data-route=home] { --icon-size: .93 }
+#dock > [data-route=archive] { --icon-size: 1.04 }
+#dock > [data-route=wall] { --icon-size: 1.06 }
+#dock > [data-route=submit] { --icon-size: .91 }
+#dock > [data-panel=companion] { --icon-size: .94 }
+#dock > #lyMore { --icon-size: .96 }
+#dock > :is(a,button) > i {
+  scale: var(--icon-size);
+  filter: saturate(.88) drop-shadow(0 2px 2px #031d323d);
+}
+#dock > :is([aria-current=page],[aria-expanded=true]) {
+  color: #ffe6a7;
+  background: radial-gradient(ellipse at 50% 43%,#ffce6b26,transparent 71%);
+  text-shadow: 0 1px 3px #122738,0 0 9px #fecb6254;
+}
+#dock > :is([aria-current=page],[aria-expanded=true]) > i {
+  filter: drop-shadow(0 0 5px #ffd47a70);
+}
+#dock > :is(a,button)::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: auto 0 -1px;
+  width: min(92%, 3.8em);
+  height: 7px;
+  margin-inline: auto;
+  background:
+    radial-gradient(ellipse 3px 3px at 50% 55%, #fff7cc 10%,#feda84 48%,transparent 80%),
+    linear-gradient(90deg,transparent,#ffe6a0 44%,#ffe6a0 56%,transparent) center 57% / 100% 1px no-repeat;
+  transform: scaleX(0);
+}
+#dock > :is([aria-current=page],[aria-expanded=true])::after {transform:scaleX(1)}
+#dock > :is(a,button):focus-visible, #lyMorePanel button:focus-visible {
+  outline: 2px solid #ffe7af; outline-offset: -1px; border-radius: 10px;
+}
+#lyMorePanel {
+  background:linear-gradient(150deg,#164258fa,#072638fc);
+  border-color:#b7e0ed4f;
+  box-shadow: inset 0 1px #fff2, 0 12px 28px #00142555;
+}
+#lyMorePanel button.ly-nav-link {color:#ecf7f9;padding-inline:14px;gap:11px;justify-content:flex-start}
+#lyMorePanel button.ly-nav-link:hover {color:#ffedbd;background-color:#ffffff13}
+@media (hover:hover) {
+  #dock > :is(a,button):hover {color:#ffedc3}
+  #dock > :is(a,button):hover > i {translate:0 -2px; filter:drop-shadow(0 2px 4px #ffe09855)}
+}
+/* Keep the two clickable regions distinct, on one continuous pane of water. */
+#lake .pond-summary {
+  position:relative;
+  isolation:isolate;
+  box-sizing:border-box;
+  width:min(100%,678px);
+  border-radius: 24px;
+  color:#d5e8ed;
+  background:linear-gradient(112deg,#0c394d99,#0a30449c 58%,#16475a94);
+  backdrop-filter:blur(12px) saturate(1.12);
+  box-shadow:inset 0 1px #ddfbff52,inset 0 -1px #ccf4ff22,0 4px 18px #001c2e1f;
+  text-shadow: 0 1px 3px #092233ad;
+}
+#lake .pond-summary::before {
+  content:""; position:absolute; inset:0 12% auto; height:1px;
+  background:linear-gradient(90deg,transparent,#fff4c79c 18%,transparent 49%,#b9f8ff82 77%,transparent);
+  pointer-events:none;
+}
+#lake .pond-summary button {
+  position:relative;
+  box-sizing:border-box;
+  min-width:0;
+  min-height:48px;
+  padding:12px clamp(12px,1.7vw,26px);
+  color:inherit;
+  letter-spacing:.04em;
+}
+#lake #pondBroadcast {
+  flex: 1 1 auto;
+  display:grid;
+  grid-template-columns:1.18fr 1fr 1fr auto;
+  align-items:center;
+  gap:clamp(10px,1.4vw,24px);
+  padding-right:clamp(12px,1.6vw,24px);
+  border:0; border-radius:inherit; border-start-end-radius:0; border-end-end-radius:0;
+}
+#lake #pondBroadcast span:first-child {border:0;padding-right:0}
+#lake #pondBroadcast::after {
+  content:"";position:absolute; inset:15% 0 15% auto; width:1px;
+  background:linear-gradient(transparent,#d0f6ff69 25%,#d0f6ff69 75%,transparent)
+}
+#lake .pond-summary :is(strong,b) {
+  color:#fffcf3; margin-top:3px;letter-spacing:.012em;
+}
+#lake #pondStatus {color:#d9e8eb; font-size:clamp(14px,1.21vw,18px)}
+#lake #pondStatus::before {
+  background:#aaced7; width:.4em; height:.4em;
+  margin-right:.5em; box-shadow:0 0 0 3px #b1edf01a;
+}
+#lake #pondStatus.is-on {color:#adffdf}
+#lake #pondStatus.is-on::before {background:#85ffd0;box-shadow:0 0 0 3px #76ffcb2e,0 0 8px #63ffc6a1}
+#lake #climate {
+  flex:0 1 34%;
+  justify-content:space-between;
+  gap:clamp(8px,1vw,18px);
+  border-radius:inherit;border-start-start-radius:0;border-end-start-radius:0;
+}
+#lake #climate .sunburst {width:clamp(34px,3vw,44px);overflow:visible;flex:none}
+#lake #climate .sky-word {flex:1}
+#lake #climate b {color:#fff0cc}
+#lake .pond-summary .next {width:7px;height:14px; opacity:.76;flex:none}
+#lake .pond-summary button:focus-visible {outline:2px solid #ffe6a6;outline-offset:-2px}
+@media (hover:hover) {
+  #lake .pond-summary button:hover {background-color:#ddf8ff12; color:white}
+  #lake .pond-summary button:hover .next {translate:2px 0;opacity:1;color:#ffe6a6}
+}
+@media(max-width:560px) {
+  #lake .pond-summary {border-radius:18px}
+  #lake .pond-summary button {letter-spacing:0}
+  #lake #pondBroadcast {
+    grid-template-columns:1.22fr 1fr .92fr auto;
+    gap:5px; padding:10px 9px 10px 12px;
+  }
+  #lake #climate {flex-basis:35%;padding:10px 10px 10px 9px;gap:6px}
+  #lake #climate .sunburst {width:26px}
+  #lake .pond-summary .next {width:5px;height:11px}
+  #lake .pond-summary :is(strong,b) {font-size:14px}
+}
+@media(max-width:365px) {
+  #lake #pondBroadcast {flex-basis:100%;border-radius:18px 18px 0 0;padding:9px 14px}
+  #lake #pondBroadcast::after {inset:auto 4% 0; height:1px;width:auto;background:linear-gradient(90deg,transparent,#d0f6ff69,transparent)}
+  #lake #climate {flex-basis:100%;padding:5px 14px;min-height:44px;border-radius:0 0 18px 18px}
+  #lake #climate .sky-word {gap:0;justify-content:space-between;margin-inline:5px 12px}
+  #lake #climate b {margin:0}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #dock > :is(a,button) > i, #lake .pond-summary .next {transition:translate .26s ease,filter .28s ease,opacity .2s ease}
+  #lake .pond-summary button {transition:background-color .22s,color .22s}
+  #lake #pondStatus.is-on::before {animation:pond-beacon 2.8s ease-in-out infinite}
+  #climate .sunshine path {transform-origin:32px 32px; animation:pond-rays 52s linear infinite}
+  #climate .moon path+path {animation:pond-star 3.6s ease-in-out infinite}
+  #climate .overcast {animation:pond-cloud 6s ease-in-out infinite}
+  #climate .showers {animation:pond-rain 1.65s ease-in-out infinite}
+  #climate .flurry {animation:pond-snow 3s ease-in-out infinite}
+}
+@keyframes pond-beacon {50%{opacity:.68;scale:.85}}
+@keyframes pond-rays {to{transform:rotate(360deg)}}
+@keyframes pond-star {50%{opacity:.4}}
+@keyframes pond-cloud {50%{transform:translateX(2px)}}
+@keyframes pond-rain {0%,100%{opacity:0}15%,65%{opacity:1}from{transform:translate(2px,-3px)}to{transform:translate(-2px,5px)}}
+@keyframes pond-snow {0%,100%{opacity:0}20%,70%{opacity:1}from{transform:translate(-1px,-3px)}50%{transform:translate(2px,2px)}to{transform:translate(0,6px)}}
+@media(prefers-reduced-motion:reduce) {
+  #dock > :is(a,button), #dock > :is(a,button)::after {transition:none}
+  #dock > :is(a,button):hover > i, #lake .pond-summary button:hover .next {translate:none}
+}
+#lyMorePanel button.ly-nav-link svg {width:16px;height:16px;flex:none;color:#ffe4aa}
+#dock > :is(button[aria-expanded=true])::after {transform:scaleX(0)}
+#dock > :is(button[aria-expanded=true]) {background:radial-gradient(ellipse at 50% 40%,#fff2ca2b,transparent 70%)}
+@media(max-width:399px) and (min-width:366px) {
+  #lake #pondBroadcast {padding-inline:9px 6px;gap:5px;grid-template-columns:1.25fr 1fr .98fr auto}
+  #lake #climate {gap:5px;padding-inline:7px}
+  #lake #climate .sunburst {width:24px}
+}

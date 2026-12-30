@@ -7,6 +7,8 @@
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var W = 0, H = 0, dpr = 1, raf = null, mode = 'home', last = 0;
   var orderedFish = [], waterGradient = null, activeUntil = 0, nextDraw = 0, pendingTap = null;
+  var lightbox = document.getElementById('lightboxDialog');
+  var dialogOpen = false;
   var hiddenAt = null, pausedTime = 0;
   var pointer = { x: -9999, y: -9999, active: false };
   var fish = [], food = [], waves = [], ducks = [], dragonflies = [];
@@ -1619,9 +1621,19 @@
     }
   }
 
+  // Pause behind the original photo. Keep other dialogs over a quieter pond.
+  function covered() { return document.hidden || (lightbox && lightbox.open); }
+  function syncDialogs() {
+    dialogOpen = !!document.querySelector('dialog[open]');
+    syncVisibility();
+  }
+  var dialogs = new MutationObserver(syncDialogs);
+  // The companion adds its collection dialog after the pond starts.
+  dialogs.observe(document.body, { subtree: true, attributeFilter: ['open'] });
+
   function syncVisibility() {
     var time = performance.now();
-    if (document.hidden) {
+    if (covered()) {
       onLeave();
       if (hiddenAt === null) hiddenAt = time;
       if (raf !== null) cancelAnimationFrame(raf);
@@ -1642,7 +1654,7 @@
   }
   function tick(time) {
     raf = null;
-    if (document.hidden) return;
+    if (covered()) return;
     var now = time - pausedTime;
     if (opening) drawOpening(now);
     var submerged = opening && now - opening.start < gatherTime + holdTime;
@@ -1653,7 +1665,7 @@
       return;
     }
     if (!opening && !reduced) {
-      const interval = 1000 / (time < activeUntil ? 60 : mode === 'ambient' ? 20 : 30);
+      const interval = 1000 / (dialogOpen ? 20 : time < activeUntil ? 60 : mode === 'ambient' ? 20 : 30);
       if (last && now + 1 < nextDraw && nextDraw - now <= interval) {
         raf = requestAnimationFrame(tick);
         return;
@@ -1776,6 +1788,7 @@
     companion,
     setTow,
     destroy: function () {
+      dialogs.disconnect();
       finishOpening();
       document.removeEventListener('visibilitychange', syncVisibility);
       if (raf !== null) cancelAnimationFrame(raf);

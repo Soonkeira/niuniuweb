@@ -1109,6 +1109,7 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
     setPhotoTowPause('outside', !entry.isIntersecting);
   });
   return {
+    inscription,
     reposition() {
       setPhotoTowPause('hover', false);
       setPhotoTowPause('focus', false);

@@ -85,7 +85,7 @@
     allowed = enabled;
   }
 
-  async function confirmConsent(manual = false, change) {
+  async function confirmConsent(change) {
     if (saving !== null || (document.hidden && change === undefined)) return;
     const previousAccount = account;
     let recheck = false;
@@ -101,7 +101,7 @@
         markRevocation(account, true);
       }
     }
-    render(false);
+    render();
     try {
       const state = await preference(controller.signal, change);
       if (checking !== controller) return;
@@ -129,10 +129,10 @@
       if (checking === controller) {
         checking = null;
         saving = null;
-        render(!dialog.open || manual);
+        render();
         if (recheck) confirmConsent();
         else {
-          if (allowed && !preview && Date.now() >= due) sync(manual);
+          if (allowed && !preview && Date.now() >= due) sync();
           scheduleRefresh();
         }
       }
@@ -166,16 +166,86 @@
     return { season, period: daylight ? 'day' : 'night', weather: report ? report.weather : 'sun' };
   }
 
-  function render(resetFields) {
+  // Draft changes stay in the dialog until the visitor applies them to the pond.
+  let draft = null;
+  const weatherIcons = {
+    sun: 'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M20 4l-2 2M6 18l-2 2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+    cloud: 'M6 18a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 1 1 0 8Z',
+    rain: 'M6 14a4 4 0 1 1 0-8 6 6 0 0 1 12 2 3 3 0 1 1 0 6ZM8 17l-2 4m7-4-2 4m7-4-2 4',
+    snow: 'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 11l4-2-1-4M18 19l-1-4 4-2M6 19l1-4-4-2M21 11l-4-2 1-4',
+  };
+  function paintSky({ season, period, weather }) {
+    const look = [season, period, weather].join('-');
+    if (dialog.dataset.look === look) return;
+    Object.assign(dialog.dataset, { season, period, weather, look });
+    field('WeatherIcon').setAttribute('d', weatherIcons[weather]);
+
+    const fall = document.getElementById('skyFall');
+    const precipitation = weather === 'snow' || weather === 'rain';
+    const leaves = period === 'day' && (season === 'spring' || season === 'autumn');
+    const kind = precipitation ? weather : leaves ? season : 'light';
+    const count = kind === 'rain' ? 42 : kind === 'snow' ? 30 : 16;
+    const particles = document.createDocumentFragment();
+    for (let n = 0; n < count; n++) {
+      const speck = document.createElement('i');
+      const duration =
+        kind === 'rain' ? 0.96 + (n % 5) / 13 : kind === 'snow' ? 4 + (n % 5) : leaves ? 6 + (n % 7) : 1.2 + (n % 3);
+      speck.className = kind === 'light' ? kind : kind + ' drop';
+      speck.style.left = ((n * 61.8 + 2) % 106) + '%';
+      if (kind === 'light') speck.style.top = ((n * 48.36 + 7) % 61) + '%';
+      speck.style.animationDelay = -((n * 0.759 + 1.3) % 8) + 's';
+      speck.style.animationDuration = duration + 's';
+      speck.style.scale = 0.43 + (n % 5) * 0.153;
+      particles.append(speck);
+    }
+    fall.replaceChildren(particles);
+    if (draft && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      dialog.querySelector('.sky-emblem').animate(
+        [
+          { opacity: 0.45, transform: 'translateY(4px) scale(.9)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 330, easing: 'ease-out' },
+      );
+    }
+  }
+  function selection() {
+    return { season: field('Season').value, period: field('Period').value, weather: field('Weather').value };
+  }
+  for (const key of ['Season', 'Period', 'Weather']) {
+    field(key).onchange = () => {
+      draft = selection();
+      render();
+    };
+  }
+  // Older mobile browsers don't implement the dialog's closedby="any".
+  if (!('closedBy' in dialog)) {
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
+    });
+  }
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    draft = null;
+    document.getElementById('skyPrivacyBox').open = false;
+  });
+
+  function skyName(sky) {
+    return seasons[sky.season] + (sky.period === 'day' ? '日' : '夜') + ' · ' + skies[sky.weather];
+  }
+
+  function render() {
     const now = Date.now();
     if (report && Math.abs(now - report.time) > 60 * minute) report = null;
     const clock = localTime(now, report?.zone);
     const sky = preview || automatic(now, clock);
-    if (Object.keys(sky).some(key => scene.dataset[key] !== sky[key])) {
+    if (Object.keys(sky).some((key) => scene.dataset[key] !== sky[key])) {
       Object.assign(scene.dataset, sky);
       scene.dispatchEvent(new Event('ly-sky-change'));
     }
-    const name = seasons[sky.season] + (sky.period === 'day' ? '日' : '夜') + ' · ' + skies[sky.weather];
+    const name = skyName(sky);
     const label = document.querySelector('.ly-sky-trigger b');
     const summary = (preview ? '预览 ' : report ? '' : '默认 ') + name;
     const climate = label?.closest('#climate');
@@ -185,29 +255,37 @@
     }
     const caption = climate ? name : summary;
     if (label && label.textContent !== caption) label.textContent = caption;
-    field('Now').textContent = summary + (report && !preview ? '  ' + report.temp + '°C' : '');
-    field('Time').textContent = preview ? '手动预览' : (report ? report.city : '设备时间') + '  ' + clock.text;
-    const fallback = '按设备时间和北半球季节显示晴天，06:00 至 18:00 为白天。';
-    let status = report ? '当地天气数据时间 ' + localTime(report.time, report.zone).text + '，昼夜跟随当地日出日落。' : fallback;
-    if (request) status = '正在同步 IP 属地和当地天气…';
-    else if (failed) status = '同步失败，稍后自动重试。' + (report ? '暂用上次数据。' : '') + status;
-    else if (!allowed) status = '持续同步未开启。' + status;
-    if (preview) status = '正在预览，恢复自动后将跟随' + (allowed ? '当地天气。' : '设备时间。');
+    if (!dialog.open) return;
+    const sample = draft || sky;
+    paintSky(sample);
+    const local = report && !preview && !draft;
+    field('Now').textContent = skyName(sample) + (local ? '  ' + report.temp + '°C' : '');
+    field('Time').textContent = draft
+      ? '预览效果'
+      : preview
+        ? '手动预览中'
+        : (local ? report.city : '设备时间') + '  ' + clock.text;
+    let status = '';
+    if (local) status = '更新于 ' + localTime(report.time, report.zone).text;
+    if (!preview && request) status = '正在获取天气…';
+    else if (!preview && failed) status = '同步失败，稍后自动重试。' + (report ? '暂用上次数据。' : '');
     if (field('Status').textContent !== status) field('Status').textContent = status;
     const pending = needsRevocation(account);
     field('Consent').checked = saving ?? allowed;
-    field('ConsentState').textContent = saving !== null ? '保存中' : allowed ? '已开启' : '未开启';
     field('Consent').disabled = account === null || saving !== null || pending || (!!checking && !allowed);
-    let note = account === 'guest' ? '游客模式下，本浏览器会记住开关。' : '开关随水友账户跨设备同步，各设备按自己的公网 IP 获取天气。';
+    let note = account === 'guest' ? '仅在本机生效' : '设置随账户同步';
     if (account === null) note = '正在确认账户…';
+    if (saving !== null) note = '保存中…';
     if (consentError) note = consentError;
-    if (pending && saving === null) note = '本机已暂停，账户关闭操作未确认。请重试关闭。';
+    if (pending && saving === null) note = '本机已暂停，请重试关闭账户同步。';
     if (field('ConsentText').textContent !== note) field('ConsentText').textContent = note;
-    field('Sync').textContent = saving !== null ? '保存中…' : pending ? '重试关闭' :
-      account === null ? '重试' : request ? '同步中…' : '立即同步';
-    field('Sync').disabled = !!checking || !!request || (!pending && account !== null && (!!preview || !allowed));
+    const retry = account === null && !!consentError;
+    field('Sync').hidden = !pending && !retry && (!allowed || !!preview);
+    field('Sync').textContent = pending ? '重试关闭' : retry ? '重试' : request ? '同步中…' : '立即同步';
+    field('Sync').disabled = !!checking || !!request || saving !== null;
+    field('Auto').hidden = !preview;
     field('Auto').disabled = !preview;
-    if (resetFields) {
+    if (!draft) {
       field('Period').value = sky.period;
       field('Season').value = sky.season;
       field('Weather').value = sky.weather;
@@ -230,12 +308,12 @@
     };
   }
 
-  async function sync(manual = false) {
+  async function sync() {
     if (!allowed || checking || request || document.hidden || preview) return;
     const controller = new AbortController();
     request = controller;
     const timeout = setTimeout(() => controller.abort(), 14000);
-    render(false);
+    render();
     try {
       const place = await locate(controller.signal);
       if (request !== controller) return;
@@ -265,7 +343,7 @@
         request = null;
         due = Date.now() + (failed ? 5 : 15) * minute;
         // Keep any pending preview selections intact during automatic updates.
-        render(manual || !dialog.open);
+        render();
         scheduleRefresh();
       }
     }
@@ -286,8 +364,8 @@
 
   function refresh() {
     if (document.hidden) return;
-    render(false);
-    // Recheck open member pages on the relaxed 5-minute poll boundary and before every weather request.
+    render();
+    // Recheck consent every five minutes and before each weather request.
     if (account !== 'guest' || (allowed && !preview && !request && Date.now() >= due)) confirmConsent();
     else scheduleRefresh();
   }
@@ -295,10 +373,10 @@
   field('Consent').onchange = () => {
     const enabled = field('Consent').checked;
     if (account === null || saving !== null) return;
-    preview = null;
+    preview = draft = null;
     consentError = '';
     if (account !== 'guest') {
-      confirmConsent(true, enabled);
+      confirmConsent(enabled);
       return;
     }
     checking?.abort();
@@ -312,22 +390,23 @@
       consentError = enabled ? '浏览器无法保存开关，未开启同步。' : '已停止同步。浏览器无法移除授权，请清除本站数据。';
     }
     applyConsent(account, enabled && guestConsent());
-    render(true);
-    if (allowed) confirmConsent(true);
+    render();
+    if (allowed) confirmConsent();
     else scheduleRefresh();
   };
   field('Sync').onclick = () => {
+    draft = null;
     due = 0;
-    confirmConsent(true, needsRevocation(account) ? false : undefined);
+    confirmConsent(needsRevocation(account) ? false : undefined);
   };
   field('Preview').onclick = () => {
     cancel();
-    preview = { season: field('Season').value, period: field('Period').value, weather: field('Weather').value };
-    render(false);
+    preview = selection();
+    render();
     dialog.close();
   };
   field('Auto').onclick = () => {
-    preview = null;
+    preview = draft = null;
     refresh();
     dialog.close();
   };
@@ -344,8 +423,10 @@
       cancel();
       return;
     }
+    // A hidden tab may not have started its first check. Reuse any pending one.
+    if (checking) return;
     const now = Date.now();
-    if (now - lastVisRefreshAt < VIS_COOLDOWN_MS) {
+    if (account !== null && now - lastVisRefreshAt < VIS_COOLDOWN_MS) {
       scheduleRefresh();
       return;
     }
@@ -370,17 +451,22 @@
     if (event.key !== null && event.key !== guestKey && event.key !== retryKey(account)) return;
     if ((account === 'guest' && !guestConsent()) || needsRevocation(account)) {
       applyConsent(account, false);
-      render(false);
+      render();
     }
     resume();
   });
   window.LyWeather = {
     bind(button) {
-      button.onclick = () => { render(true); dialog.showModal(); };
-      render(false);
+      button.onclick = () => {
+        draft = null;
+        dialog.showModal();
+        dialog.scrollTop = 0;
+        render();
+      };
+      render();
     }
   };
   // pond.js reads the scene synchronously, even in a background tab.
-  render(false);
+  render();
   resume();
 })();

@@ -1872,6 +1872,10 @@
   #dock > :is(a,button) {min-width:40px; padding-inline:0; font-size:clamp(10px,2.76vw,11px)}
   #dock > :is(a,button) i {width:34px;height:34px}
 }
+@media (max-width: 399px) {
+  #dock .nav-prefix {display:none}
+  #dock > :is(a,button) {flex:1; min-width:0; font-size:11px}
+}
 @media (max-width: 360px) {
   #lake .poem:before,#lake .poem:after {width:1.4em}
 }
@@ -1939,7 +1943,3 @@ body:has(#lyMore[aria-expanded="true"]) #buddy { visibility: hidden; }
 }
 .a-mast #lake {grid-area:photos;display:grid;min-width:0;width:100%;margin:0;padding:0;gap:0}
 .a-mast #lake > :is(.poem,.ly-photo-tools,.pond-summary) {display:none}
-.a-mast #lake .ly-photo-tow {grid-area:auto;--rim:2px;--school:clamp(22px,3.3vw,44px);margin-block:var(--school);height:clamp(125px,17vh,188px)}
-@media(max-width:700px){
-  .a-mast #lake .ly-photo-tow {--school:20px;margin-block:26px;height:clamp(94px,26vw,144px)}
-}

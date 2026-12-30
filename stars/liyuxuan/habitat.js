@@ -214,7 +214,7 @@
   }
 
   function create(scene) {
-    let w, h, scale, banks, tile, time = 0;
+    let w, h, scale, banks, tile, shoreKey, time = 0;
     const sky = scene.dataset;
     const animals = Array.from({ length: 11 }, (_, i) => ({
       turtle: i < 2, x: i === 0 ? .35 : i === 1 ? .65 : rand(.1,.9),
@@ -234,7 +234,13 @@
       // A small bed of reeds also frames the open mobile water above the cards.
       if (w < 700) banks.push([w, h * .23, scale * .93, -1]);
       else banks.push([w, Math.min(h * .48, 400), scale * .76, -1]);
-      tile = shore(sky.season, sky.season === 'winter' || sky.weather === 'snow', scale, sky.period === 'night');
+      const snow = sky.season === 'winter' || sky.weather === 'snow';
+      const night = sky.period === 'night';
+      const key = [sky.season, snow, scale, night, window.devicePixelRatio].join('/');
+      if (shoreKey !== key) {
+        tile = shore(sky.season, snow, scale, night);
+        shoreKey = key;
+      }
     }
 
     function wildlife(g, dt, pointer) {

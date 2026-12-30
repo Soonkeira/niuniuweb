@@ -50,13 +50,14 @@
     if (h === 'memes') return 'archive';
     if (h === 'gallery' || h === 'stickers') {
       var tab = h === 'stickers' ? 'stickers' : params.get('tab');
-      ui.galFilter = ['desktop', 'mobile', 'fanart', 'stickers'].includes(tab) ? tab : null;
+      if (tab !== null) ui.galFilter = ['desktop', 'mobile', 'fanart', 'stickers'].includes(tab) ? tab : null;
       return 'gallery';
     }
     if (h === 'submit') {
       var kind = params.get('kind');
-      ui.submitKind = ['sticker', 'gallery', 'meme'].includes(kind) ? kind : 'clip';
-      ui.submitTab = ['desktop', 'mobile', 'fanart'].includes(params.get('tab')) ? params.get('tab') : 'desktop';
+      if (kind !== null) ui.submitKind = ['sticker', 'gallery', 'meme'].includes(kind) ? kind : 'clip';
+      if (!ui.submitTab || params.has('tab') || kind === 'gallery')
+        ui.submitTab = ['desktop', 'mobile', 'fanart'].includes(params.get('tab')) ? params.get('tab') : 'desktop';
       ui.submitCategory = params.get('category');
     }
     return ['home', 'archive', 'clips', 'wall', 'submit'].includes(h) ? h : 'home';
@@ -145,7 +146,14 @@
     glint(tabs[nextGlint++ % tabs.length]);
   }, 6200);
 
-  function syncNav() { document.querySelectorAll('[data-route]').forEach(function (a) { a.classList.toggle('is-on', a.getAttribute('data-route') === state.route); }); }
+  function syncNav() {
+    document.querySelectorAll('[data-route]').forEach(link => {
+      const current = link.dataset.route === state.route;
+      link.classList.toggle('is-on', current);
+      if (current) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
   function syncTopbar() { var topbar = document.getElementById('lyTopbar'); if (topbar) topbar.classList.toggle('is-scrolled', window.scrollY > 22); }
   function connectionText() { return !state.realLoaded && (retryBox.hidden || refreshing) ? '连接中…' : '暂时无法获取'; }
   function updateLive(d) {
@@ -449,32 +457,16 @@
     var cs2 = /CS\s*2/i;
     if (cs2.test(star.role)) star.role = '牛牛传媒主播';
     if (cs2.test(star.bio)) star.bio = '欢迎来到鲤鱼炫的蓝色鱼塘。这里收录了直播切片、写真和水友们的漂流瓶留言。';
-    if (Array.isArray(star.persona)) {
-      star.persona = star.persona.map(function (card) {
-        if (!cs2.test([card.title, card.desc, card.quote].join(' '))) return card;
-        return {
-          title: '直播间日常',
-          desc: '来直播间和鲤鱼炫聊聊天，错过的精彩片段可以在「水下切片」里找到。',
-          quote: cs2.test(card.quote) ? '' : card.quote
-        };
-      });
-    }
     if (Array.isArray(star.milestones)) {
       star.milestones = star.milestones.map(function (item) {
         if (!cs2.test(item.desc)) return item;
         return { ...item, desc: item.desc.replace(/，开启\s*CS\s*2\s*直播之旅/i, '').replace(/CS\s*2\s*/gi, '') };
       });
     }
-    // 公共通行证会给空分区填上默认游戏名，需连同「主玩分区」整行移除。
-    var template = document.createElement('template');
-    template.innerHTML = modules.renderArchivePage({ ...d, star: star }, ui);
-    template.content.querySelectorAll('a[href="#/submit"]').forEach(function (link) {
-      link.href = submitUrl('meme', ui.memeCat === 'all' ? null : ui.memeCat);
-    });
-    template.content.querySelectorAll('.sm-pass-row').forEach(function (row) {
-      if (row.querySelector('span')?.textContent === '主玩分区') row.remove();
-    });
-    return { html:template.innerHTML, star };
+    // 复用公共梗百科的署名与验证标记，保留全部词条用于本地筛选。
+    const template = document.createElement('template');
+    template.innerHTML = modules.renderArchivePage({ ...d, star: { ...star, persona: [] } }, { ...ui, memeQ: '', memeCat: 'all' });
+    return { dictionary: template.content.querySelector('.sm-lex-bar').parentElement, star };
   }
 
   // 这三份二创在接口中归为壁纸。按文件名识别，兼容相对路径和预览域名。
@@ -660,14 +652,17 @@
     allA = (s, p = view) => [...p.querySelectorAll(s)];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const a = {
-    top: {},
+    reading: new Map(),
+    badgeOpen: false,
+    portraitId: 100,
     query: '',
     platform: 'all',
     order: 'default',
     rank: 0,
     paused: still.matches,
-    gal: {},
+    galleryDepth: {},
     wall: 0,
+    letterPage: 0,
     opened: new Set(),
     words: '',
     nick: '',
@@ -726,45 +721,59 @@
     a.timers.splice(0).forEach((fn) => fn());
     if (lightboxDialog.open) lightboxDialog.close();
   }
+  // Hash navigation replaces the previous page. Restore after mounting the destination,
+  // so native history traversal cannot scroll the outgoing DOM before we save its place.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  function readingKey() {
+    if (state.route === 'gallery') return 'gallery/' + ui.galFilter;
+    if (state.route === 'submit') return 'submit/' + ui.submitKind;
+    return state.route;
+  }
   function aRemember() {
-    if (!state.route) return;
-    a.top[state.route] = window.scrollY;
-    if (state.route === 'clips') {
-      const y = document.getElementById('lyTopbar').offsetHeight;
-      const match = allA('#catalog .a-clip').find((el) => {
-        const r = el.getBoundingClientRect();
-        return r.bottom > y && r.top <= y + 110;
-      });
-      a.readingClip = match?.id || null;
+    const top = Math.max(0, window.scrollY);
+    const place = { top };
+    if (top > 0) {
+      const bar = document.getElementById('lyTopbar').getBoundingClientRect().bottom;
+      const nodes = allA('section[id], #catalog .a-clip, #dict');
+      // A section-relative offset also works after rotating the device or reflowing the header.
+      for (const node of nodes) {
+        if (node === lake) continue;
+        const rect = node.getBoundingClientRect();
+        if (rect.top <= bar + 110 && rect.bottom > bar) {
+          place.id = node.id;
+          place.offset = rect.top - bar;
+        }
+      }
     }
+    a.reading.set(readingKey(), place);
     if (state.route === 'submit') aSaveForm();
   }
   function aResume() {
     if (location.hash.startsWith('#/memes')) return aGo('dict', true);
-    if (state.route === 'clips' && a.top.clips) {
-      const match = document.getElementById(a.readingClip);
-      if (match && Math.abs(match.getBoundingClientRect().top + scrollY - a.top.clips) > innerHeight)
-        return aGo(match.id, true);
-      scrollTo(0, a.top.clips);
+    const place = a.reading.get(readingKey());
+    const node = place?.id && document.getElementById(place.id);
+    let top = place?.top ?? 0;
+    if (node && view.contains(node)) {
+      const bar = document.getElementById('lyTopbar').getBoundingClientRect().bottom;
+      top = scrollY + node.getBoundingClientRect().top - bar - place.offset;
     }
+    window.scrollTo({ top, behavior: 'instant' });
   }
   function aPage(d, M) {
     const defs = {
-      archive: ['鱼塘档案', '01', 'PROFILE', '直播间梗百科', 'dict', '高光里程碑', 'milestones', aProfile],
-      clips: ['水下切片', '02', 'CLIPS', '查看片单', 'library', '捞一段', 'lucky', aClips],
-      gallery: ['倒影图库', '03', 'GALLERY', '浏览整组', 'photos', '投递作品', 'give', aGallery],
-      wall: ['漂流瓶', '04', 'LETTERS', readOnly ? '读示例信件' : '读来信', 'letters', '写一封', 'writing', aWall],
-      submit: ['投放投稿', '05', 'SUBMIT', '填写内容', 'details', '核对预览', 'review', aSubmit]
+      archive: ['鱼塘档案', '01', 'PROFILE', aProfile],
+      clips: ['水下切片', '02', 'CLIPS', aClips],
+      gallery: ['倒影图库', '03', 'GALLERY', aGallery],
+      wall: ['漂流瓶', '04', 'LETTERS', aWall],
+      submit: ['投放投稿', '05', 'SUBMIT', aSubmit]
     };
-    const [title, num, en, jump, id, action, anchor, make] = defs[state.route];
+    const [title, num, en, make] = defs[state.route];
     document.title = `${title} · 鲤鱼炫的蓝色鱼塘`;
-    const head = state.route === 'clips' ? aSearch('findClip', '搜片名、简介、作者或标签', a.query) : '';
     return `<div class="a-page" data-route-page="${state.route}">
          <header class="a-mast">
           <div class="a-ink"><div class="a-over"><i></i>${num}　/　${en}</div><h1>${title}</h1>
           <button type="button" class="ly-sky-trigger a-sky" aria-haspopup="dialog" aria-controls="lyWeather" aria-label="鱼塘天气"><b>鱼塘天气</b>　⌄</button></div>
           <div data-home-frame></div>
-          <div class="a-nav">${head}<div class="a-row">${aJump(jump + ' ↓', id, 'a-gold')}${anchor === 'lucky' ? aBtn(action, 'data-lucky') : anchor === 'give' ? aLink(action + ' ↗', aGalSubmit()) : aJump(action, anchor)}</div></div>
          </header>
          ${make(d, M)}
          <div class="a-tail">${aLink('返回池面', '#/home', 'a-plain')}${aBtn('回到顶部 ↑', 'data-top')}</div>
@@ -823,6 +832,7 @@
     act[state.route](d, M);
   }
   const archiveIcons = {
+    find: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     play: '<path d="m8 5 11 7L8 19z" fill="currentColor"/>',
     focus: '<path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/>',
@@ -915,38 +925,230 @@
     resize();
     a.timers.push(() => { controller.abort(); cancelAnimationFrame(frame); });
   }
+  // 只使用仍在公开图库中的写真。
+  function profileCovers(d) {
+    return [100, 133, 186].map(id => (d.wallpapers || []).find(photo => Number(photo?.id) === id))
+      .filter(photo => photo && (allowedUrl(photo.preview_url) || allowedUrl(photo.image_url)));
+  }
+
+  function bindProfileCovers(d) {
+    const stage = qA('.a-portrait');
+    const photos = profileCovers(d);
+    const zoom = qA('.profile-zoom', stage);
+    const label = qA('.profile-caption', stage);
+    const controls = qA('.profile-turns', stage);
+    let current = Math.max(0, photos.findIndex(photo => Number(photo.id) === a.portraitId));
+    let start;
+    let dragged = false;
+
+    function show(index) {
+      if (!photos.length) {
+        stage.hidden = true;
+        return;
+      }
+      current = (index + photos.length) % photos.length;
+      const photo = photos[current];
+      a.portraitId = Number(photo.id);
+      const title = homeGallery.inscription(photo)?.title || photo.title || '鲤鱼炫';
+      const image = new Image();
+      image.alt = title;
+      image.draggable = false;
+      image.dataset.cover = photo.id;
+      image.onload = () => {
+        if (photos[current] !== photo || !stage.isConnected) return;
+        zoom.replaceChildren(image);
+        zoom.disabled = false;
+        zoom.setAttribute('aria-label', '查看原图 ' + title);
+        label.textContent = title;
+        controls.hidden = photos.length < 2;
+        stage.hidden = false;
+        zoom.onclick = event => {
+          if (event.detail && dragged) return;
+          openLightbox({ ...photo, image_url: allowedUrl(photo.image_url) ? photo.image_url : image.src, title });
+        };
+      };
+      image.onerror = () => {
+        if (photos[current] !== photo || !stage.isConnected) return;
+        photos.splice(current, 1);
+        show(current);
+      };
+      image.src = allowedUrl(photo.preview_url) ? photo.preview_url : photo.image_url;
+    }
+
+    controls.addEventListener('click', event => {
+      const button = event.target.closest('[data-portrait]');
+      if (button) show(current + Number(button.dataset.portrait));
+    });
+    zoom.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      dragged = false;
+      start = [event.clientX, event.clientY];
+      zoom.setPointerCapture(event.pointerId);
+    };
+    zoom.onpointercancel = () => { start = null; };
+    zoom.onpointerup = event => {
+      if (!start || !event.isPrimary) return;
+      const dx = event.clientX - start[0], dy = event.clientY - start[1];
+      start = null;
+      dragged = Math.hypot(dx, dy) > 10;
+      if (photos.length > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3)
+        show(current + (dx < 0 ? 1 : -1));
+    };
+    show(current);
+  }
+
   function aProfile(d, M) {
-    const root = document.createElement('div');
-    const {html, star} = renderArchive(d, M);
-    root.innerHTML = html;
-    const bio = qA('.sm-pass-body p', root)?.textContent || star.bio || '',
-      role = qA('.sm-pass-sub', root)?.textContent || star.role || '';
-    const letter = d.clips.find((c) => c.title?.includes('满月直播写给粉丝们的信'));
-    const dictionary = qA('.sm-lex-bar', root).parentElement;
+    const {dictionary, star} = renderArchive(d, M);
+    const badge = esc(star.badge_name || '电饭煲');
+    // 仅略去当前的通用简介，后续更新的档案文案仍按原样展示。
+    const bio = (star.bio || '').trim();
+    const showBio = bio && bio !== '牛牛传媒户外主播，温柔又有烟火气的日常聊天直播。欢迎各位电饭煲常来逛逛切片、表情包和留言墙。';
     dictionary.id = 'dict';
-    return `<section class="a-profile a-glass">
-         <div><div class="a-over">虎牙　${esc(d.star.room_id)}　 / 　${esc(d.star.schedule_text || '晚间常驻开播')}</div>
-         <h2>鲤鱼炫</h2><b>${esc(role)}</b><p>${esc(bio)}</p>
-         <div class="a-row">${aBtn('认识电饭煲', 'id="badge" aria-expanded="false"', 'a-gold')}${letter ? aLink('满月来信 ↗', letter.url, '', outside) : ''}${aLink('去直播间 ↗', d.star.huya_url, '', outside)}${aLink('留一句话', '#/wall', 'a-plain')}</div>
-         <p id="badgeNote" hidden>「电饭煲」是鲤鱼炫的粉丝牌。在鱼塘里看到这个名字，就知道遇见同好啦。</p></div>
-         <div class="a-portrait" role="img" aria-label="鲤鱼炫侧影"></div></section>
-         <div class="a-section ly-inner-content a-archive">${aHeading('直播间日常')}${qA('.sm-persona-grid', root)?.outerHTML || ''}
+    dictionary.classList.remove('sm-sec');
+    dictionary.querySelector('.sm-sec-head').outerHTML = `
+      <div class="lexicon-heading">
+        <h2 class="sm-sec-h2"><i></i>梗百科<i></i></h2>
+        <a id="memeSubmit" href="${submitUrl('meme')}"><span aria-hidden="true">+</span>补充新梗</a>
+      </div>`;
+    const search = dictionary.querySelector('#smMemeSearch');
+    search.placeholder = '搜索梗或解释';
+    search.setAttribute('aria-label', search.placeholder);
+    search.insertAdjacentHTML('beforebegin', `<span class="search-icon">${archiveIcon('find')}</span>`);
+    dictionary.querySelector('.sm-empty')?.remove();
+    dictionary.insertAdjacentHTML('beforeend', '<div class="sm-empty" role="status" hidden><h3>暂无匹配的梗词条</h3><p>试试其他关键词或分类。</p></div>');
+    return `<section class="a-profile a-glass" aria-labelledby="profileName">
+        <div class="profile-copy">
+          <div class="a-over"><span>虎牙 ${esc(star.room_id)}</span><span>${esc(star.schedule_text || '晚间常驻开播')}</span></div>
+          <h2 id="profileName">鲤鱼炫</h2>
+          <div class="profile-role">${esc(star.role || '牛牛传媒主播')}
+            <button type="button" id="badge" aria-controls="badgeNote" aria-expanded="false">粉丝牌 · ${badge}</button>
+          </div>
+          <p id="badgeNote" hidden>「${badge}」是鲤鱼炫的粉丝牌。在鱼塘里看到这个名字，就知道遇见同好啦。</p>
+          ${showBio ? '<p class="profile-bio">' + esc(bio) + '</p>' : ''}
+          <div class="profile-actions">
+            ${aLink('去直播间 ↗', star.huya_url, 'a-gold', outside)}
+          </div>
+        </div>
+        <div class="a-portrait" aria-label="人物写真" role="group">
+          <button type="button" class="profile-zoom" disabled aria-label="查看写真原图"></button>
+          <div class="profile-caption" aria-live="polite"></div>
+          <div class="profile-turns" hidden>${turns('portrait', '张写真')}</div>
+        </div>
+      </section>
+      <div class="a-section ly-inner-content a-archive">
          ${highlights(d, star)}
          ${dictionary.outerHTML}</div>`;
   }
   function aBindProfile(d) {
+    bindProfileCovers(d);
     bindHighlights(d);
 
-    qA('#badge').onclick = (e) => {
-      const p = qA('#badgeNote');
-      p.hidden = !p.hidden;
-      e.currentTarget.setAttribute('aria-expanded', String(!p.hidden));
-    };
-    qA('#smMemeSearch').setAttribute('aria-label', '搜索直播间梗百科');
-    if (location.hash.startsWith('#/memes') && !ui.memeQ) requestAnimationFrame(() => aGo('dict', true));
+    function showBadge(open) {
+      a.badgeOpen = open;
+      qA('#badgeNote').hidden = !open;
+      qA('#badge').setAttribute('aria-expanded', String(open));
+    }
+    showBadge(a.badgeOpen);
+    qA('#badge').onclick = () => showBadge(!a.badgeOpen);
+    bindDictionary(d.memes);
   }
 
-  const clipBatch = 20;
+  function setMemeOpen(row, open) {
+    row.classList.toggle('is-open', open);
+    row.querySelector('.sm-acc-head').setAttribute('aria-expanded', String(open));
+    row.querySelector('.ly-meme-panel').inert = !open;
+  }
+
+  function bindDictionary(memes) {
+    const dict = qA('#dict');
+    const search = qA('#smMemeSearch', dict);
+    const list = qA('.sm-acc-list', dict);
+    const rows = dict.querySelectorAll('.sm-acc-item');
+    const records = new Map(memes.map(m => [String(m.id), m]));
+    search.value = ui.memeQ;
+    for (const row of rows) {
+      const body = row.querySelector('.sm-acc-body');
+      const panel = document.createElement('div');
+      panel.id = 'lyMeme-' + row.dataset.smAcc;
+      panel.className = 'ly-meme-panel';
+      body.before(panel);
+      const clip = document.createElement('div');
+      clip.append(body);
+      panel.append(clip);
+      row.querySelector('.sm-acc-head').setAttribute('aria-controls', panel.id);
+    }
+
+    // Near the page end, a shorter entry can put the viewport past the new
+    // document bottom. Reserve only the missing space, without scrolling.
+    function releaseSpace() {
+      if (list) list.style.minHeight = '';
+    }
+    window.addEventListener('resize', releaseSpace);
+    a.timers.push(() => window.removeEventListener('resize', releaseSpace));
+
+    function filterDictionary() {
+      releaseSpace();
+      list?.classList.remove('ly-toggling');
+      for (const button of dict.querySelectorAll('[data-sm-mcat]')) {
+        const selected = button.dataset.smMcat === ui.memeCat;
+        button.classList.toggle('is-on', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      }
+      qA('#memeSubmit', dict).href = submitUrl('meme', ui.memeCat === 'all' ? null : ui.memeCat);
+      const query = ui.memeQ.trim().toLowerCase();
+      let count = 0;
+      for (const row of rows) {
+        const m = records.get(row.dataset.smAcc);
+        row.hidden = !m || (ui.memeCat !== 'all' && m.category !== ui.memeCat) ||
+          ![m.term, m.meaning, m.example].join(' ').toLowerCase().includes(query);
+        if (!row.hidden) row.querySelector('.sm-acc-no').textContent = 'NO.' + String(++count).padStart(2, '0');
+        setMemeOpen(row, !row.hidden && (ui.openMemeId ? Number(m.id) === ui.openMemeId : count === 1));
+      }
+      if (list) list.hidden = !count;
+      qA('.sm-empty', dict).hidden = !!count;
+    }
+
+    function toggleMeme(button) {
+      const row = button.closest('.sm-acc-item');
+      const open = !row.classList.contains('is-open');
+      ui.openMemeId = open ? Number(row.dataset.smAcc) : -1;
+      const page = document.documentElement;
+      const below = Math.max(0, page.scrollHeight - page.clientHeight - window.scrollY);
+      const floor = list.getBoundingClientRect().height - below;
+      list.style.minHeight = floor > 0 ? Math.ceil(floor) + 'px' : '';
+      list.classList.add('ly-toggling');
+      for (const other of dict.querySelectorAll('.sm-acc-item.is-open')) {
+        if (other !== row) setMemeOpen(other, false);
+      }
+      setMemeOpen(row, open);
+    }
+
+    // Only dictionary controls bypass the shared full-page rerender.
+    function searchMemes() {
+      if (ui.memeQ === search.value) return;
+      ui.memeQ = search.value;
+      filterDictionary();
+    }
+    search.addEventListener('input', event => {
+      event.stopPropagation();
+      if (!event.isComposing) searchMemes();
+    });
+    search.addEventListener('compositionend', searchMemes);
+    dict.addEventListener('click', event => {
+      const button = event.target.closest('[data-sm-acc-toggle], [data-sm-mcat]');
+      if (!button) return;
+      event.stopPropagation();
+      if (button.hasAttribute('data-sm-acc-toggle')) toggleMeme(button);
+      else if (ui.memeCat !== button.dataset.smMcat) {
+        ui.memeCat = button.dataset.smMcat;
+        filterDictionary();
+      }
+    });
+    filterDictionary();
+  }
+
+  // 接口分页独立于屏幕宽度，旋转设备时仍按原偏移请求。
+  const clipPageSize = 20;
   let libraryCache = null;
   const libraryKey = d => d.clips.map(c => c.id).join(',');
   function currentLibrary(d) {
@@ -976,16 +1178,20 @@
        <div class="a-info"><span>${aAuthor(c.author_nick, c.member_verified)}</span>${front ? `<a href="${aURL(c.url)}" download>下载视频</a>` : `<span>看原片 ↗</span>`}</div></div></${tag}>`;
   }
   function aClips(d) {
-    return `<div id="clipStatus" role="status" class="a-row"></div><section class="a-theater a-glass" aria-label="高播放量推荐">
+    return `<section class="a-theater a-glass" aria-label="高播放量推荐">
      <div id="feature" aria-live="off"></div>
      <div class="a-controls">${aBtn('‹', 'data-shift="-1" aria-label="上一条推荐"', 'a-round')}<span id="featureNo"></span>${aBtn('›', 'data-shift="1" aria-label="下一条推荐"', 'a-round')}${aBtn(a.paused ? '自动轮播' : '暂停轮播', 'id="pauseReel"', 'a-plain')}</div></section>
      <section class="a-section" id="library">
       ${aHeading('切片库', aLink('＋ 分享切片', '#/submit?kind=clip'), '<span id="result" role="status"></span>')}
+      <div class="clip-search">
+        ${aSearch('findClip', '搜片名、简介、作者或标签', a.query)}
+        ${aBtn('捞一段', 'data-lucky aria-label="从当前展示中捞一段"', 'a-gold')}
+      </div>
       <div class="a-tools"><div id="platforms" class="a-row"></div>
       <div class="a-row"><select id="sortClips" aria-label="切片排序"><option value="default">默认顺序</option><option value="new">最近发布</option><option value="views">播放量从高到低</option><option value="old">最早发布</option></select>
       ${aBtn('清空筛选', 'data-reset', 'a-plain')}</div></div>
-      <div class="a-row a-index" id="skipList"></div><div id="catalog" class="a-catalog"></div>
-      <div id="clipEnd" class="a-end"></div></section>`;
+      <div id="catalog" class="a-catalog" role="region" aria-label="切片列表"></div>
+      <div id="clipStatus" role="status"></div><nav id="clipEnd" class="a-end" aria-label="切片分页"></nav></section>`;
   }
   function aBindClips(d) {
     const search = qA('#findClip'),
@@ -1000,19 +1206,32 @@
     // The detail endpoint returns the latest 200 at most. Continue at the page
     // containing the first unseen offset, deduplicating overlap by clip ID.
     const rows = cache?.rows.slice() || d.clips.slice();
-    let page = cache?.page ?? Math.floor(rows.length / clipBatch) + 1;
+    let page = cache?.page ?? Math.floor(rows.length / clipPageSize) + 1;
     let complete = readOnly || !!cache?.complete;
-    let limit = cache?.limit || clipBatch;
+    const narrow = matchMedia('(max-width: 700px)');
+    const pageSize = () => narrow.matches ? 12 : 18;
+    let offset = cache?.offset || 0;
     let pending = null;
     const status = qA('#clipStatus');
     const end = qA('#clipEnd');
     const remember = () => {
-      libraryCache = { key:libraryKey(d), rows, page, limit, complete, at:performance.now() };
+      libraryCache = { key:libraryKey(d), rows, page, offset, complete, at:performance.now() };
     };
-    a.timers.push(() => {
+    function cancelPage() {
       clearTimeout(pending?.timer);
       pending?.controller.abort();
       pending = null;
+      end.removeAttribute('aria-busy');
+    }
+    function resizePage() {
+      cancelPage();
+      status.textContent = '';
+      renderPage();
+    }
+    narrow.addEventListener('change', resizePage);
+    a.timers.push(() => {
+      narrow.removeEventListener('change', resizePage);
+      cancelPage();
     });
     const popularity = (x, y) => (y.play_count || 0) - (x.play_count || 0),
       age = (c) => c.pub_ts || c.created_at;
@@ -1029,7 +1248,7 @@
         String(a.rank + 1).padStart(2, '0') + ' / ' + String(shown.length).padStart(2, '0');
       qA('.a-controls').hidden = shown.length < 2;
     }
-    function filter(reset = false) {
+    function filter(reset = false, refreshFeature = true) {
       a.query = search.value;
       a.order = sort.value;
       const terms = a.query.toLowerCase().trim().split(/\s+/);
@@ -1049,14 +1268,14 @@
         );
       if (reset) {
         a.rank = 0;
-        limit = clipBatch;
-        remember();
+        cancelPage();
+        status.textContent = '';
+        offset = 0;
       }
-      shown = current
-        .filter((c) => !directA(c))
-        .sort(popularity)
-        .slice(0, 5);
-      feature();
+      if (refreshFeature) {
+        shown = current.filter((c) => !directA(c)).sort(popularity).slice(0, 5);
+        feature();
+      }
       qA('#platforms').innerHTML = Object.entries(aPlatforms)
         .map(([k, label]) =>
           aBtn(
@@ -1068,67 +1287,67 @@
         .join('');
       const scope = complete ? '共' : '已载入';
       qA('#result').textContent = scope + ' ' + rows.length + ' 条 · 匹配 ' + current.length + ' 条';
-      qA('[data-jump="library"]').textContent = '查看匹配的 ' + current.length + ' 条 ↓';
-      renderBatch();
+      renderPage();
     }
 
-    function renderBatch() {
-      const batch = current.slice(0, limit);
-      const moreLocal = batch.length < current.length;
-      const lucky = qA('[data-lucky]');
-      lucky.disabled = !batch.length;
-      lucky.textContent = '从当前展示中捞一段';
-      qA('#skipList').innerHTML = batch.length > clipBatch
-        ? '<span>快速定位</span>' + batch.map((c, i) => i % clipBatch === 0
-            ? aJump(`${i + 1} – ${Math.min(i + clipBatch, batch.length)}`, 'clip-' + Number(c.id), 'a-plain')
-            : '').join('') + aJump('已展示末条 ↓', 'clip-' + Number(batch.at(-1).id), 'a-plain')
-        : '';
-      // Leave already displayed cards (including playing videos) in place when appending.
-      const existing = allA('.a-clip', list);
-      const append = existing.length <= batch.length &&
-        existing.every((el, i) => el.id === 'clip-' + Number(batch[i].id));
-      const start = append ? existing.length : 0;
+    function renderPage() {
+      const size = pageSize();
+      const count = Math.ceil(current.length / size);
+      const index = Math.max(0, Math.min(Math.floor(offset / size), count - 1));
+      offset = index * size;
+      remember();
+      const items = current.slice(offset, offset + size);
+      qA('[data-lucky]').disabled = !items.length;
       const template = document.createElement('template');
-      template.innerHTML = batch.slice(start).map((c, i) =>
-        aBreak(start + i, batch.length, 'library', '平台与排序', clipBatch) + aClipCard(c, start + i)
-      ).join('');
-      if (append) list.append(template.content);
-      else {
-        const videos = new Map(allA('video', list).map(node => [node.parentElement.id, node]));
-        for (const video of template.content.querySelectorAll('video')) {
-          const previous = videos.get(video.parentElement.id);
-          if (previous?.src === video.src) video.replaceWith(previous);
-        }
-        list.replaceChildren(template.content);
+      template.innerHTML = items.map((c, i) => aClipCard(c, offset + i)).join('');
+      const videos = new Map(allA('video', list).map(node => [node.parentElement.id, node]));
+      for (const video of template.content.querySelectorAll('video')) {
+        const previous = videos.get(video.parentElement.id);
+        if (previous?.src === video.src) video.replaceWith(previous);
       }
-      allA('.a-break span', list).forEach((el, i) => {
-        el.textContent = (i + 1) * clipBatch + ' / ' + batch.length;
-      });
-      end.innerHTML = (batch.length
-        ? `已展示 ${batch.length} 条　${aJump('回到片单 ↑', 'library')}`
-        : '已载入的片段中没有匹配项。' + aBtn('清空筛选', 'data-reset'))
-        + (moreLocal || !complete ? aBtn(moreLocal ? '加载更多' : '加载下一页', 'data-more-clips', 'a-gold') : '　已到片单末尾');
-      const more = end.querySelector('[data-more-clips]');
-      if (more) more.disabled = !!pending;
+      list.replaceChildren(template.content);
+      list.setAttribute('aria-label', items.length ? '切片列表，第 ' + (index + 1) + ' 页' : '切片列表');
+
+      const controls = [];
+      const pageButton = (label, target, attrs = '') =>
+        aBtn(label, `data-clip-page="${target}" aria-controls="catalog" ${attrs}`);
+      if (!items.length) {
+        controls.push('<span>已载入的片段中没有匹配项。</span>', aBtn('清空筛选', 'data-reset'));
+      } else if (count > 1 || !complete) {
+        controls.push(pageButton('上一页', index - 1, index ? '' : 'disabled'));
+        const width = narrow.matches ? 3 : 5;
+        const first = Math.max(0, Math.min(index - Math.floor(width / 2), count - width));
+        for (let i = first; i < Math.min(count, first + width); i++) {
+          controls.push(pageButton(i + 1, i, `aria-label="第 ${i + 1} 页"` + (i === index ? ' aria-current="page"' : '')));
+        }
+      }
+      if (count > 1 || !complete) {
+        controls.push(pageButton('下一页', count ? index + 1 : 0, complete && index + 1 >= count ? 'disabled' : ''));
+      }
+      end.innerHTML = controls.join('');
+      end.hidden = !controls.length;
     }
 
-    async function loadMore(button) {
-      if (pending) return;
-      if (limit < current.length) {
-        limit += clipBatch;
-        remember();
-        renderBatch();
+    async function turnPage(button) {
+      if (pending || !end.contains(button) || button.hasAttribute('aria-current')) return;
+      const size = pageSize();
+      const target = Number(button.dataset.clipPage) * size;
+      if (target < 0) return;
+      status.textContent = '';
+      if (complete || target + size <= current.length || target < offset) {
+        offset = target;
+        renderPage();
+        aGo('catalog', true);
         return;
       }
-      if (complete) return;
-      button.disabled = true;
-      button.textContent = '正在加载…';
-      status.textContent = '正在加载下一页…';
+      // 只有主动翻到尚未载入的范围才取一页，筛选无匹配时不连续请求。
+      end.setAttribute('aria-busy', 'true');
+      status.textContent = '正在加载…';
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
       pending = { controller, timer };
       try {
-        const res = await fetch('/api/cosmos/clips?star=liyuxuan&sort=latest&limit=' + clipBatch + '&page=' + page,
+        const res = await fetch('/api/cosmos/clips?star=liyuxuan&sort=latest&limit=' + clipPageSize + '&page=' + page,
           { signal:controller.signal });
         if (!res.ok) throw Error();
         const data = await res.json();
@@ -1136,8 +1355,8 @@
         const { items, total, has_more:hasMore } = data;
         if (!Number.isSafeInteger(total) || total < 0 || data.page !== page ||
             !Array.isArray(items) || typeof hasMore !== 'boolean' || (hasMore && page >= 200) ||
-            items.length !== Math.max(0, Math.min(clipBatch, total - (page - 1) * clipBatch)) ||
-            hasMore !== ((page - 1) * clipBatch + items.length < total)) throw Error();
+            items.length !== Math.max(0, Math.min(clipPageSize, total - (page - 1) * clipPageSize)) ||
+            hasMore !== ((page - 1) * clipPageSize + items.length < total)) throw Error();
         const ids = new Set(rows.map(c => String(c.id)));
         const incoming = new Set();
         for (const item of items) {
@@ -1146,22 +1365,21 @@
           incoming.add(String(item.id));
         }
         const added = items.filter(c => !ids.has(String(c.id)));
-        const displayed = Math.min(limit, current.length);
         rows.push(...added);
         page++;
         complete = !hasMore;
-        limit = Math.max(clipBatch, displayed + clipBatch);
         pending = null;
-        remember();
-        filter();
-        status.textContent = added.length ? '已载入 ' + added.length + ' 条新片段。' : '本页没有新片段。';
+        end.removeAttribute('aria-busy');
+        const previous = current.length;
+        offset = target;
+        filter(false, false);
+        if (current.length && (offset === target || current.length > previous)) aGo('catalog', true);
+        else status.textContent = complete ? '已到最后一页。' : '这批没有匹配项，可继续翻页。';
       } catch {
-        if (!pending) return;
+        if (pending?.controller !== controller) return;
         pending = null;
-        status.textContent = '加载失败，原有片段已保留。';
-        renderBatch();
-        const retry = end.querySelector('[data-more-clips]');
-        if (retry && current.length <= limit) retry.textContent = '加载失败，点击重试';
+        end.removeAttribute('aria-busy');
+        status.textContent = '加载失败，已保留本页，请再次点击翻页重试。';
       } finally {
         clearTimeout(timer);
       }
@@ -1169,16 +1387,19 @@
     const pause = qA('#pauseReel');
     sort.value = a.order;
     filter();
-    search.oninput = () => filter(true);
-    search.onkeydown = (e) => {
-      if (e.key === 'Enter') aGo('library');
+    search.oninput = () => {
+      // 输入时，上方推荐区可能随匹配结果显隐。保持搜索框的位置。
+      const top = search.getBoundingClientRect().top;
+      filter(true);
+      const delta = search.getBoundingClientRect().top - top;
+      if (delta) scrollBy({ top: delta, behavior: 'instant' });
     };
     sort.onchange = () => filter(true);
     qA('.a-page').addEventListener('click', (e) => {
       const t = e.target.closest('button');
       if (!t) return;
       const v = t.dataset;
-      if ('moreClips' in v) return loadMore(t);
+      if ('clipPage' in v) return turnPage(t);
       if (v.shift) feature(+v.shift);
       if (t === pause) {
         a.paused = !a.paused;
@@ -1198,7 +1419,7 @@
         aGo('library', true);
       }
       if ('lucky' in v && current.length) {
-        const id = 'clip-' + current[Math.floor(Math.random() * Math.min(current.length, limit))].id;
+        const id = 'clip-' + current[offset + Math.floor(Math.random() * Math.min(current.length - offset, pageSize()))].id;
         aGo(id, true);
         qA('#' + id).classList.add('a-caught');
         setTimeout(() => document.getElementById(id)?.classList.remove('a-caught'), 2600);
@@ -1261,12 +1482,16 @@
       (/^https?:/.test(x.source_url) ? aLink('来源 ↗', x.source_url, 'a-plain', outside) : '')
     );
   }
+  const galleryBatchSize = () => innerWidth <= 700 ? 12 : 16;
   function aGallery(d) {
     const groups = aAlbums(d),
       tab = ui.galFilter || Object.keys(groups).find((k) => groups[k].length) || 'desktop',
       album = groups[tab];
     if (state.realLoaded) ui.galFilter = tab;
-    return `<div class="a-row a-tabs">${Object.entries(groups)
+    // Restore enough cards before aResume scrolls back into this album.
+    const depth = scrollY || a.reading.get('gallery/' + tab)?.top ? a.galleryDepth[tab] || 0 : 0;
+    a.galleryDepth[tab] = Math.min(album.length, Math.max(galleryBatchSize(), depth));
+    return `<div class="a-row a-tabs" id="galleryTabs">${Object.entries(groups)
       .map(([k, arr]) =>
         aLink(
           `${galleryLabels[k]} <small>${arr.length}</small>`,
@@ -1276,77 +1501,49 @@
         )
       )
       .join('')}</div>
-     <section class="a-stage" id="stage" aria-label="组图预览">
-       <div id="aPrint"></div>
-       <div class="a-caption"><div class="a-row">${aBtn('‹', 'data-slide="-1" aria-label="上一张"', 'a-round')}<span id="aIndex"></span>${aBtn('›', 'data-slide="1" aria-label="下一张"', 'a-round')}</div>
-         <div id="aLabel"></div><div class="a-strip" aria-label="同组缩略图"></div>
-       </div>
-     </section>
      <section class="a-section" id="photos">${aHeading(galleryLabels[tab], aLink('＋ 投递' + galleryLabels[tab], aGalSubmit()), `${album.length} 张`)}
-     <div class="a-album a-${tab}">${album
-       .map(
-         (x, i) =>
-           aBreak(i, album.length, 'stage', '回到大图', 12) +
-           `<article class="a-tile">
+     ${album.length
+       ? `<div class="a-album a-${tab}">${galleryTiles(album, 0, a.galleryDepth[tab])}</div>`
+       : `<p>暂时没有${galleryLabels[tab]}，欢迎投递作品。</p>`}</section>`;
+  }
+  function galleryTiles(album, start, end) {
+    return album.slice(start, end).map((x, offset) => {
+      const i = start + offset;
+      return aBreak(i, album.length, 'galleryTabs', '回到分类', 12) +
+        `<article class="a-tile">
       <button type="button" data-sm-lb="${+x.id}" aria-label="查看原图 ${esc(x.title)}"><img src="${aURL(x.thumb_url || x.preview_url || x.image_url)}" loading="lazy" decoding="async" alt="${esc(x.title)}"></button>
       <div><h3>${esc(x.title)}</h3><small>${aAuthor(x.author_nick, x.member_verified)} · ${fmtInt(x.downloads)} 次下载</small>
-      <div class="a-row">${aPicActions(x)}${aBtn('投到水面 ↑', `data-project="${i}"`, 'a-plain')}</div></div></article>`
-       )
-       .join('')}</div></section>`;
+      <div class="a-row">${aPicActions(x)}</div></div></article>`;
+    }).join('');
+  }
+  function observeGallery(album, tab) {
+    if (a.galleryDepth[tab] >= album.length) return;
+    const grid = qA('#photos .a-album');
+    const marker = document.createElement('div');
+    marker.style.height = '1px';
+    marker.setAttribute('aria-hidden', 'true');
+    grid.after(marker);
+    const observer = new IntersectionObserver(entries => {
+      if (!marker.isConnected || !entries.some(entry => entry.isIntersecting)) return;
+      observer.unobserve(marker);
+      const start = a.galleryDepth[tab];
+      const end = Math.min(start + galleryBatchSize(), album.length);
+      grid.insertAdjacentHTML('beforeend', galleryTiles(album, start, end));
+      a.galleryDepth[tab] = end;
+      if (end < album.length) observer.observe(marker);
+      else marker.remove();
+    }, { rootMargin: '480px 0px' });
+    observer.observe(marker);
+    a.timers.push(() => observer.disconnect());
   }
   function aBindGallery(d) {
-    const tab = ui.galFilter || 'desktop',
-      album = aAlbums(d)[tab],
-      stage = qA('#stage');
-    if (!album.length) {
-      stage.innerHTML = '<p>暂时没有' + galleryLabels[tab] + '，欢迎投递作品。</p>';
-      return;
-    }
-    let i = a.gal[tab] || 0;
-    function show(index) {
-      i = (index + album.length) % album.length;
-      a.gal[tab] = i;
-      const x = album[i],
-        src =
-          x.kind === 'sticker' || ui.galFilter === 'stickers'
-            ? x.image_url
-            : x.preview_url || x.thumb_url || x.image_url;
-      qA('#aPrint').innerHTML =
-        `<button type="button" class="a-print" data-sm-lb="${+x.id}" aria-label="查看原图 ${esc(x.title)}"><img alt="${esc(x.title)}" src="${aURL(src)}"></button>
-         <button type="button" class="a-mirror" id="mirror" aria-label="轻触倒影，让水面泛起涟漪"><img src="${aURL(src)}" alt=""></button>`;
-      qA('#aLabel').innerHTML =
-        `<h2>${esc(x.title)}</h2><p>${aAuthor(x.author_nick, x.member_verified)}　${aDate(x.created_at)}</p><div class="a-row">${aPicActions(x)}</div>`;
-      qA('#aIndex').textContent = i + 1 + ' / ' + album.length;
-      const offset = Math.min(Math.max(0, i - 2), Math.max(0, album.length - 5));
-      qA('.a-strip').innerHTML = album
-        .slice(offset, offset + 5)
-        .map(
-          (p, j) =>
-            `<button type="button" data-thumb="${offset + j}" aria-label="${esc(p.title)}" aria-pressed="${offset + j === i}"><img src="${aURL(p.thumb_url || p.preview_url || p.image_url)}" alt=""></button>`
-        )
-        .join('');
-      qA('#mirror').onclick = (e) => {
-        if (!still.matches)
-          e.currentTarget.animate(
-            [{ filter: 'blur(1px)' }, { filter: 'blur(5px)', transform: 'scaleX(1.08)' }, { filter: 'blur(1px)' }],
-            950
-          );
-      };
-    }
-    show(i);
+    const tab = ui.galFilter || 'desktop';
+    observeGallery(aAlbums(d)[tab], tab);
+    if (tab !== 'stickers') return;
     qA('.a-page').addEventListener('click', async (e) => {
       const t = e.target.closest('button');
       if (!t) return;
       const v = t.dataset;
-      if (v.slide) show(i + Number(v.slide));
-      if ('thumb' in v) {
-        show(+v.thumb);
-        qA(`[data-thumb="${v.thumb}"]`).focus({ preventScroll: true });
-      }
-      if ('project' in v) {
-        show(+v.project);
-        aGo('stage');
-      }
       if (v.copySticker) {
         try {
           const img = new Image();
@@ -1364,35 +1561,47 @@
         }
       }
     });
-    stage.onkeydown = (e) => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        show(i + (e.key === 'ArrowLeft' ? -1 : 1));
-      }
-    };
   }
 
-  function aWall(d) {
-    return `<section class="a-bay"><div><div class="a-bottles" aria-label="选择漂流瓶"></div>
-       <div class="a-row a-pages">${aBtn('上一批', 'data-batch="-1"')}<span id="poolNo"></span>${aBtn('下一批', 'data-batch="1"')}${aBtn('换一批', 'data-batch="random"', 'a-plain')}</div></div>
-       <div class="a-post" id="reading"><div id="envelope" aria-live="polite"></div>
-       <div class="a-row">${aBtn('再捞一封', 'id="fishLetter"', 'a-gold')}${aJump('写一封 ↓', 'writing')}</div></div></section>
-       <section class="a-section a-glass a-write" id="writing">
-         <div><div class="a-over">寄给鲤鱼炫</div><h2>留一封信</h2><p>今天想把哪句话留在鱼塘？</p><small>${readOnly ? '信件均为示例，仅可预览草稿，不会发送或同步点赞。' : '装瓶前可以预览，发出后按站内规则审核。'}</small></div>
+  const LETTERS_PER_PAGE = 20;
+  function aWall() {
+    return `<div class="a-bay"><section id="reading">
+       <div class="a-bottles" aria-label="选择漂流瓶"></div>
+       <div class="a-row a-pages">${aBtn('上一批', 'data-batch="-1"')}<span id="poolNo"></span>${aBtn('下一批', 'data-batch="1"')}${aBtn('换一批', 'data-batch="random"', 'a-plain')}</div>
+       <div class="a-row letter-actions">
+         ${aBtn('捞一封', 'id="fishLetter" data-fish aria-haspopup="dialog"', 'a-gold')}
+         ${aJump('写一封', 'writing', 'a-plain')}
+         ${aJump(readOnly ? '读示例信' : '读来信', 'letters', 'a-plain')}
+       </div></section>
+       <section class="a-glass a-write" id="writing">
+         <div><h2>留一封信</h2><small>${readOnly ? '信件均为示例，仅可预览草稿，不会发送或同步点赞。' : '装瓶前可以预览，发出后按站内规则审核。'}</small></div>
          <form id="smWallForm" class="a-form">
           <label>昵称<input required maxlength="24" name="nick" value="${esc(a.nick)}" placeholder="如何称呼你？"></label>
           <label>信的内容<textarea required minlength="2" maxlength="240" name="content" rows="4" placeholder="写下想说的话…">${esc(a.letter)}</textarea></label>
           <div class="a-row"><small id="chars"></small><button class="a-btn a-gold" type="button" id="previewLetter">预览装瓶</button><button class="a-btn" type="submit">发出漂流瓶</button></div>
           <div id="draftLetter" hidden></div>
-         </form></section>
+         </form></section></div>
+       <dialog id="letterPaper" aria-labelledby="paperTitle">
+         ${aBtn('×', 'id="shutLetter" aria-label="关闭信件" autofocus', 'a-round')}
+         <div id="paperBody"></div>
+       </dialog>
        <section class="a-section" id="letters">${aHeading(readOnly ? '示例来信' : '鱼塘来信', aSearch('findNote', '搜索昵称或正文', a.words), '<span id="noteCount" role="status"></span>')}
-        <div id="letterGrid"></div><div class="a-end" id="noteEnd"></div></section>`;
+        <div id="letterGrid"></div>
+        <div class="a-end" id="noteEnd">
+          <nav class="a-row" aria-label="来信分页" id="letterPages">
+            ${aBtn('上一页', 'data-page-step="-1"')}<span id="pageNo"></span>${aBtn('下一页', 'data-page-step="1"')}
+          </nav>
+          <div id="emptyLetters" hidden></div>${aJump('回到水面 ↑', 'reading', 'a-plain')}
+        </div></section>`;
   }
   function aBindWall(d) {
     const arr = d.notes,
       total = Math.max(1, Math.ceil(arr.length / BOTTLES_PER_PAGE)),
       form = qA('#smWallForm'),
-      find = qA('#findNote');
+      find = qA('#findNote'),
+      paper = qA('#letterPaper'),
+      body = qA('#paperBody'),
+      pending = new Set();
     const byId = (id) => arr.find((x) => x.id === id);
     a.wall = Math.min(a.wall, total - 1);
     qA('[data-batch="random"]').disabled = total < 2;
@@ -1400,9 +1609,33 @@
     const like = (n) =>
       aBtn(
         '♥ ' + fmtInt(n.likes),
-        `${readOnly ? 'disabled data-heart' : 'data-sm-like'}="${+n.id}" aria-pressed="${!!n.liked}" aria-label="喜欢这封信" ${n.liked ? 'disabled' : ''}`,
+        `data-like-letter="${+n.id}" aria-pressed="${!!n.liked}" aria-label="喜欢这封信" ${readOnly || n.liked || pending.has(n.id) ? 'disabled' : ''}`,
         'a-heart'
       );
+    // The same letter can be shown in the list and the dialog at once.
+    async function likeLetter(n) {
+      if (!n || readOnly || n.liked || pending.has(n.id)) return;
+      const buttons = () => allA(`[data-like-letter="${+n.id}"]`);
+      pending.add(n.id);
+      buttons().forEach((b) => (b.disabled = true));
+      try {
+        const response = await fetch('/api/cosmos/wall/' + encodeURIComponent(n.id) + '/like', { method: 'POST' });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw Error();
+        n.likes = Number(result.likes) || 0;
+        n.liked = true;
+      } catch {
+        if (paper.open && ui.selectedNoteId === n.id) qA('#paperStatus').textContent = '点赞失败，请重试';
+        else if (paper.isConnected) toast('点赞失败，请重试');
+      } finally {
+        pending.delete(n.id);
+        if (paper.isConnected) buttons().forEach((b) => {
+          b.textContent = '♥ ' + fmtInt(n.likes);
+          b.setAttribute('aria-pressed', String(!!n.liked));
+          b.disabled = !!n.liked;
+        });
+      }
+    }
     const name = (n) => aAuthor(n.nick, n.member_verified);
     function pool() {
       const start = a.wall * BOTTLES_PER_PAGE;
@@ -1411,48 +1644,74 @@
         .map((n, i) => {
           const [x, y] = bottlePosition(i),
             picked = ui.selectedNoteId === n.id;
-          return `<button type="button" aria-pressed="${picked}" data-letter="${+n.id}" class="ly-drift-bottle${picked ? ' is-selected' : ''}" style="--x:${x}%;--y:${y + 2}%;--phase:-${i * 1370}ms" aria-label="读 ${esc(n.nick)} 的信"><span class="ly-bottle-float">${jar(i % 3)}</span><span class="ly-bottle-nick">${a.opened.has(n.id) ? '✓ ' : ''}${esc(n.nick)}</span></button>`;
+          return `<button type="button" aria-haspopup="dialog" aria-pressed="${picked}" data-letter="${+n.id}" class="ly-drift-bottle${picked ? ' is-selected' : ''}" style="--x:${x}%;--y:${y + 2}%;--phase:-${i * 1370}ms" aria-label="读 ${esc(n.nick)} 的信"><span class="ly-bottle-float">${jar(i % 3)}</span><span class="ly-bottle-nick">${a.opened.has(n.id) ? '✓ ' : ''}${esc(n.nick)}</span></button>`;
         })
         .join('');
-      qA('#poolNo').textContent = a.wall + 1 + ' / ' + total;
+      if (!arr.length) qA('.a-bottles').textContent = '水面上还没有漂流瓶';
+      qA('#poolNo').textContent = arr.length ? a.wall + 1 + ' / ' + total : '0 / 0';
       qA('[data-batch="-1"]').disabled = a.wall === 0;
       qA('[data-batch="1"]').disabled = a.wall === total - 1;
     }
-    function read(n, go = false) {
-      ui.selectedNoteId = n?.id || 0;
-      if (n) {
-        a.opened.add(n.id);
-        a.wall = Math.floor(arr.indexOf(n) / BOTTLES_PER_PAGE);
-        qA('#envelope').innerHTML =
-          `<div class="a-info"><span>漂流瓶 #${+n.id}　·　${aDate(n.created_at)}</span>${aBtn('×', 'id="shutLetter" aria-label="收起信件"', 'a-round')}</div>
-          <h3>${name(n)}</h3><p>${esc(n.content)}</p><div class="a-row">${like(n)}${n.pinned ? '<small>置顶</small>' : ''}</div>`;
-        if (go) aGo('reading');
-      } else
-        qA('#envelope').innerHTML =
-          '<div class="a-over">水面来信</div><h2>点一只漂流瓶</h2><p>看看谁在这里留了言。读过的瓶子会留下一个小勾。</p>';
+    let opener;
+    function read(n, trigger) {
+      if (!n) return;
+      if (!paper.open) opener = trigger;
+      ui.selectedNoteId = n.id;
+      a.opened.add(n.id);
+      const index = arr.indexOf(n);
+      a.wall = Math.floor(index / BOTTLES_PER_PAGE);
       pool();
+      body.innerHTML = `<div class="paper-date">${aDate(n.created_at)}${n.pinned ? ' · 置顶' : ''}</div>
+        <div class="paper-scroll" tabindex="0" aria-label="信件内容">${jar(index % 3)}<h2 id="paperTitle">致鲤鱼炫</h2>
+        <p class="paper-ink">${esc(n.content)}</p><div class="paper-sign">——　${name(n)}</div>
+        <div class="paper-foot">${like(n)}${arr.length > 1 ? aBtn('再捞一封 →', 'data-fish', 'a-plain') : ''}</div>
+        <div id="paperStatus" role="status"></div></div>`;
+      if (!paper.open) paper.showModal();
+      else qA('#shutLetter').focus({ preventScroll: true });
     }
+    paper.onclick = (e) => {
+      if (e.target !== paper) return;
+      const box = paper.getBoundingClientRect();
+      if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) paper.close();
+    };
+    paper.onclose = () => {
+      if (!paper.isConnected || paper.open) return;
+      // Redrawing the pool replaces the bottle that opened the dialog.
+      const target = opener?.isConnected ? opener : qA('.a-bottles .is-selected');
+      target?.focus({ preventScroll: true });
+    };
+    a.timers.push(() => { if (paper.open) paper.close(); });
     function letters() {
       a.words = find.value;
-      const hits = arr.filter((n) =>
-        (n.nick + ' ' + n.content).toLowerCase().includes(a.words.toLowerCase().trim())
-      );
-      qA('#noteCount').textContent = hits.length + ' / ' + arr.length + ' 封';
-      qA('#letterGrid').innerHTML = hits
-        .map(
-          (n, i) =>
-            aBreak(i, hits.length, 'letters', '搜索来信') +
-            `<article class="a-note"><div class="a-info"><b>${name(n)}</b>${n.pinned ? '<strong>置顶</strong>' : ''}</div><p>${esc(n.content)}</p>
-        <div class="a-row"><small>${aDate(n.created_at)}</small>${aBtn('找这只瓶 ↑', `data-locate="${+n.id}"`, 'a-plain')}${like(n)}</div></article>`
-        )
-        .join('');
-      qA('#noteEnd').innerHTML = hits.length
-        ? `共 ${hits.length} 封信　${aJump('回到水面 ↑', 'reading')}`
-        : `没有匹配的信　${aBtn('清空搜索', 'id="resetLetters"')}`;
+      const query = a.words.toLowerCase().trim();
+      const hits = query ? arr.filter((n) => (n.nick + ' ' + n.content).toLowerCase().includes(query)) : arr;
+      const pages = Math.ceil(hits.length / LETTERS_PER_PAGE);
+      a.letterPage = Math.max(0, Math.min(a.letterPage, pages - 1));
+      const start = a.letterPage * LETTERS_PER_PAGE;
+      const page = hits.slice(start, start + LETTERS_PER_PAGE);
+      qA('#noteCount').textContent = hits.length ? `${start + 1}–${start + page.length} / ${hits.length} 封` : '0 封';
+      qA('#letterGrid').innerHTML = page.map((n) =>
+        `<article class="a-note"><div class="a-info"><b>${name(n)}</b>${n.pinned ? '<strong>置顶</strong>' : ''}</div>
+         <p>${esc(n.content)}</p><div class="a-row"><small>${aDate(n.created_at)}</small>
+         ${aBtn('读信', `data-letter="${+n.id}" aria-haspopup="dialog" aria-label="读 ${esc(n.nick)} 的信"`, 'a-plain')}${like(n)}</div></article>`
+      ).join('');
+      qA('#letterPages').hidden = pages < 2;
+      qA('#pageNo').textContent = `第 ${a.letterPage + 1} / ${pages} 页`;
+      qA('[data-page-step="-1"]').disabled = !a.letterPage;
+      qA('[data-page-step="1"]').disabled = a.letterPage >= pages - 1;
+      const empty = qA('#emptyLetters');
+      empty.hidden = !!hits.length;
+      if (!hits.length) empty.innerHTML = query
+        ? `没有匹配的信　${aBtn('清空搜索', 'id="resetLetters"')}`
+        : '还没有来信';
     }
-    read(byId(ui.selectedNoteId) || arr[a.wall * BOTTLES_PER_PAGE]);
+    pool();
     letters();
-    find.oninput = letters;
+    function searchLetters() {
+      a.letterPage = 0;
+      letters();
+    }
+    find.oninput = searchLetters;
     qA('.a-page').addEventListener('click', (e) => {
       const t = e.target.closest('button');
       if (!t) return;
@@ -1460,20 +1719,28 @@
       if (v.batch) {
         a.wall =
           v.batch === 'random' ? (a.wall + 1 + Math.floor(Math.random() * (total - 1))) % total : a.wall + +v.batch;
-        read(null);
+        ui.selectedNoteId = 0;
+        pool();
       }
-      if (v.letter || v.locate) read(byId(+(v.letter || v.locate)), !!v.locate || innerWidth <= 910);
-      if (t.id === 'shutLetter') read(null);
-      if (t.id === 'fishLetter')
-        read(
-          arr[
-            (arr.findIndex((n) => n.id === ui.selectedNoteId) + 1 + Math.floor(Math.random() * (arr.length - 1))) %
-              arr.length
-          ]
-        );
+      if (v.letter) read(byId(+v.letter), t);
+      if (v.likeLetter) {
+        if (paper.open) qA('#paperStatus').textContent = '';
+        likeLetter(byId(+v.likeLetter));
+      }
+      if (t.id === 'shutLetter') paper.close();
+      if (t.hasAttribute('data-fish')) {
+        const current = arr.findIndex((n) => n.id === ui.selectedNoteId);
+        const offset = Math.floor(Math.random() * (arr.length - (current >= 0 ? 1 : 0)));
+        read(arr[(current + 1 + offset) % arr.length], t);
+      }
+      if (v.pageStep) {
+        a.letterPage += +v.pageStep;
+        letters();
+        aGo('letters', true);
+      }
       if (t.id === 'resetLetters') {
         find.value = '';
-        letters();
+        searchLetters();
         find.focus();
       }
     });
@@ -1519,7 +1786,7 @@
     f.className = 'a-form';
     f.insertAdjacentHTML(
       'beforeend',
-      '<div class="a-row"><button id="smSubmitBtn" type="submit" class="a-btn a-gold">确认投稿</button><span id="check" role="status"></span></div>'
+      `<div class="a-row">${aJump('核对预览', 'review')}<button id="smSubmitBtn" type="submit" class="a-btn a-gold">确认投稿</button><span id="check" role="status"></span></div>`
     );
     const kind = ui.submitKind;
     const examples = aExamples(kind, d);
@@ -1787,8 +2054,10 @@
       state.data = normalizeData(fresh);
       state.realLoaded = true;
       retryBox.hidden = true;
-      if (first) render();
-      else {
+      if (first) {
+        render();
+        aResume();
+      } else {
         updateLive(state.data);
         syncHomeLiveCard(state.data);
         if (changed || !lake.querySelector('.ly-tow-board')) homeGallery.start(state.data);
@@ -1804,7 +2073,6 @@
     if (lightboxDialog.open) lightboxDialog.close();
     state.route = parseRoute();
     render();
-    window.scrollTo({top:0,behavior:'instant'});
     if (state.data) aResume();
   });
   window.addEventListener('scroll', syncTopbar, {passive:true});
