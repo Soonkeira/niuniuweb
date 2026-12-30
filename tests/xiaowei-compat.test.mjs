@@ -870,6 +870,214 @@ test('new-year 2027 splash & card triggers strictly at 2026-12-31 00:00:00 UTC+8
   assert.match(nyJs,/xwr-rabbit-awake/);
 });
 
+test('new-year 2027 letter shows bound Huya nickname while preserving unbound member and guest behavior',async()=>{
+  const nyJs=read('stars/xiaowei/new-year-2027.js');
+  const winListeners={};
+  const docListeners={};
+  let memberState={loaded:true,ok:true,logged_in:false,member:null};
+
+  const makeClassList=()=>{
+    const set=new Set();
+    return {
+      add:(...cls)=>cls.forEach(c=>set.add(c)),
+      remove:(...cls)=>cls.forEach(c=>set.delete(c)),
+      toggle:(c,force)=>{const on=force===undefined?!set.has(c):Boolean(force);if(on)set.add(c);else set.delete(c);return on;},
+      contains:(c)=>set.has(c),
+    };
+  };
+  const makeNode=(tag='div')=>{
+    const attrs=new Map();
+    const listeners={};
+    const node={
+      tagName:tag.toUpperCase(),
+      className:'',
+      classList:makeClassList(),
+      hidden:false,
+      disabled:false,
+      value:'',
+      innerHTML:'',
+      textContent:'',
+      dataset:{},
+      style:{setProperty(){},removeProperty(){}},
+      attrs,
+      setAttribute:(k,v)=>attrs.set(k,String(v)),
+      getAttribute:(k)=>attrs.get(k)??null,
+      removeAttribute:(k)=>attrs.delete(k),
+      hasAttribute:(k)=>attrs.has(k),
+      addEventListener:(t,fn)=>{(listeners[t]||=[]).push(fn);},
+      removeEventListener:(t,fn)=>{if(listeners[t])listeners[t]=listeners[t].filter(x=>x!==fn);},
+      dispatch:(t,ev={})=>{(listeners[t]||[]).forEach(fn=>fn(ev));},
+      insertAdjacentHTML(){},
+      append(){},
+      remove(){},
+      focus(){},
+      getBoundingClientRect:()=>({width:400,height:500}),
+      querySelector:()=>null,
+      querySelectorAll:()=>[],
+    };
+    return node;
+  };
+  const makeDialog=()=>{
+    const d=makeNode('dialog');
+    const els={
+      'input':makeNode('input'),
+      '.xwr-greeting':Object.assign(makeNode('div'),{hidden:true}),
+      '.xwr-greeting strong':makeNode('strong'),
+      '.xwr-to':makeNode('g'),
+      '.xwr-field-ink':makeNode('i'),
+      '.xwr-address':Object.assign(makeNode('label'),{hidden:true}),
+      '.xwr-loading':makeNode('div'),
+      '.xwr-listen':Object.assign(makeNode('button'),{disabled:true}),
+      '.xwr-silent':Object.assign(makeNode('button'),{disabled:true}),
+      '.xwr-replay':Object.assign(makeNode('button'),{hidden:true}),
+      '.xwr-enter':makeNode('button'),
+      '.xwr-save':makeNode('button'),
+      '.xwr-art':makeNode('div'),
+    };
+    els['.xwr-address'].querySelector=sel=>sel==='input'?els['input']:null;
+    d.open=false;
+    d.showModal=()=>{d.open=true;};
+    d.close=()=>{d.open=false;d.onclose?.({target:d});};
+    d.querySelector=sel=>els[sel]||null;
+    d.querySelectorAll=sel=>sel==='.xwr-listen,.xwr-silent'?[els['.xwr-listen'],els['.xwr-silent']]:[];
+    d._els=els;
+    return d;
+  };
+
+  let createdLink=null, entryBtn=null, activeDialog=null;
+  const shadowRoot={
+    append:(...items)=>{
+      for(const it of items){
+        if(it?.tagName==='LINK')createdLink=it;
+        if(it?.className==='xwr-newyear-entry')entryBtn=it;
+        if(it?.tagName==='DIALOG')activeDialog=it;
+      }
+    },
+    querySelector:()=>null,
+  };
+  const host={
+    dataset:{},
+    style:{setProperty(){}},
+    attachShadow:()=>shadowRoot,
+    remove(){},
+  };
+  const svgPath=()=>({
+    setAttribute(){},
+    getTotalLength:()=>24,
+    getPointAtLength:(pos)=>({x:pos,y:10}),
+  });
+  const win={
+    matchMedia:()=>({matches:true}),
+    NNMemberUI:{getState:()=>memberState,ready:async()=>memberState},
+    addEventListener:(t,fn)=>{(winListeners[t]||=[]).push(fn);},
+    removeEventListener:(t,fn)=>{if(winListeners[t])winListeners[t]=winListeners[t].filter(x=>x!==fn);},
+    requestIdleCallback:undefined,
+    cancelIdleCallback:undefined,
+  };
+  const doc={
+    hidden:false,
+    documentElement:{dataset:{theme:'light'}},
+    createElement:(tag)=>{
+      if(tag==='dialog')return makeDialog();
+      return makeNode(tag);
+    },
+    createElementNS:()=>svgPath(),
+    querySelector:()=>null,
+    addEventListener:(t,fn)=>{(docListeners[t]||=[]).push(fn);},
+    removeEventListener:(t,fn)=>{if(docListeners[t])docListeners[t]=docListeners[t].filter(x=>x!==fn);},
+  };
+  class FakeAudio{
+    pause(){}
+    load(){}
+    play(){return Promise.resolve();}
+    removeAttribute(){}
+  }
+  const modSrc=nyJs.replace(/export\s+function\s+mountNewYear/,'function mountNewYear')+'\nmountNewYear';
+  const mountNewYear=vm.runInNewContext(modSrc,{
+    window:win,
+    document:doc,
+    matchMedia:win.matchMedia,
+    Audio:FakeAudio,
+    fetch:async()=>({ok:true,json:async()=>({})}),
+    setTimeout:()=>1,
+    clearTimeout(){},
+    setInterval:()=>1,
+    clearInterval(){},
+    requestAnimationFrame:()=>1,
+    cancelAnimationFrame(){},
+    performance:{now:()=>0},
+    encodeURIComponent,
+    HTMLDialogElement:function(){},
+  });
+
+  const emitMember=(next)=>{
+    memberState=next;
+    for(const fn of winListeners['nn-member-change']||[])fn({detail:next});
+  };
+  const ctrl=mountNewYear(host,'testv',false);
+  createdLink.dispatch('load');
+
+  // 1) Guest: defaults to 豆奶 and keeps input box visible
+  entryBtn.dispatch('click');
+  assert.equal(activeDialog.open,true);
+  assert.equal(activeDialog._els['.xwr-greeting strong'].getAttribute('aria-label'),'豆奶');
+  assert.equal(activeDialog._els['.xwr-to'].getAttribute('aria-label'),'致 豆奶');
+  assert.equal(activeDialog._els['.xwr-address'].hidden,false);
+
+  // Guest manual input updates greeting live
+  activeDialog._els['input'].value='小西瓜';
+  activeDialog._els['input'].oninput();
+  assert.equal(activeDialog._els['.xwr-greeting strong'].getAttribute('aria-label'),'小西瓜');
+  assert.equal(activeDialog._els['.xwr-to'].getAttribute('aria-label'),'致 小西瓜');
+
+  // 2) Logged-in + Huya-bound: shows huya_nick (not numeric huya_uid) and hides input box
+  emitMember({
+    loaded:true,ok:true,logged_in:true,
+    member:{id:11,username:'xg_user',display_name:'西瓜账号',huya_uid:'123456789',huya_nick:'小西瓜'},
+  });
+  assert.equal(activeDialog._els['.xwr-greeting strong'].getAttribute('aria-label'),'小西瓜');
+  assert.equal(activeDialog._els['.xwr-to'].getAttribute('aria-label'),'致 小西瓜');
+  assert.equal(activeDialog._els['.xwr-address'].hidden,true);
+
+  // 3) Logged-in + Huya-bound with empty huya_nick: falls back to display_name before huya_uid
+  emitMember({
+    loaded:true,ok:true,logged_in:true,
+    member:{id:12,username:'xg_user2',display_name:'西瓜二号',huya_uid:'987654321',huya_nick:''},
+  });
+  assert.equal(activeDialog._els['.xwr-greeting strong'].getAttribute('aria-label'),'西瓜二号');
+  assert.equal(activeDialog._els['.xwr-to'].getAttribute('aria-label'),'致 西瓜二号');
+  assert.equal(activeDialog._els['.xwr-address'].hidden,true);
+
+  // 4) Logged-in + NOT bound to Huya: stays 豆奶 with visible empty input box
+  emitMember({
+    loaded:true,ok:true,logged_in:true,
+    member:{id:13,username:'unbound_u',display_name:'未绑水友',huya_uid:null,huya_nick:''},
+  });
+  assert.equal(activeDialog._els['.xwr-greeting strong'].getAttribute('aria-label'),'豆奶');
+  assert.equal(activeDialog._els['.xwr-to'].getAttribute('aria-label'),'致 豆奶');
+  assert.equal(activeDialog._els['.xwr-address'].hidden,false);
+  assert.equal(activeDialog._els['input'].value,'');
+
+  // 5) Logout back to guest: clears bound state and keeps input box visible
+  emitMember({loaded:true,ok:true,logged_in:false,member:null});
+  assert.equal(activeDialog._els['.xwr-greeting strong'].getAttribute('aria-label'),'豆奶');
+  assert.equal(activeDialog._els['.xwr-address'].hidden,false);
+
+  // 6) Close and reopen directly as an already logged-in + Huya-bound member
+  activeDialog.close();
+  memberState={
+    loaded:true,ok:true,logged_in:true,
+    member:{id:14,username:'reopen_u',display_name:'重开水友',huya_uid:'555666777',huya_nick:'唯唯豆奶'},
+  };
+  entryBtn.dispatch('click');
+  assert.equal(activeDialog.open,true);
+  assert.equal(activeDialog._els['.xwr-greeting strong'].getAttribute('aria-label'),'唯唯豆奶');
+  assert.equal(activeDialog._els['.xwr-to'].getAttribute('aria-label'),'致 唯唯豆奶');
+  assert.equal(activeDialog._els['.xwr-address'].hidden,true);
+
+  ctrl.destroy();
+});
+
 test('desktop pet showcase (#/pet), menu/home entry points, and web pet reminders stay cohesive and zero-external-script',async ()=>{
  const html=read('stars/xiaowei/index.html');
  const rsJs=read('stars/xiaowei/rabbit-stage.js');

@@ -443,17 +443,22 @@ function mountLetter(trigger, root, onClosed) {
     clearTimeout(waitId);
     const member = state?.ok !== false && state?.logged_in ? state.member : null;
     const next = member?.id ?? null;
-    const uid = cleanXmlText(member?.huya_uid).trim().slice(0,24);
-    const changed = account !== next || boundUid !== uid;
+    const isBound = Boolean(cleanXmlText(member?.huya_uid).trim());
+    const boundName = isBound
+      ? ([member?.huya_nick, member?.display_name, member?.username, member?.huya_uid]
+          .map(v => cleanXmlText(v).trim())
+          .find(Boolean) || '').slice(0,24)
+      : '';
+    const changed = account !== next || boundUid !== boundName;
     if (changed && dialog.classList.contains('reading')) {
       leave(true);
       return;
     }
     const input = dialog.querySelector('input');
-    if (uid || changed) input.value = uid;
+    if (boundName || changed) input.value = boundName;
     account = next;
-    boundUid = uid;
-    dialog.querySelector('.xwr-address').hidden = Boolean(uid);
+    boundUid = boundName;
+    dialog.querySelector('.xwr-address').hidden = Boolean(boundName);
     if (!input.value) dialog.querySelector('.xwr-address').classList.remove('filled');
     dialog.querySelector('.xwr-loading').hidden = true;
     dialog.querySelector('.xwr-greeting').hidden = false;
