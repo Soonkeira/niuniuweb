@@ -19,9 +19,40 @@ function md5Hex(input) {
   return crypto.createHash('md5').update(String(input)).digest('hex');
 }
 
+export const DEFAULT_LIVE_WALL_EXTRA_ROOMS = Object.freeze([
+  Object.freeze({
+    room_id: '152754',
+    name: '迷你世界之神丶丶',
+    category: 'CS2',
+    role: '同屏嘉宾',
+  }),
+]);
+
 export function parseRoomId(raw) {
   const s = String(raw ?? '').trim();
   return /^\d{1,16}$/.test(s) ? s : null;
+}
+
+export function parseExtraRoomsEnv(raw) {
+  const out = [];
+  const seen = new Set();
+  const s = String(raw ?? '').trim();
+  if (!s) return out;
+  for (const part of s.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const pieces = trimmed.split(':').map((x) => x.trim());
+    const roomId = parseRoomId(pieces[0]);
+    if (!roomId || seen.has(roomId)) continue;
+    seen.add(roomId);
+    out.push({
+      room_id: roomId,
+      name: (pieces[1] || `直播间 ${roomId}`).slice(0, 64),
+      category: (pieces[2] || '').slice(0, 48),
+      role: '同屏嘉宾',
+    });
+  }
+  return out;
 }
 
 export function normalizePolicy(raw) {
