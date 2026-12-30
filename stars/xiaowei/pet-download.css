@@ -61,6 +61,161 @@
   flex: none;
 }
 
+/* ===== MOBILE DESKTOP-ONLY BANNER & DOWNLOAD VALIDATION DIALOG ===== */
+.xwp-mobile-banner {
+  display: grid;
+  gap: 5px;
+  padding: 13px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--xwp-gold-soft) 0%, var(--xwp-accent-soft) 100%);
+  border: 1px solid var(--xwp-border-hi);
+  box-shadow: 0 10px 26px -16px rgba(72, 28, 54, 0.22);
+}
+
+.xwp-mobile-banner strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--xwp-ink);
+}
+
+.xwp-mobile-banner strong svg {
+  color: var(--xwp-accent);
+}
+
+.xwp-mobile-banner p {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.58;
+  color: var(--xwp-ink-2);
+}
+
+.xwp-mobile-dialog {
+  width: min(440px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
+  padding: 0;
+  border: 1px solid var(--xwp-border-hi);
+  border-radius: 22px;
+  background: var(--xwp-card);
+  color: var(--xwp-ink);
+  box-shadow: 0 24px 64px -18px rgba(24, 12, 22, 0.56);
+  overflow: hidden;
+}
+
+.xwp-mobile-dialog::backdrop {
+  background: rgba(16, 10, 22, 0.66);
+}
+
+/* Override global style.css `dialog button { position: fixed; top: 45%; font-size: 42px; padding: 1vw }` */
+.xwp-mobile-dialog button {
+  position: static;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  font-size: inherit;
+  padding: 0;
+}
+
+.xwp-mobile-dialog-box {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  text-align: left;
+}
+
+.xwp-mobile-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.xwp-mobile-dialog-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--xwp-accent-soft);
+  border: 1px solid var(--xwp-border-hi);
+  color: var(--xwp-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.xwp-mobile-dialog-badge svg {
+  width: 14px;
+  height: 14px;
+}
+
+.xwp-mobile-dialog button.xwp-mobile-dialog-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--xwp-border);
+  background: var(--xwp-soft);
+  color: var(--xwp-ink);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.xwp-mobile-dialog button.xwp-mobile-dialog-close svg {
+  width: 15px;
+  height: 15px;
+}
+
+.xwp-mobile-dialog-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--xwp-ink);
+}
+
+.xwp-mobile-dialog-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--xwp-ink-2);
+}
+
+.xwp-mobile-dialog-actions {
+  display: grid;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.xwp-mobile-dialog button.xwp-btn {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 13px;
+}
+
+.xwp-mobile-dialog a.xwp-btn {
+  width: 100%;
+  padding: 10px 16px;
+  font-size: 13px;
+}
+
+.xwp-mobile-dialog-force {
+  text-align: center;
+  font-size: 12px;
+  color: var(--xwp-muted);
+  padding: 4px 6px 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.xwp-mobile-dialog-force:hover {
+  color: var(--xwp-accent);
+  opacity: 1;
+}
+
 /* ===== HERO: EDITORIAL COPY + LIVE MINI DESKTOP STAGE ===== */
 .xwp-hero {
   position: relative;

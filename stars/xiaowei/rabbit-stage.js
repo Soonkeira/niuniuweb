@@ -62,6 +62,12 @@
     '拉一下右上怀表，可以看双面小唯',
   ];
 
+  const INTRO_FILM = {
+    video: 'intro-film-02832f425d32.mp4',
+    cover: 'intro-cover-e0132f4d6cfb.webp',
+    duration: '01:04',
+  };
+
   const SVG = {
     star: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z"/></svg>',
     flip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3m3 3-3 3M17 17H6l3 3m-3-3 3-3"/></svg>',
@@ -70,6 +76,7 @@
     watch: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17.5" r="9"/><path d="M16 12.5v5l3.5 2"/><path d="M12.5 5.4c-.8-2.2-2.6-2.4-2.8-.6-.2 1.5.8 3.2 2.2 4M19.5 5.4c.8-2.2 2.6-2.4 2.8-.6.2 1.5-.8 3.2-2.2 4"/></svg>',
     carrot: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 15.5 6.5a2.8 2.8 0 0 1 4 4L9 19a1.4 1.4 0 0 1-2-2Z"/><path d="M16 6V2.5M18 8h3.5"/></svg>',
     desktop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16.5V20"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor" stroke="none"/></svg>',
   };
 
   let mounted = false;
@@ -78,6 +85,9 @@
   let slideIdx = 0;
   let slideReqId = 0;
   let paused = false;
+  let introOpen = false;
+  let introVideoEl = null;
+  let pausedBeforeIntro = false;
   let autoTimer = 0;
   let flipTimer1 = 0;
   let flipTimer2 = 0;
@@ -241,7 +251,8 @@
 
               <div class="xwr-cta-row">
                 <button class="xwr-btn xwr-btn-primary" id="xwrFlipBtn" type="button">${SVG.flip}<span>${cfg.flipLabel}</span></button>
-                <a class="xwr-btn xwr-btn-pet" href="#/pet">${SVG.desktop}<span>下载桌面宠物</span></a>
+                <button class="xwr-btn xwr-btn-intro" id="xwrIntroBtn" type="button" data-open-intro>${SVG.play}<span>导览短片</span></button>
+                <a class="xwr-btn xwr-btn-pet" href="#/pet">${SVG.desktop}<span class="xwr-pet-label-pc">下载桌面宠物</span><span class="xwr-pet-label-mob">桌面宠物 · 仅电脑</span></a>
                 <a class="xwr-btn xwr-btn-ghost" href="#xwrBurrow">${SVG.down}<span id="xwrBurrowCta">${cfg.burrowCta}</span></a>
               </div>
             </div>
@@ -357,6 +368,32 @@
             </div>
 
             <div class="xwr-rooms">
+              <div class="xwr-room xwr-span-12 xwr-intro-banner" aria-label="小唯独立站 64 秒导览短片">
+                <button class="xwr-intro-poster" type="button" data-open-intro aria-label="播放 64 秒小唯独立站官方导览短片">
+                  <img src="${esc(asset(INTRO_FILM.cover))}" alt="小唯独立站导览短片封面" loading="lazy" decoding="async">
+                  <span class="xwr-intro-poster-vignette" aria-hidden="true"></span>
+                  <span class="xwr-intro-poster-play" aria-hidden="true">${SVG.play}</span>
+                  <span class="xwr-intro-poster-badge">${INTRO_FILM.duration} · 官方导览片</span>
+                </button>
+                <div class="xwr-intro-info">
+                  <div class="xwr-room-top">
+                    <span class="xwr-room-tag">0609 CINEMA · 站内导览片</span>
+                    <span class="xwr-intro-meta">64 秒 · 点开即播</span>
+                  </div>
+                  <h3 class="xwr-room-title">一分钟逛完小唯独立站</h3>
+                  <p class="xwr-room-desc">推开 0609 兔耳穹门，带你看遍白兔昼与黑兔夜双面剧场、69 款全息魔术小卡、软软桌面宠物、留声机声音工坊与 609 星海手写签名大秀。</p>
+                  <div class="xwr-chips">
+                    <span class="xwr-chip">昼夜双面剧场</span>
+                    <span class="xwr-chip">69 款全息小卡</span>
+                    <span class="xwr-chip">软软桌面宠物</span>
+                    <span class="xwr-chip">小唯尾镜寄语</span>
+                  </div>
+                  <div class="xwr-intro-actions">
+                    <button class="xwr-btn xwr-btn-primary xwr-intro-play-btn" type="button" data-open-intro>${SVG.play}<span>立即观看导览片</span></button>
+                  </div>
+                </div>
+              </div>
+
               <div class="xwr-room xwr-span-7">
                 <div class="xwr-room-top">
                   <span class="xwr-room-tag">ROOM 01 · GALLERY</span>
@@ -418,7 +455,7 @@
                 <div class="xwr-room-top">
                   <span class="xwr-room-tag">ROOM 04 · RUANRUAN &amp; CLUB</span>
                   <div class="xwr-quick-links">
-                    <a href="#/pet">下载桌宠 ↗</a>
+                    <a href="#/pet">电脑桌宠 ↗</a>
                     <a href="#/club">进豆奶小屋 →</a>
                   </div>
                 </div>
@@ -482,6 +519,20 @@
             </div>
           </div>
         </section>
+
+        <dialog class="xwr-intro-dialog" id="xwrIntroDialog" aria-labelledby="xwrIntroDialogTitle">
+          <div class="xwr-intro-shell">
+            <div class="xwr-intro-bar">
+              <div class="xwr-intro-bar-copy">
+                <small>GEMINI 0609 · INTRO FILM</small>
+                <strong id="xwrIntroDialogTitle">小唯独立站官方导览片</strong>
+              </div>
+              <button class="xwr-intro-close" id="xwrIntroClose" type="button" aria-label="关闭导览片">×</button>
+            </div>
+            <div class="xwr-intro-stage" id="xwrIntroStage"></div>
+            <p class="xwr-intro-foot">64 秒全站速览 · 粉丝共建 · 献给每一位豆奶</p>
+          </div>
+        </dialog>
       </div>
     `;
   }
@@ -1387,6 +1438,130 @@
     const onThemeChange = () => syncThemeUI();
     window.addEventListener('xw:themechange', onThemeChange);
     cleanups.push(() => window.removeEventListener('xw:themechange', onThemeChange));
+
+    // 导览短片观影灯箱：绝不自动弹窗、首屏 0 视频预载，仅用户主动点击时按需挂载流式播放
+    const introDialog = hostRoot.querySelector('#xwrIntroDialog');
+    const introStage = hostRoot.querySelector('#xwrIntroStage');
+    const introClose = hostRoot.querySelector('#xwrIntroClose');
+
+    const teardownIntroVideo = () => {
+      if (introVideoEl) {
+        try { introVideoEl.pause(); } catch {}
+        try {
+          introVideoEl.removeAttribute('src');
+          introVideoEl.querySelectorAll?.('source')?.forEach((s) => s.remove());
+          introVideoEl.load?.();
+        } catch {}
+        introVideoEl = null;
+      }
+      if (introStage) introStage.innerHTML = '';
+    };
+
+    const closeIntroFilm = () => {
+      if (!introOpen && !introVideoEl) return;
+      introOpen = false;
+      teardownIntroVideo();
+      if (introDialog) {
+        try {
+          if (introDialog.open && typeof introDialog.close === 'function') introDialog.close();
+          else introDialog.removeAttribute?.('open');
+        } catch {}
+      }
+      if (!pausedBeforeIntro && paused) {
+        paused = false;
+        const pBtn = hostRoot?.querySelector('#xwrPauseBtn');
+        if (pBtn) {
+          pBtn.textContent = 'Ⅱ';
+          pBtn.setAttribute('aria-label', '暂停轮播');
+        }
+        scheduleAuto();
+      }
+    };
+
+    const mountIntroPlayer = () => {
+      if (!introStage) return;
+      teardownIntroVideo();
+      const video = document.createElement('video');
+      video.className = 'xwr-intro-video';
+      video.controls = true;
+      video.playsInline = true;
+      video.setAttribute('playsinline', '');
+      video.setAttribute('webkit-playsinline', '');
+      video.preload = 'metadata';
+      video.poster = asset(INTRO_FILM.cover);
+      const source = document.createElement('source');
+      source.src = asset(INTRO_FILM.video);
+      source.type = 'video/mp4';
+      video.appendChild(source);
+      video.addEventListener('error', () => {
+        if (!introStage || introVideoEl !== video) return;
+        teardownIntroVideo();
+        introStage.innerHTML = '<div class="xwr-intro-error"><p>导览短片暂时加载失败，请检查网络后重试。</p><button class="xwr-btn xwr-btn-primary" type="button" data-retry-intro>重试播放</button></div>';
+        introStage.querySelector('[data-retry-intro]')?.addEventListener('click', mountIntroPlayer, { once: true });
+      });
+      introStage.appendChild(video);
+      introVideoEl = video;
+      const playPromise = video.play?.();
+      if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(() => {});
+    };
+
+    const openIntroFilm = () => {
+      if (!introDialog || !introStage) return;
+      pausedBeforeIntro = paused;
+      if (!paused) {
+        paused = true;
+        clearTimeout(autoTimer);
+        autoTimer = 0;
+        const pBtn = hostRoot?.querySelector('#xwrPauseBtn');
+        if (pBtn) {
+          pBtn.textContent = '▶';
+          pBtn.setAttribute('aria-label', '继续轮播');
+        }
+      }
+      introOpen = true;
+      try {
+        if (typeof introDialog.showModal === 'function') {
+          if (!introDialog.open) introDialog.showModal();
+        } else {
+          introDialog.setAttribute?.('open', '');
+        }
+      } catch {
+        introDialog.setAttribute?.('open', '');
+      }
+      mountIntroPlayer();
+    };
+
+    hostRoot.querySelectorAll('[data-open-intro]').forEach((btn) => {
+      btn.addEventListener('click', openIntroFilm);
+      cleanups.push(() => btn.removeEventListener('click', openIntroFilm));
+    });
+    if (introClose) {
+      introClose.addEventListener('click', closeIntroFilm);
+      cleanups.push(() => introClose.removeEventListener('click', closeIntroFilm));
+    }
+    if (introDialog) {
+      const onDialogClose = () => closeIntroFilm();
+      const onDialogBackdrop = (e) => { if (e.target === introDialog) closeIntroFilm(); };
+      introDialog.addEventListener('close', onDialogClose);
+      introDialog.addEventListener('click', onDialogBackdrop);
+      cleanups.push(() => {
+        introDialog.removeEventListener('close', onDialogClose);
+        introDialog.removeEventListener('click', onDialogBackdrop);
+      });
+    }
+    const onIntroVisibility = () => {
+      if (document.hidden && introVideoEl) {
+        try { introVideoEl.pause(); } catch {}
+      }
+    };
+    const onIntroPageHide = () => closeIntroFilm();
+    document.addEventListener('visibilitychange', onIntroVisibility);
+    window.addEventListener('pagehide', onIntroPageHide);
+    cleanups.push(() => {
+      document.removeEventListener('visibilitychange', onIntroVisibility);
+      window.removeEventListener('pagehide', onIntroPageHide);
+      closeIntroFilm();
+    });
 
     initStars();
     initMeadow(appCtx);

@@ -870,7 +870,7 @@ test('new-year 2027 splash & card triggers strictly at 2026-12-31 00:00:00 UTC+8
   assert.match(nyJs,/xwr-rabbit-awake/);
 });
 
-test('desktop pet showcase (#/pet), menu/home entry points, and web pet reminders stay cohesive and zero-external-script',()=>{
+test('desktop pet showcase (#/pet), menu/home entry points, and web pet reminders stay cohesive and zero-external-script',async ()=>{
  const html=read('stars/xiaowei/index.html');
  const rsJs=read('stars/xiaowei/rabbit-stage.js');
  const rsCss=read('stars/xiaowei/rabbit-stage.css');
@@ -886,9 +886,11 @@ test('desktop pet showcase (#/pet), menu/home entry points, and web pet reminder
  assert.match(app,/desktop:'pet',download:'pet','pet-download':'pet'/);
  assert.match(rsCss,/\.xwr-header-nav a\[href="#\/pet"\]/);
 
- // 2) Home hero CTA & Room 04 Ruanruan desktop pet entry points
+ // 2) Home hero CTA & Room 04 Ruanruan desktop pet entry points (with mobile desktop-only label)
  assert.match(rsJs,/class="xwr-btn xwr-btn-pet" href="#\/pet"/);
+ assert.match(rsJs,/class="xwr-pet-label-mob">桌面宠物 · 仅电脑</);
  assert.match(rsJs,/class="xwr-chip xwr-chip-pet" href="#\/pet"/);
+ assert.match(rsCss,/\.xwr-pet-label-mob\s*\{\s*display:\s*none;\s*\}/);
 
  // 3) Web pet (#petMenu, #club petLaunch) and cozy-home reminders navigate parent shell to #/pet
  assert.match(legacyApp,/id="petDesktopLink"/);
@@ -897,7 +899,7 @@ test('desktop pet showcase (#/pet), menu/home entry points, and web pet reminder
  assert.match(cozyJs,/data-open-pet/);
  assert.match(cozyJs,/parent\.postMessage\(\{type:'xiaowei:navigate',route:'pet'\},location\.origin\)/);
 
- // 4) Permanent Lanzou Cloud folder URL, code 0609, all 4 packages, zero external scripts/rAF
+ // 4) Permanent Lanzou Cloud folder URL, code 0609, all 4 packages, zero external scripts/rAF, mobile dialog CSS guards
  assert.match(petJs,/https:\/\/wwaxl\.lanzouc\.com\/b01jtsfssf/);
  assert.match(petJs,/LANZOU_CODE\s*=\s*'0609'/);
  assert.match(petJs,/macOS-AppleSilicon\.dmg/);
@@ -907,5 +909,219 @@ test('desktop pet showcase (#/pet), menu/home entry points, and web pet reminder
  assert.doesNotMatch(petJs,/v\d+\.\d+\.\d+/);
  assert.doesNotMatch(rsJs,/桌面版\s*v\d+/);
  assert.doesNotMatch(petJs,/requestAnimationFrame|cdn\.|unpkg\.com|jsdelivr/);
+ assert.doesNotMatch(petJs,/<aside\b/i,'avoid bare <aside> hidden by global body:not(.home) aside rule');
  assert.doesNotMatch(petCss,/--xw-ink\s*:/);
+ const petBackdrop=petCss.match(/\.xwp-mobile-dialog::backdrop\s*\{[^}]*\}/);
+ assert.ok(petBackdrop,'mobile dialog backdrop rule present');
+ assert.doesNotMatch(petBackdrop[0],/backdrop-filter/);
+ assert.match(petCss,/\.xwp-mobile-dialog\s+button\s*\{[^}]*position:\s*static/);
+
+ // 5) Runtime mobile vs desktop detection & download button validation (incl. iPadOS touch UA)
+ const runPetMount=({ua,platform='',maxTouchPoints=0})=>{
+   let copied='';
+   const toasts=[];
+   let clickHandler=null;
+   const dialog={open:false,showModal(){this.open=true;},close(){this.open=false;}};
+   const dialogTitle={textContent:''};
+   const dialogDesc={textContent:''};
+   const host={
+     innerHTML:'',
+     querySelector(sel){
+       if(sel==='#xwpMobileDialog')return this.innerHTML.includes('id="xwpMobileDialog"')?dialog:null;
+       if(sel==='#xwpMobileDialogTitle')return dialogTitle;
+       if(sel==='#xwpMobileDialogDesc')return dialogDesc;
+       return null;
+     },
+     querySelectorAll(){return [];},
+     addEventListener(t,fn){if(t==='click')clickHandler=fn;},
+     removeEventListener(){clickHandler=null;},
+     replaceChildren(){this.innerHTML='';},
+   };
+   const sandbox={
+     window:{},
+     location:{origin:'https://nncm.top',pathname:'/star/xiaowei'},
+     navigator:{userAgent:ua,platform,maxTouchPoints,clipboard:{writeText:async(t)=>{copied=String(t);}}},
+     document:{
+       head:{append(){}},
+       querySelector:()=>({}),
+       createElement:()=>({rel:'',dataset:{},href:''}),
+     },
+     setTimeout:()=>0,
+     clearTimeout(){},
+   };
+   const modSrc=petJs.replace(/export\s+function\s+mountPetDownload/,'function mountPetDownload')+'\nmountPetDownload';
+   const mountFn=vm.runInNewContext(modSrc,sandbox);
+   const handle=mountFn(host,'testv',{toast:(m)=>toasts.push(m)});
+   return {host,dialog,dialogTitle,dialogDesc,toasts,getCopied:()=>copied,click:(ev)=>clickHandler?.(ev),destroy:()=>handle.destroy()};
+ };
+
+ // Mobile iPhone: shows banner, hides false Windows highlight, swaps hero CTA, intercepts card download with dialog
+ {
+   const m=runPetMount({ua:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148'});
+   assert.match(m.host.innerHTML,/class="xwp-mobile-banner"/);
+   assert.match(m.host.innerHTML,/id="xwpMobileDialog"/);
+   assert.doesNotMatch(m.host.innerHTML,/is-recommended/);
+   let prevented=false;
+   const openEl={dataset:{xwpPkg:'macOS · Apple Silicon',xwpFmt:'.dmg'}};
+   m.click({
+     target:{closest:(sel)=>sel==='[data-xwp-open]'?openEl:null},
+     preventDefault(){prevented=true;},
+   });
+   assert.equal(prevented,true,'mobile intercepts direct Lanzou card click');
+   assert.equal(m.dialog.open,true,'mobile opens desktop-only confirmation dialog');
+   assert.match(m.dialogTitle.textContent,/macOS · Apple Silicon/);
+   assert.match(m.dialogDesc.textContent,/\.dmg/);
+
+   // Clicking copy-link inside dialog copies shareable PC URL + code and closes dialog
+   m.click({
+     target:{closest:(sel)=>sel==='[data-xwp-copy-link]'?{}:null},
+     preventDefault(){},
+   });
+   await new Promise((r)=>setTimeout(r,5));
+   assert.equal(m.dialog.open,false);
+   assert.match(m.getCopied(),/https:\/\/nncm\.top\/star\/xiaowei#\/pet/);
+   assert.match(m.getCopied(),/0609/);
+   m.destroy();
+ }
+
+ // iPadOS desktop-mode UA (Macintosh + maxTouchPoints=5) is also detected as mobile
+ {
+   const ipad=runPetMount({ua:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',platform:'MacIntel',maxTouchPoints:5});
+   assert.match(ipad.host.innerHTML,/class="xwp-mobile-banner"/);
+   assert.doesNotMatch(ipad.host.innerHTML,/is-recommended/);
+   ipad.destroy();
+ }
+
+ // Desktop Windows: no mobile banner/dialog, keeps recommended highlight and direct Lanzou click
+ {
+   const pc=runPetMount({ua:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',platform:'Win32',maxTouchPoints:0});
+   assert.doesNotMatch(pc.host.innerHTML,/class="xwp-mobile-banner"/);
+   assert.doesNotMatch(pc.host.innerHTML,/id="xwpMobileDialog"/);
+   assert.match(pc.host.innerHTML,/is-recommended/);
+   let prevented=false;
+   pc.click({
+     target:{closest:(sel)=>sel==='[data-xwp-open]'?{dataset:{}}:null},
+     preventDefault(){prevented=true;},
+   });
+   assert.equal(prevented,false,'desktop allows direct Lanzou download link');
+   pc.destroy();
+ }
+});
+
+test('homepage intro video has dual non-auto-popup entries, hashed lightweight assets, and on-demand playback teardown',()=>{
+ const rsJs=read('stars/xiaowei/rabbit-stage.js');
+ const rsCss=read('stars/xiaowei/rabbit-stage.css');
+
+ // 1) Hashed MP4 & WebP cover assets exist and stay within 2C4G budget
+ const mVid=rsJs.match(/video:\s*'(intro-film-[0-9a-f]{12}\.mp4)'/);
+ const mCov=rsJs.match(/cover:\s*'(intro-cover-[0-9a-f]{12}\.webp)'/);
+ assert.ok(mVid && mCov,'content-hashed intro film and cover referenced');
+ const vidStat=fs.statSync(new URL('../stars/xiaowei/assets/'+mVid[1],import.meta.url));
+ const covStat=fs.statSync(new URL('../stars/xiaowei/assets/'+mCov[1],import.meta.url));
+ assert.ok(vidStat.size>0 && vidStat.size<=6*1024*1024,'intro MP4 within 6MB on-demand streaming cap: '+vidStat.size);
+ assert.ok(covStat.size>0 && covStat.size<=250*1024,'intro WebP cover within 250KB cap: '+covStat.size);
+
+ // 2) No backdrop-filter on dialog::backdrop, and dialog button overrides global style.css fixed positioning
+ const backdropRule=rsCss.match(/\.xwr-intro-dialog::backdrop\s*\{[^}]*\}/);
+ assert.ok(backdropRule,'dialog backdrop rule present');
+ assert.doesNotMatch(backdropRule[0],/backdrop-filter/);
+ assert.match(rsCss,/\.xwr-intro-dialog\s+button\s*\{[^}]*position:\s*static/);
+
+ // 3) Runtime mount check: zero auto-popup, zero initial <video>, click mounts metadata-only player, hidden pauses, unmount tears down
+ const escFn=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const docListeners={};
+ const winListeners={};
+ let createdVideo=null;
+ const makeEl=(tag)=>{
+   const attrs={};
+   const listeners={};
+   const children=[];
+   const el={
+     tagName:tag.toUpperCase(),
+     className:'',
+     children,
+     open:false,
+     paused:false,
+     loadCount:0,
+     playCount:0,
+     pauseCount:0,
+     innerHTML:'',
+     setAttribute(k,v){attrs[k]=String(v);if(k==='open')this.open=true;},
+     removeAttribute(k){delete attrs[k];if(k==='open')this.open=false;},
+     getAttribute(k){return attrs[k]??null;},
+     appendChild(c){children.push(c);return c;},
+     addEventListener(t,fn){(listeners[t]||=[]).push(fn);},
+     removeEventListener(t,fn){if(listeners[t])listeners[t]=listeners[t].filter(x=>x!==fn);},
+     dispatch(t,ev={}){(listeners[t]||[]).forEach(fn=>fn(ev));},
+     querySelectorAll(sel){return sel==='source'?children.filter(c=>c.tagName==='SOURCE'):[];},
+     querySelector(){return null;},
+     remove(){},
+     showModal(){this.open=true;},
+     close(){this.open=false;this.dispatch('close');},
+     play(){this.playCount++;this.paused=false;return Promise.resolve();},
+     pause(){this.pauseCount++;this.paused=true;},
+     load(){this.loadCount++;},
+   };
+   if(tag==='video')createdVideo=el;
+   return el;
+ };
+ const rsDoc={
+   hidden:false,
+   createElement:makeEl,
+   addEventListener:(t,fn)=>{(docListeners[t]||=[]).push(fn);},
+   removeEventListener:(t,fn)=>{if(docListeners[t])docListeners[t]=docListeners[t].filter(x=>x!==fn);},
+ };
+ const rsWin={
+   innerWidth:1440,innerHeight:900,devicePixelRatio:1,
+   matchMedia:()=>({matches:true}),
+   XiaoweiTheme:{getResolved:()=>'light',setPref(){}},
+   addEventListener:(t,fn)=>{(winListeners[t]||=[]).push(fn);},
+   removeEventListener:(t,fn)=>{if(winListeners[t])winListeners[t]=winListeners[t].filter(x=>x!==fn);},
+   requestAnimationFrame:()=>1,cancelAnimationFrame(){},
+ };
+ vm.runInNewContext(rsJs,{
+   window:rsWin,document:rsDoc,localStorage:{getItem:()=>null},
+   setTimeout:()=>0,clearTimeout(){},
+   requestAnimationFrame:()=>1,cancelAnimationFrame(){},
+   Image:class{},
+ });
+ const stage=rsWin.XiaoweiRabbitStage;
+ const baseCtx={data:{clips:[],notes:[]},library:{},esc:escFn,safe:u=>u,renderCover:()=>'',toast(){},openLightbox(){},member:{logged_in:false,member:null},memberName:'水友'};
+ const html=stage.renderHome(baseCtx);
+
+ assert.match(html,/id="xwrIntroBtn"[^>]*data-open-intro/);
+ assert.match(html,/class="xwr-room xwr-span-12 xwr-intro-banner"/);
+ assert.match(html,new RegExp(mCov[1].replace('.','\\.')));
+ assert.doesNotMatch(html,/<video\b/i,'no <video> preloaded in initial homepage HTML');
+
+ const dialogEl=makeEl('dialog');
+ const stageEl=makeEl('div');
+ const closeEl=makeEl('button');
+ const heroBtn=makeEl('button');
+ const bannerBtn=makeEl('button');
+ const mockRoot={
+   querySelector:sel=>({'#xwrIntroDialog':dialogEl,'#xwrIntroStage':stageEl,'#xwrIntroClose':closeEl}[sel]||null),
+   querySelectorAll:sel=>sel==='[data-open-intro]'?[heroBtn,bannerBtn]:[],
+ };
+ stage.mount(mockRoot,baseCtx);
+ assert.equal(dialogEl.open,false,'does not auto-open intro dialog on mount');
+ assert.equal(createdVideo,null,'does not create video element before user click');
+
+ // User clicks entry -> opens dialog, mounts on-demand metadata video, starts play
+ heroBtn.dispatch('click');
+ assert.equal(dialogEl.open,true,'opens intro dialog on user click');
+ assert.ok(createdVideo,'creates video on click');
+ assert.equal(createdVideo.preload,'metadata');
+ assert.equal(createdVideo.playCount,1);
+ assert.match(createdVideo.children[0].src,new RegExp(mVid[1].replace('.','\\.')));
+
+ // Tab hidden -> pauses video cleanly
+ rsDoc.hidden=true;
+ (docListeners.visibilitychange||[]).forEach(fn=>fn());
+ assert.equal(createdVideo.pauseCount,1,'pauses video when document becomes hidden');
+
+ // Unmount -> closes dialog and unloads video decoder
+ stage.unmount();
+ assert.equal(dialogEl.open,false,'closes dialog on unmount');
+ assert.ok(createdVideo.loadCount>=1,'unloads media source on teardown');
 });

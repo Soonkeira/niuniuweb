@@ -32,6 +32,10 @@ const SVG = {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.7 3 8.4 7 9.5 4-1.1 7-4.8 7-9.5V6l-7-3Z"/><path d="m9.2 12.2 2 2 3.8-4.2"/></svg>',
   check:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  monitor:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2.2"/><path d="M8.5 20h7M12 16.5V20"/></svg>',
+  close:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
 const FORMS = {
@@ -160,12 +164,14 @@ const FEATURES = [
 function detectPlatform() {
   const ua = String(navigator.userAgent || '').toLowerCase();
   const plat = String(navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
-  const isMobile = /iphone|ipad|ipod|android|mobile/.test(ua);
+  const maxTouch = Number(navigator.maxTouchPoints || 0);
+  const isIpadDesktopUa = (plat.includes('mac') || ua.includes('macintosh')) && maxTouch > 1;
+  const isMobile = /iphone|ipad|ipod|android|mobile|harmonyos|webos|blackberry/.test(ua) || isIpadDesktopUa;
   if (isMobile) {
     return {
       kind: 'mobile',
-      recId: 'win-setup',
-      label: '当前为手机/平板访问，建议在电脑端打开本页，或先复制提取码 0609 保存链接',
+      recId: null,
+      label: '当前为手机 / 平板访问：软软桌面宠物仅支持 macOS 与 Windows 电脑安装，建议复制链接发到电脑下载，或先去豆奶小屋玩网页版软软',
     };
   }
   if (plat.includes('win') || ua.includes('windows')) {
@@ -187,6 +193,11 @@ function detectPlatform() {
     recId: 'win-setup',
     label: '支持 macOS（M 芯片 / Intel 老款）与 Windows 10/11 64 位电脑',
   };
+}
+
+function buildPcShareText() {
+  const pageUrl = `${location.origin}${location.pathname}#/pet`;
+  return `软软桌面宠物（macOS / Windows 电脑版）\n介绍与下载页：${pageUrl}\n蓝奏云直链：${LANZOU_FOLDER_URL}（提取码：${LANZOU_CODE}）`;
 }
 
 function ensureStylesheet(cssVersion) {
@@ -235,12 +246,21 @@ export function mountPetDownload(host, cssVersion, ctx = {}) {
 
   const esc = (v) =>
     String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const isMobile = detected.kind === 'mobile';
 
   host.innerHTML = `
-    <div class="xwp-page">
+    <div class="xwp-page"${isMobile ? ' data-device="mobile"' : ''}>
+      ${
+        isMobile
+          ? `<div class="xwp-mobile-banner" role="note" aria-label="电脑端使用提醒">
+              <strong>${SVG.monitor}<span>提示：软软桌面宠物仅支持电脑安装</span></strong>
+              <p>安装包为 macOS（.dmg）与 Windows（.exe / .zip），手机和平板无法直接安装运行。请复制下方链接发给电脑打开，或先去豆奶小屋玩网页版软软。</p>
+            </div>`
+          : ''
+      }
       <div class="xwp-hero">
         <div class="xwp-hero-copy">
-          <span class="xwp-eyebrow">GEMINI 0609 · DESKTOP PET <span class="xwp-eyebrow-ver">最新版</span></span>
+          <span class="xwp-eyebrow">GEMINI 0609 · DESKTOP PET <span class="xwp-eyebrow-ver">仅限电脑端</span></span>
           <p class="xwp-script" aria-hidden="true">Ruanruan</p>
           <h1 class="xwp-title">把软软请到你的电脑桌面</h1>
           <p class="xwp-lead">
@@ -252,15 +272,24 @@ export function mountPetDownload(host, cssVersion, ctx = {}) {
             <span class="xwp-meta-pill"><strong>macOS &amp; Win</strong> 免登录高速下载</span>
           </div>
           <div class="xwp-cta-group">
-            <a class="xwp-btn xwp-btn-primary" href="${LANZOU_FOLDER_URL}" target="_blank" rel="noopener noreferrer" data-xwp-open>
-              ${SVG.download}<span>复制提取码 ${LANZOU_CODE} 并去下载 ↗</span>
-            </a>
-            <button type="button" class="xwp-btn xwp-btn-code" data-xwp-copy>
-              ${SVG.copy}<span>提取码</span><span class="xwp-code-badge">${LANZOU_CODE}</span>
-            </button>
+            ${
+              isMobile
+                ? `<button type="button" class="xwp-btn xwp-btn-primary" data-xwp-copy-link>
+                    ${SVG.copy}<span>复制电脑下载链接与提取码 ${LANZOU_CODE}</span>
+                  </button>
+                  <a class="xwp-btn xwp-btn-code" href="#/club">
+                    <span>先玩网页版软软 →</span>
+                  </a>`
+                : `<a class="xwp-btn xwp-btn-primary" href="${LANZOU_FOLDER_URL}" target="_blank" rel="noopener noreferrer" data-xwp-open>
+                    ${SVG.download}<span>复制提取码 ${LANZOU_CODE} 并去下载 ↗</span>
+                  </a>
+                  <button type="button" class="xwp-btn xwp-btn-code" data-xwp-copy>
+                    ${SVG.copy}<span>提取码</span><span class="xwp-code-badge">${LANZOU_CODE}</span>
+                  </button>`
+            }
           </div>
           <p class="xwp-detect-note">
-            ${SVG.check}<span>${esc(detected.label)}</span>
+            ${isMobile ? SVG.monitor : SVG.check}<span>${esc(detected.label)}</span>
           </p>
         </div>
 
@@ -338,8 +367,8 @@ export function mountPetDownload(host, cssVersion, ctx = {}) {
               </div>
               <div class="xwp-dl-foot">
                 <span class="xwp-dl-hint">${esc(pkg.hint)}</span>
-                <a class="xwp-dl-link" href="${LANZOU_FOLDER_URL}" target="_blank" rel="noopener noreferrer" data-xwp-open>
-                  去蓝奏云下载 ↗
+                <a class="xwp-dl-link" href="${LANZOU_FOLDER_URL}" target="_blank" rel="noopener noreferrer" data-xwp-open data-xwp-pkg="${esc(pkg.name)}" data-xwp-fmt="${esc(pkg.format)}">
+                  ${isMobile ? '电脑安装包 ↗' : '去蓝奏云下载 ↗'}
                 </a>
               </div>
             </article>`;
@@ -409,6 +438,34 @@ export function mountPetDownload(host, cssVersion, ctx = {}) {
           <a href="#/home">返回双面剧场首页</a>
         </div>
       </div>
+
+      ${
+        isMobile
+          ? `<dialog class="xwp-mobile-dialog" id="xwpMobileDialog" aria-labelledby="xwpMobileDialogTitle">
+              <div class="xwp-mobile-dialog-box">
+                <div class="xwp-mobile-dialog-head">
+                  <span class="xwp-mobile-dialog-badge">${SVG.monitor}<span>仅支持电脑安装</span></span>
+                  <button type="button" class="xwp-mobile-dialog-close" id="xwpMobileDialogClose" aria-label="关闭提示">${SVG.close}</button>
+                </div>
+                <h3 class="xwp-mobile-dialog-title" id="xwpMobileDialogTitle">当前是手机 / 平板设备</h3>
+                <p class="xwp-mobile-dialog-desc" id="xwpMobileDialogDesc">
+                  软软桌面宠物为电脑端安装包，手机下载后无法安装运行。推荐一键复制下载页与提取码 0609 发给自己电脑打开，或先去豆奶小屋玩网页版软软。
+                </p>
+                <div class="xwp-mobile-dialog-actions">
+                  <button type="button" class="xwp-btn xwp-btn-primary" data-xwp-copy-link>
+                    ${SVG.copy}<span>复制电脑下载链接与提取码 ${LANZOU_CODE}</span>
+                  </button>
+                  <a class="xwp-btn xwp-btn-code" href="#/club" data-xwp-close-dialog>
+                    <span>先去玩网页版软软 →</span>
+                  </a>
+                  <a class="xwp-mobile-dialog-force" href="${LANZOU_FOLDER_URL}" target="_blank" rel="noopener noreferrer" data-xwp-open-force>
+                    我需要手机转存，仍要打开蓝奏云 ↗
+                  </a>
+                </div>
+              </div>
+            </dialog>`
+          : ''
+      }
     </div>
   `;
 
@@ -420,6 +477,30 @@ export function mountPetDownload(host, cssVersion, ctx = {}) {
   const guardBtn = host.querySelector('#xwpGuardBtn');
   const guardLabel = host.querySelector('#xwpGuardLabel');
   const mockLabel = host.querySelector('#xwpMockLabel');
+  const mobileDialog = host.querySelector('#xwpMobileDialog');
+  const mobileDialogTitle = host.querySelector('#xwpMobileDialogTitle');
+  const mobileDialogDesc = host.querySelector('#xwpMobileDialogDesc');
+
+  function openMobileDialog(pkgName, pkgFmt) {
+    if (!mobileDialog) return;
+    if (mobileDialogTitle) {
+      mobileDialogTitle.textContent = pkgName ? `仅限电脑安装 · ${pkgName}` : '当前是手机 / 平板设备';
+    }
+    if (mobileDialogDesc) {
+      const fmtText = pkgFmt ? `（${pkgFmt}）` : '';
+      mobileDialogDesc.textContent = `该安装包为电脑端程序${fmtText}，手机 / 平板下载后无法安装运行。建议一键复制下载链接与提取码 ${LANZOU_CODE} 发给电脑打开，或先去豆奶小屋玩网页版软软。`;
+    }
+    if (!mobileDialog.open) {
+      if (typeof mobileDialog.showModal === 'function') mobileDialog.showModal();
+      else mobileDialog.setAttribute('open', '');
+    }
+  }
+
+  function closeMobileDialog() {
+    if (!mobileDialog || !mobileDialog.open) return;
+    if (typeof mobileDialog.close === 'function') mobileDialog.close();
+    else mobileDialog.removeAttribute('open');
+  }
 
   function setForm(nextForm) {
     if (!FORMS[nextForm]) return;
@@ -477,14 +558,41 @@ export function mountPetDownload(host, cssVersion, ctx = {}) {
   if (guardLabel) guardLabel.textContent = '置顶陪伴中 · 模拟全屏';
 
   const onClick = async (e) => {
+    if (e.target === mobileDialog || e.target.closest('#xwpMobileDialogClose')) {
+      closeMobileDialog();
+      return;
+    }
+    if (e.target.closest('[data-xwp-close-dialog]')) {
+      closeMobileDialog();
+      return;
+    }
+    const copyLinkBtn = e.target.closest('[data-xwp-copy-link]');
+    if (copyLinkBtn) {
+      const ok = await copyCodeToClipboard(buildPcShareText());
+      closeMobileDialog();
+      toast(ok ? `已复制电脑下载链接与提取码 ${LANZOU_CODE}，发到电脑打开即可` : `请保存提取码 ${LANZOU_CODE} 并在电脑端打开本页`);
+      return;
+    }
     const copyBtn = e.target.closest('[data-xwp-copy]');
     if (copyBtn) {
       const ok = await copyCodeToClipboard(LANZOU_CODE);
       toast(ok ? `已复制提取码 ${LANZOU_CODE}（小唯生日）` : `提取码：${LANZOU_CODE}`);
       return;
     }
+    const forceOpen = e.target.closest('[data-xwp-open-force]');
+    if (forceOpen) {
+      closeMobileDialog();
+      const ok = await copyCodeToClipboard(LANZOU_CODE);
+      toast(ok ? `已复制提取码 ${LANZOU_CODE}，正在打开蓝奏云（仅支持电脑安装）` : `正在打开蓝奏云（提取码 ${LANZOU_CODE}，仅支持电脑安装）`);
+      return;
+    }
     const openLink = e.target.closest('[data-xwp-open]');
     if (openLink) {
+      if (isMobile) {
+        e.preventDefault();
+        openMobileDialog(openLink.dataset.xwpPkg || '', openLink.dataset.xwpFmt || '');
+        return;
+      }
       const ok = await copyCodeToClipboard(LANZOU_CODE);
       toast(ok ? `已复制提取码 ${LANZOU_CODE}，正在打开蓝奏云…` : `正在打开蓝奏云（提取码 ${LANZOU_CODE}）`);
       return;
@@ -518,6 +626,7 @@ export function mountPetDownload(host, cssVersion, ctx = {}) {
       destroyed = true;
       clearTimeout(popTimer);
       clearTimeout(fxTimer);
+      closeMobileDialog();
       host.removeEventListener('click', onClick);
       host.replaceChildren();
     },
