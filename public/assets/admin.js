@@ -478,6 +478,7 @@
       meme: '梗百科',
       clip: '名场面切片',
       gallery: (it.kind === 'sticker' ? '表情包' : (it.kind === 'fanart' ? '粉丝二创' : '写真/壁纸')),
+      wish: '祈愿树心愿',
     };
     var galleryHash = it.kind === 'sticker'
       ? (it.star_slug === 'huashengmi' ? '#/stickers' : (it.star_slug === 'liyuxuan' ? '#/gallery?tab=stickers' : '#/clips'))
@@ -489,7 +490,7 @@
     var thumbHtml = thumbUrl ? '<img class="a-thumb" src="' + esc(thumbUrl) + '" alt="" loading="lazy" decoding="async">' : '';
 
     var author = '@' + esc(it.nick || it.author_nick || '水友');
-    var chips = '<span class="a-chip is-hot">' + esc(starNameOf(it.star_slug)) + '</span>' +
+    var chips = '<span class="a-chip is-hot">' + esc(it.star_slug === 'cosmos' ? '四时祈愿树' : starNameOf(it.star_slug)) + '</span>' +
       '<span class="a-chip">' + esc(typeLabels[t] || t) + '</span>';
     if (it.star_slug === 'huashengmi') {
       if (t === 'wall') {
@@ -515,6 +516,10 @@
     var bodyHtml = '';
     if (t === 'wall') {
       bodyHtml = '<div class="a-item-txt">' + esc(it.content) + '</div>';
+    } else if (t === 'wish') {
+      var wishCode = 'QY-' + (it.year || '') + '-' + (it.serial || '');
+      bodyHtml = '<div class="a-item-txt"><b>' + esc(wishCode) + '</b> · ' + esc(it.message) + '</div>' +
+        '<div class="a-item-sub">' + (Number(it.member_verified) === 1 ? '虎牙认证水友' : (it.member_id ? '登录会员' : '游客')) + ' · 头像模式：' + (it.avatar_mode === 'huya' ? '虎牙头像' : ('纸片 #' + ((Number(it.icon_idx) || 0) + 1))) + '</div>';
     } else if (t === 'meme') {
       bodyHtml = '<div class="a-item-txt"><b>' + esc(it.term) + '</b>：' + esc(it.meaning) + '</div>' +
         (it.example ? '<div class="a-item-sub">例句：' + esc(it.example) + '</div>' : '');
@@ -549,7 +554,11 @@
         var kind = t === 'gallery' && it.kind === 'sticker' ? 'sticker' : t;
         anchor += '?new=' + encodeURIComponent(kind) + '&id=' + it.id;
       }
-      acts += '<a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(it.star_slug) + anchor + '" target="_blank" rel="noopener noreferrer">前台 ↗</a>';
+      if (t === 'wish') {
+        acts += '<a class="a-btn a-btn-soft a-btn-sm" href="/wish-tree?year=' + encodeURIComponent(it.year || '') + '&code=' + encodeURIComponent(it.serial || '') + '" target="_blank" rel="noopener noreferrer">前台 ↗</a>';
+      } else {
+        acts += '<a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(it.star_slug) + anchor + '" target="_blank" rel="noopener noreferrer">前台 ↗</a>';
+      }
       if (t === 'clip') {
         acts += '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="clip|' + it.id + '|' + (it.featured ? 'unfeature' : 'feature') + '">' + (it.featured ? '取消精选' : '设精选') + '</button>';
       } else if (t === 'wall') {
@@ -730,6 +739,7 @@
             ['wall', '留言', cnt.wall],
             ['gallery', '图片', cnt.gallery],
             ['meme', '梗百科', cnt.meme],
+            ['wish', '祈愿树', cnt.wish],
           ].map(function (x) {
             return '<button type="button" class="a-subtab' + (C.type === x[0] ? ' is-on' : '') + '" data-ctype="' + x[0] + '">' + x[1] + ' (' + (x[2] || 0) + ')</button>';
           }).join('') +

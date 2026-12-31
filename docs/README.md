@@ -8,7 +8,7 @@
 
 | 能力 | 现状 | 改动前先看 |
 | --- | --- | --- |
-| 首页、分站与导航 | 8 个分站共享同一域名与后端。首页、`/data`、`/live-wall`、`/wallet`、`/exam` 与后台互通导航、共用 `nn-home-theme` 昼夜偏好、统一 inline SVG 图标并同步展示全站顶部公告栏 | [星图、主播专区、全家福、放映厅与建造者](../README.md#首页星图与主播专区)、[同屏直播](live-wall.md)、[分站清单](../stars/README.md)、[分站待修清单](STAR-TECH-DEBT.md)、[开发流程](DEVELOPMENT.md) |
+| 首页、分站与导航 | 8 个分站共享同一域名与后端。首页、`/data`、`/live-wall`、`/wish-tree`、`/wallet`、`/exam` 与后台互通导航、共用 `nn-home-theme` 昼夜偏好、统一 inline SVG 图标并同步展示全站顶部公告栏 | [星图、主播专区、全家福、放映厅与建造者](../README.md#首页星图与主播专区)、[同屏直播](live-wall.md)、[分站清单](../stars/README.md)、[分站待修清单](STAR-TECH-DEBT.md)、[开发流程](DEVELOPMENT.md) |
 | 登录、虎牙绑定、隐私 | 会员会话全站共用，`NNMemberUI` 展示居民编号、主星与装扮并提供个人账本/钱包/考试及管理员入口；后台管理员使用独立权限和会话 | [公共接口](API.md)、[前端会员组件](../public/assets/member-ui.js) |
 | 了了分站 | 四主题、写真与公开历史复用总站账号、投稿和审核 | [接口契约](API.md#了了分站) |
 | 投稿与管理 | 留言、梗、切片和图片走同一套投稿防线和后台治理；切片使用独立分级限流与定点 UP 主白名单同步 | [投稿接入](API.md)、[后台与定点采集指南](ADMIN-GUIDE.md)、[后台脚本](../public/assets/admin.js) |

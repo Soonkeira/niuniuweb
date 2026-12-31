@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f2eb">
+<title>四时祈愿树 · 牛牛宇宙</title>
+<meta name="description" content="牛牛宇宙四时祈愿树：四季流转的 3D 立体祈愿庭院，支持水友与会员挂上年度心愿牌、访友互动并珍藏共同记忆。">
+<link rel="icon" type="image/png" href="/assets/logo.png?v=__V_LOGO__">
+<link rel="apple-touch-icon" href="/assets/logo.png?v=__V_LOGO__">
+<link rel="preload" as="image" href="/assets/wish-tree-sky.webp?v=__V_WISH_SKY__">
+<link rel="preload" as="image" href="/assets/wish-tree-avatars.webp?v=__V_WISH_AVATARS__">
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem('nn-home-theme');
+    var bj = new Date(Date.now() + 8 * 3600000);
+    var h = bj.getUTCHours();
+    if (t === 'dark' || (!t && (h < 5 || h >= 20))) document.documentElement.classList.add('night');
+    var qs = new URLSearchParams(location.search);
+    var y = Number(qs.get('year')) || bj.getUTCFullYear();
+    var tr = Math.max(1, Number(qs.get('tree')) || 1);
+    window.__WISH_PREFETCH_KEY__ = y + ':' + tr;
+    window.__WISH_PREFETCH__ = fetch('/api/wish-tree?year=' + encodeURIComponent(y) + '&tree=' + encodeURIComponent(tr), {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="/assets/cosmos.css?v=__V_COSMOS_CSS__">
+<link rel="stylesheet" href="/assets/wish-tree.css?v=__V_WISH_TREE_CSS__">
+<style>#bg{background-image:url("/assets/wish-tree-sky.webp?v=__V_WISH_SKY__")}</style>
+</head>
+<body class="wt-body" data-phase="1" data-mode="all">
+
+<div id="bg" aria-hidden="true"></div>
+<div id="tint" aria-hidden="true"></div>
+<div id="moon" hidden aria-hidden="true"></div>
+<img id="atlas" hidden src="/assets/wish-tree-avatars.webp?v=__V_WISH_AVATARS__" alt="">
+<canvas id="tree" aria-label="四时祈愿树 3D 庭院，上下拖动浏览高度、左右环绕、双指或滚轮缩放" tabindex="0"></canvas>
+<div id="loading" role="status">正在展开四时画卷…</div>
+
+<div class="wt-chrome-top" id="wtChromeTop">
+  <header class="wt-topbar" id="wtTopbar">
+    <div class="wt-topbar-left">
+      <a class="wt-brand" href="/" aria-label="返回牛牛宇宙首页">
+        <img src="/assets/logo.png?v=__V_LOGO__" alt="" width="24" height="24">
+        <span class="wt-brand-main">牛牛宇宙</span>
+        <span class="wt-brand-sep" aria-hidden="true">/</span>
+        <strong class="wt-brand-sub">四时祈愿树</strong>
+      </a>
+      <nav class="wt-nav" aria-label="主站导航">
+        <a href="/">星图</a>
+        <a href="/data">数据中心</a>
+        <a href="/live-wall">同屏直播</a>
+        <a href="/wallet">牛币</a>
+        <a href="/exam">考试</a>
+      </nav>
+    </div>
+    <div id="memberNavSlot" class="tb-member-slot wt-member-slot"></div>
+  </header>
+  <div id="siteNoticeBar" class="site-notice-bar wt-notice-bar" data-auto-notice="1" role="region" aria-label="全站公告" hidden></div>
+</div>
+
+<div class="wt-title-card" id="wtTitleCard">
+  <div class="seal" aria-hidden="true">牛牛<br>宇宙</div>
+  <div>
+    <h1>四时祈愿树</h1>
+    <small id="subtitle">正在读取年度心愿…</small>
+  </div>
+</div>
+
+<div class="glass wt-tools" id="tools">
+  <select aria-label="季节" id="season">
+    <option>春 · 新叶</option>
+    <option>夏 · 浓荫</option>
+    <option>秋 · 金叶</option>
+    <option>冬 · 初雪</option>
+  </select>
+  <i></i>
+  <select id="time" aria-label="时段">
+    <option>清晨</option>
+    <option selected>白昼</option>
+    <option>黄昏</option>
+    <option>月夜</option>
+  </select>
+  <i></i>
+  <select id="fest" aria-label="节日">
+    <option>平日</option>
+    <option>春节</option>
+    <option>中秋</option>
+  </select>
+</div>
+
+<form id="lookup" class="glass wt-lookup">
+  <input id="code" type="search" aria-label="心愿编号" placeholder="心愿编号" maxlength="16" required autocomplete="off">
+  <i></i>
+  <button type="submit">定位</button>
+</form>
+
+<div class="glass wt-year" id="growth">
+  <select id="year" aria-label="年度"></select>
+  <i id="treeSep" hidden></i>
+  <select id="treeNo" aria-label="树号" hidden></select>
+</div>
+
+<div id="steps" class="glass wt-steps" hidden>
+  <button type="button" id="up" title="上一层" aria-label="上一层">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+  </button>
+  <span id="level"></span>
+  <button type="button" id="down" title="下一层" aria-label="下一层">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+  </button>
+</div>
+
+<div id="views" class="glass wt-views">
+  <button type="button" id="plus" title="放大" aria-label="放大">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>
+  </button>
+  <button type="button" id="minus" title="缩小" aria-label="缩小">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>
+  </button>
+  <button type="button" id="tilt" title="切换到俯仰" aria-label="俯仰模式" aria-pressed="false">俯仰</button>
+  <button type="button" id="spin" aria-label="自动旋转" title="自动旋转" aria-pressed="false">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.7-4.2"/><path d="M16 3.5v3.2h-3.2"/></svg>
+  </button>
+  <button type="button" id="reset" title="回到原位" aria-label="回到原位">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.8L10 4l6.5 5.8"/><path d="M5.5 8.5V16h9V8.5"/></svg>
+  </button>
+  <button type="button" id="quiet" title="隐藏界面" aria-label="隐藏界面" aria-pressed="false">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 7.5V2.5h5M12.5 2.5h5v5M17.5 12.5v5h-5M7.5 17.5h-5v-5"/><circle cx="10" cy="10" r="2.3"/></svg>
+  </button>
+</div>
+
+<div id="resident" class="glass wt-resident" hidden>
+  <button type="button" id="prev" aria-label="上一位">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
+  </button>
+  <b id="who" aria-live="polite"></b>
+  <button type="button" id="next" aria-label="下一位">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>
+  </button>
+  <i></i>
+  <button type="button" id="backyard">看庭院</button>
+</div>
+
+<div id="tip" class="wt-tip"></div>
+
+<footer class="wt-footer">
+  <nav class="glass" aria-label="视角切换">
+    <button type="button" data-view="all">全景</button>
+    <button type="button" data-view="branch">枝头</button>
+    <button type="button" data-view="yard">树下</button>
+    <i></i>
+    <button type="button" id="friends">访友</button>
+  </nav>
+  <nav class="glass" aria-label="心愿操作">
+    <button type="button" id="meet">随便逛逛</button>
+    <i></i>
+    <button type="button" id="mine">找我的愿</button>
+    <button type="button" id="hang" class="cta">挂个心愿</button>
+  </nav>
+</footer>
+
+<div id="ceremony" hidden>
+  <span role="status">心愿升起</span>
+  <button type="button" id="skip">跳过</button>
+</div>
+
+<dialog id="card" class="wt-dialog">
+  <button type="button" class="close" title="关闭" aria-label="关闭">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+  </button>
+  <canvas id="portrait" width="256" height="256"></canvas>
+  <div id="cardBadges" class="wt-badges"></div>
+  <h2></h2>
+  <p></p>
+  <b id="author"></b>
+  <small id="number"></small>
+  <div class="wt-dialog-actions">
+    <button type="button" id="replay" hidden>重播</button>
+    <button type="button" id="rewrite" hidden>修改</button>
+    <button type="button" class="cta" id="again">再遇一愿</button>
+    <button type="button" class="closeCard">返回</button>
+  </div>
+</dialog>
+
+<dialog id="edit" class="wt-dialog">
+  <button type="button" class="close" title="关闭" aria-label="关闭">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+  </button>
+  <form>
+    <h2>挂个心愿</h2>
+    <div id="composeIdentity" class="wt-id-banner" role="status"></div>
+    <div id="huyaChoiceWrap" class="wt-huya-choice" hidden>
+      <button type="button" id="huyaChoiceBtn" aria-pressed="false">
+        <canvas id="huyaPreviewCanvas" width="128" height="128"></canvas>
+        <span><b>使用我的虎牙头像</b><em>默认带认证金边 · 点下方可改选手绘纸片</em></span>
+      </button>
+    </div>
+    <div id="picker" aria-label="选择手绘纸片"></div>
+    <select id="kind" aria-label="祝愿"></select>
+    <input id="nick" maxlength="12" placeholder="署名，默认匿名">
+    <textarea id="message" maxlength="60" rows="2" placeholder="留一句话（60字以内），也可以只选祝愿"></textarea>
+    <div id="composeErr" class="wt-err" role="alert" hidden></div>
+    <small id="composeHint" class="wt-hint"></small>
+    <button type="submit" id="submitWishBtn" class="cta wt-submit">系上红绳</button>
+  </form>
+</dialog>
+
+<script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
+<script defer src="/assets/wish-tree.js?v=__V_WISH_TREE_JS__"></script>
+</body>
+</html>

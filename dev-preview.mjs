@@ -20,6 +20,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { starterGuides } from './liaoliao-guides.mjs';
 import { createLiveWallService } from './live-wall.mjs';
+import { getBeijingYear, normalizeWishYear, normalizeWishCode, projectOfficialWishes, WISH_TREE_CAPACITY } from './wish-tree.mjs';
 
 const PREVIEW_LIVE_WALL_ROSTER = [
   { room_id: '10188', slug: 'dank1ng', name: 'DANK1NG', badge_name: '黑心大老板', category: 'CS2', role: '黑心大老板', accent_color: '#C8963E', is_core: 1 },
@@ -52,6 +53,38 @@ const API_CACHE_DIR = path.join(CACHE_ROOT, 'api');
 const API_TTL_MS = Math.max(0, Number(process.env.PREVIEW_API_TTL ?? 30) * 1000);
 const AVATAR_TTL_MS = 24 * 3600 * 1000;
 const OFFLINE_MODE = process.env.PREVIEW_OFFLINE === '1' || process.env.PREVIEW_OFFLINE === 'true';
+const MOCK_ROLE = String(process.env.PREVIEW_MOCK_ROLE || '').trim().toLowerCase(); // '' | 'huya' | 'member'
+let mockLoggedOut = false;
+let mockWishSeq = 100;
+let mockWish = null;
+
+function getMockMember() {
+  if (mockLoggedOut || (MOCK_ROLE !== 'huya' && MOCK_ROLE !== 'member')) return null;
+  if (MOCK_ROLE === 'huya') {
+    return {
+      id: 42,
+      username: 'preview_huya',
+      display_name: '苏弟头号水友',
+      huya_uid: '888888',
+      huya_nick: '苏弟头号水友',
+      huya_avatar: '/api/wish-tree/me-avatar',
+      resident_no: 'NN-000042',
+      home_star_slug: 'sudi',
+      cosmetics: [],
+    };
+  }
+  return {
+    id: 128,
+    username: 'preview_member',
+    display_name: '牛牛小居民',
+    huya_uid: '',
+    huya_nick: '',
+    huya_avatar: '',
+    resident_no: 'NN-000128',
+    home_star_slug: 'liaoliao',
+    cosmetics: [],
+  };
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -409,6 +442,128 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 本地预览模拟登录态（仅通过 PREVIEW_MOCK_ROLE=huya|member 显式开启，绝不影响生产）
+  if (MOCK_ROLE === 'huya' || MOCK_ROLE === 'member') {
+    if (p === '/api/member/me') {
+      const m = getMockMember();
+      res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'private, no-store' });
+      res.end(JSON.stringify({
+        ok: true,
+        logged_in: Boolean(m),
+        member: m,
+        is_admin: false,
+        is_super_admin: false,
+      }));
+      return;
+    }
+    if (p === '/api/member/logout' && req.method === 'POST') {
+      mockLoggedOut = true;
+      res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'private, no-store' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (p === '/api/wish-tree/me-avatar' || /^\/api\/wish-tree\/avatar\/\d+$/.test(p)) {
+      const logoPath = path.join(PUBLIC_DIR, 'assets', 'logo.png');
+      const buf = fs.readFileSync(logoPath);
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': buf.length, 'Cache-Control': 'no-store' });
+      res.end(req.method === 'HEAD' ? undefined : buf);
+      return;
+    }
+    if (p === '/api/wish-tree/wish' && req.method === 'POST') {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      let body = {};
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch {}
+      const m = getMockMember();
+      const year = getBeijingYear();
+      const titles = ['万事胜意', '平安喜乐', '心想事成', '山海相逢', '所愿皆成', '一切顺利', '岁岁常安', '好事发生'];
+      const titleIdx = Math.max(0, Math.min(titles.length - 1, Number(body.title_idx) || 0));
+      const iconIdx = Math.max(0, Math.min(35, Number(body.icon_idx) || 0));
+      const isHuya = Boolean(m && m.huya_uid);
+      const avatarMode = isHuya && body.avatar_mode === 'huya' ? 'huya' : 'preset';
+      const now = Date.now();
+      const id = mockWish ? mockWish.id : ++mockWishSeq;
+      mockWish = {
+        id,
+        year,
+        serial: '0010',
+        code: `QY-${year}-0010`,
+        slot_index: 9,
+        tree_no: 1,
+        local_slot: 9,
+        title_idx: titleIdx,
+        title: titles[titleIdx],
+        icon_idx: iconIdx,
+        avatar_mode: avatarMode,
+        avatar_url: avatarMode === 'huya' ? `/api/wish-tree/avatar/${id}?v=${now}` : '',
+        nick: isHuya ? m.huya_nick : (String(body.nick || '').trim().slice(0, 12) || (m ? m.display_name : '匿名水友')),
+        message: String(body.message || '').trim().slice(0, 60) || titles[titleIdx],
+        tier: isHuya ? 'huya' : m ? 'member' : 'guest',
+        member_verified: isHuya ? 1 : 0,
+        resident_no: m ? m.resident_no : '',
+        home_star: isHuya ? { slug: 'sudi', name: 'Karsamzing苏弟', accent_color: '#FF6A1A' } : null,
+        is_official: false,
+        created_at: mockWish ? mockWish.created_at : now,
+        updated_at: now,
+      };
+      res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'private, no-store' });
+      res.end(JSON.stringify({ ok: true, created: true, wish: mockWish }));
+      return;
+    }
+  }
+
+  if (p === '/api/wish-tree') {
+    const year = normalizeWishYear(u.searchParams.get('year')) || getBeijingYear();
+    const curYear = getBeijingYear();
+    const official = projectOfficialWishes(year);
+    const m = getMockMember();
+    const hasMock = Boolean(mockWish && mockWish.year === year);
+    const wishes = hasMock ? [...official, mockWish] : official;
+    const isHuya = Boolean(m && m.huya_uid);
+    const body = JSON.stringify({
+      ok: true,
+      year,
+      current_year: curYear,
+      years: [curYear],
+      tree_no: 1,
+      tree_count: 1,
+      tree_capacity: WISH_TREE_CAPACITY,
+      official_count: official.length,
+      year_real_count: hasMock ? 1 : 0,
+      year_total_count: wishes.length,
+      real_count: hasMock ? 1 : 0,
+      total_count: wishes.length,
+      wishes,
+      me: hasMock ? mockWish : null,
+      viewer: m ? {
+        logged_in: true,
+        huya_bound: isHuya,
+        has_huya_avatar: isHuya,
+        huya_nick: m.huya_nick || '',
+        display_name: m.display_name || '',
+        resident_no: m.resident_no || '',
+        me_avatar_url: isHuya ? '/api/wish-tree/me-avatar?v=preview' : '',
+      } : { logged_in: false, huya_bound: false, has_huya_avatar: false, huya_nick: '', display_name: '', resident_no: '', me_avatar_url: '' },
+    });
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+    return;
+  }
+
+  if (p === '/api/wish-tree/lookup') {
+    const year = normalizeWishYear(u.searchParams.get('year')) || getBeijingYear();
+    const parsed = normalizeWishCode(u.searchParams.get('code'));
+    const official = parsed ? projectOfficialWishes(parsed.year || year).find((w) => w.serial === parsed.serial) : null;
+    if (!official) {
+      res.writeHead(404, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: '暂时找不到这个心愿编号' }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, wish: official }));
+    return;
+  }
+
   if (p.startsWith('/api/') || p.startsWith('/uploads/')) {
     await proxyUpstream(req, res, p, p + u.search);
     return;
@@ -437,6 +592,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/wallet' || p === '/wallet/') {
     sendLocalFile(res, path.join(PUBLIC_DIR, 'wallet.html'), true);
+    return;
+  }
+  if (p === '/wish-tree' || p === '/wish-tree/') {
+    sendLocalFile(res, path.join(PUBLIC_DIR, 'wish-tree.html'), true);
     return;
   }
   if (p === '/exam' || p === '/exam/') {

@@ -84,11 +84,18 @@ body.hp-lock { overflow: hidden; }
 .hp-ico { width: 16px; height: 16px; flex: none; display: inline-block; }
 .hp-livewall-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px;
-  border-radius: 999px; border: 1px solid rgba(180, 70, 8, .28); background: var(--accent-soft);
-  font-size: 13px; font-weight: 650; color: var(--accent); white-space: nowrap;
+  border-radius: 999px; border: 1px solid rgba(8, 135, 86, .34); background: #eafaf2;
+  font-size: 13px; font-weight: 650; color: #066a44; white-space: nowrap;
   transition: background .2s, color .2s, border-color .2s, box-shadow .2s, transform .2s var(--hp-e-spring);
 }
-.hp-livewall-btn:hover { background: var(--cta-bg); color: #fff; border-color: transparent; box-shadow: 0 6px 16px -8px rgba(180, 70, 8, .48); transform: translateY(-1px); }
+.hp-livewall-btn .hp-ico { color: #088756; }
+.hp-live-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex: none;
+  background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, .24);
+}
+.hp-livewall-btn:hover { background: #08774b; color: #fff; border-color: transparent; box-shadow: 0 6px 16px -8px rgba(8, 119, 75, .52); transform: translateY(-1px); }
+.hp-livewall-btn:hover .hp-ico { color: #fff; }
+.hp-livewall-btn:hover .hp-live-dot { background: #86efac; box-shadow: 0 0 0 3px rgba(134, 239, 172, .28); }
 .hp-menu-wrap { position: relative; }
 .hp-center-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px;
@@ -152,21 +159,19 @@ body.hp-lock { overflow: hidden; }
 
 /* 个人中心（包裹 member-ui 的登录/头像按钮） */
 .hp-pc {
-  display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px 0 10px;
-  border-radius: 999px; border: 1px solid rgba(20, 20, 25, .12); background: #fff;
-  position: relative; color: var(--ink); transition: border-color .2s, box-shadow .2s;
+  display: flex; align-items: center; gap: 4px; height: 36px; padding: 0;
+  border-radius: 999px; border: 0; background: transparent;
+  position: relative; color: var(--ink);
 }
-.hp-pc:hover { border-color: rgba(20, 20, 25, .22); box-shadow: 0 6px 14px -10px rgba(20, 20, 25, .4); }
-.hp-pc-ico { width: 15px; height: 15px; color: #6f6f77; }
-.hp-pc-label { font-size: 12.5px; font-weight: 650; color: #3d3d44; white-space: nowrap; }
 .hp-pc #memberNavSlot { display: flex; align-items: center; position: relative; }
 .topbar .hp-pc .nnm-trigger {
-  height: 28px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent;
-  color: var(--accent); font-size: 12px; font-weight: 650; box-shadow: none; white-space: nowrap;
+  height: 36px; padding: 0 13px; border: 1px solid rgba(20, 20, 25, .12); border-radius: 999px; background: #fff;
+  color: var(--ink); font-size: 13px; font-weight: 650; box-shadow: none; white-space: nowrap;
+  transition: border-color .2s, background .2s, box-shadow .2s;
 }
-.topbar .hp-pc .nnm-trigger:hover { background: #fff1e6; border: 0; }
+.topbar .hp-pc .nnm-trigger:hover { border-color: rgba(180, 70, 8, .35); background: #fff; box-shadow: 0 6px 14px -10px rgba(20, 20, 25, .35); }
 .topbar .hp-pc .nnm-trigger.is-logged { color: var(--ink); }
-.topbar .hp-pc .nnm-name { max-width: 66px; }
+.topbar .hp-pc .nnm-name { max-width: 78px; }
 .topbar .hp-pc .nnm-menu { right: 0; top: calc(100% + 10px); border-radius: 16px; box-shadow: 0 24px 54px -18px rgba(15, 23, 42, .3); }
 .topbar .hp-pc .nnm-frame { width: 24px; height: 24px; }
 .topbar .hp-pc .nnm-frame i { width: 18px; height: 18px; }
@@ -1248,8 +1253,11 @@ a.arch-planet:hover { transform: translateY(-2px); box-shadow: 0 7px 14px -7px c
 .night :is(.hp-link.is-on,.hp-link:hover) { color:white; }
 .night .hp-panel-item.is-feature { background:#342b30; }
 .night .hp-panel-item.is-feature b { color:#ffb27e; }
-.night .hp-livewall-btn { background:#342b30; color:#ffb27e; border-color:rgba(255,178,126,.34); }
-.night .hp-livewall-btn:hover { background:#bd510f; color:#fff; border-color:transparent; }
+.night .hp-livewall-btn { background:rgba(16,185,129,.16); color:#8ef4cb; border-color:rgba(52,211,153,.44); }
+.night .hp-livewall-btn .hp-ico { color:#5ce6b2; }
+.night .hp-live-dot { background:#34d399; box-shadow:0 0 0 3px rgba(52,211,153,.24); }
+.night .hp-livewall-btn:hover { border-color:rgba(110,231,183,.72); background:#0d8a59; color:#fff; }
+.night .hp-livewall-btn:hover .hp-ico { color:#fff; }
 .night :is(.pulse-band,.cinema-bento,.builders-bento,.claim-bento,.architect-card) { background:#152541; border-color:#abc7ee2b; box-shadow:inset 0 1px #ffffff19; }
 .night .btn-cta { background:#bd510f; color:white; }
 .night .star-note { --ink:#1d1d1f; --ink-2:#555463; color:var(--ink); }
@@ -1878,8 +1886,8 @@ html:not(.night) .stage-festival-chip {
 
 /* ---------- 跨页闭环：夜间顶栏会员按钮/公告条对比度修复 + 主星标识 ---------- */
 .night .topbar .hp-pc {
-  background: rgba(24, 38, 64, .78);
-  border-color: rgba(168, 202, 255, .2);
+  background: transparent;
+  border-color: transparent;
 }
 .night .topbar .hp-pc .nnm-trigger {
   background: rgba(34, 54, 88, .92);

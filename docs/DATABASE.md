@@ -12,7 +12,7 @@
 | 管理与审计 | `admin_users`、`admin_sessions`、`audit_logs`、`banned_ips`、`hidden_uids` | 与会员权限分离，检查站点授权、封禁及隐私策略 |
 | 了了收藏（候选） | `liaoliao_favorites` | 会员关联站内写真键或公开图库作品，见[收藏与索引迁移](changes/2026-12-28-liaoliao-c-plus.md) |
 | 主播与投稿 | `star_profiles`、`wall_notes`、`memes`、`clips`、`gallery_items`、`bili_blocked`、`bili_watch_ups`、`daily_songs` | 使用站点标识和已有状态机制，公共查询必须遵守审核结果；`bili_watch_ups` 仅由总站长配置定点 B 站 UP 主白名单，`clips.up_mid` 标记定点采集来源 |
-| 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots`、`xiaowei_saves` | 分清会员、站点、周期及重复提交的业务键 |
+| 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots`、`xiaowei_saves`、`wish_tree_entries` | 分清会员、站点、周期及重复提交的业务键；`wish_tree_entries` 按 `(year, actor_key)` 唯一保存四时祈愿树年度心愿并接入 `/admin` 治理 |
 | 鲤鱼炫鱼塘天气 | `liyuxuan_weather_consents` | 仅记录开启同步的会员编号，关闭时删除，注销会员时级联删除 |
 | 了了小课堂 | `liaoliao_guides`、`liaoliao_guide_editors` | 既有例外，建表与权限逻辑见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)，新功能不要照搬请求期建表 |
 | 钱包与考试 | `member_wallets`、`member_wallet_transactions`、`member_cosmetics`、`member_exam_attempts`、`exam_question_reports` | 余额、流水与奖励需要一致的事务和防重语义；`exam_question_reports` 保存登录会员提交的考题纠错反馈，仅总站长可查看与标记处理，随会员注销级联清理 |
@@ -50,3 +50,4 @@
 | [2026-12-27 每日晚报永久记忆快照表与切片索引](changes/2026-12-27-daily-digest-snapshots.md) | 新增 `daily_digest_snapshots` 表保存已封口自然日完整晚报快照，并在 `clips` 上新增 `idx_clips_approved_effective_ts` 部分函数索引 | 拟议（`feat/daily-memory-snapshots`） |
 | [2026-12-27 居民身份证主星字段与考试纪念勋章扩展](changes/2026-12-27-resident-identity.md) | `member_users` 新增兼容列 `home_star_slug TEXT NOT NULL DEFAULT ''`，复用 `member_cosmetics` 承载 5 枚考试解锁纪念勋章 | 拟议（`feat/resident-identity-card`） |
 | [2026-12-27 考题纠错反馈表](changes/2026-12-27-exam-question-reports.md) | 新增 `exam_question_reports` 表与 2 个轻量索引，承接 `/exam` 复盘纠错与 `/admin` 总站长处理 | 拟议（本地 `main` 待部署） |
+| [2027-01-01 四时祈愿树业务表](changes/2027-01-01-wish-tree.md) | 新增 `wish_tree_entries` 表与 4 个轻量索引，承接 `/wish-tree` 千愿成林多树分片、跨树直达与 `/admin` 审核治理 | 拟议（`feat/wish-tree`） |

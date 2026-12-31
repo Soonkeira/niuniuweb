@@ -5162,6 +5162,19 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/wish-tree' || pathname === '/wish-tree/') {
+      sendHtmlPage(req, res, 'wish-tree.html', {
+        __V_COSMOS_CSS__: 'cosmos.css',
+        __V_WISH_TREE_CSS__: 'wish-tree.css',
+        __V_WISH_TREE_JS__: 'wish-tree.js',
+        __V_MEMBER_UI_JS__: 'member-ui.js',
+        __V_WISH_SKY__: 'wish-tree-sky.webp',
+        __V_WISH_AVATARS__: 'wish-tree-avatars.webp',
+        __V_LOGO__: 'logo.png',
+      });
+      return;
+    }
+
     if (pathname === '/wallet' || pathname === '/wallet/') {
       sendHtmlPage(req, res, 'wallet.html', {
         __V_COSMOS_CSS__: 'cosmos.css',

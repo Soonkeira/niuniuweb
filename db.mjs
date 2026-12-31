@@ -994,10 +994,38 @@ export async function initPgSchema(db, opts = {}) {
       UNIQUE (gallery_id, member_id)
     );
   `);
+  const wtDdlLock = "SELECT pg_advisory_xact_lock(hashtext('nncm:wish-tree:ddl'), hashtext(current_schema())); ";
+  await db.pool.query(`${wtDdlLock}
+    CREATE TABLE IF NOT EXISTS wish_tree_entries (
+      id BIGSERIAL PRIMARY KEY,
+      year INTEGER NOT NULL,
+      actor_key TEXT NOT NULL,
+      star_slug TEXT NOT NULL DEFAULT 'cosmos',
+      serial TEXT NOT NULL,
+      slot_index INTEGER NOT NULL,
+      title_idx SMALLINT NOT NULL DEFAULT 0,
+      icon_idx SMALLINT NOT NULL DEFAULT 0,
+      avatar_mode TEXT NOT NULL DEFAULT 'preset',
+      nick TEXT NOT NULL DEFAULT '匿名水友',
+      message TEXT NOT NULL,
+      member_id BIGINT REFERENCES member_users(id) ON DELETE SET NULL,
+      member_verified SMALLINT NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'approved',
+      ip_hash TEXT NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      UNIQUE (year, actor_key),
+      UNIQUE (year, serial)
+    );
+  `);
   const llIndexes = [
     ['idx_ll_gallery_history', "CREATE INDEX IF NOT EXISTS idx_ll_gallery_history ON gallery_items(star_slug, created_at DESC, id DESC) WHERE status = 'approved' AND kind IN ('wallpaper', 'fanart', 'sticker')"],
     ['idx_ll_notes_history', "CREATE INDEX IF NOT EXISTS idx_ll_notes_history ON wall_notes(star_slug, pinned DESC, created_at DESC, id DESC) WHERE status = 'approved'"],
     ['idx_ll_memes_history', "CREATE INDEX IF NOT EXISTS idx_ll_memes_history ON memes(star_slug, id DESC) WHERE status = 'approved'"],
+    ['idx_wish_tree_year_status', "CREATE INDEX IF NOT EXISTS idx_wish_tree_year_status ON wish_tree_entries(year, status, created_at ASC, id ASC)"],
+    ['idx_wish_tree_year_slot', "CREATE INDEX IF NOT EXISTS idx_wish_tree_year_slot ON wish_tree_entries(year, status, slot_index ASC)"],
+    ['idx_wish_tree_status_created', "CREATE INDEX IF NOT EXISTS idx_wish_tree_status_created ON wish_tree_entries(status, created_at DESC, id DESC)"],
+    ['idx_wish_tree_member_year', "CREATE INDEX IF NOT EXISTS idx_wish_tree_member_year ON wish_tree_entries(member_id, year) WHERE member_id IS NOT NULL"],
     ...['wall_notes', 'memes', 'clips', 'gallery_items'].map(table => [
       'idx_' + table + '_pending',
       "CREATE INDEX IF NOT EXISTS idx_" + table + "_pending ON " + table + "(star_slug, created_at DESC, id DESC) WHERE status = 'pending'",

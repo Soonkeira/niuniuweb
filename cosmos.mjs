@@ -20,6 +20,14 @@ import { readXiaoweiSave, actOnXiaoweiSave } from './xiaowei-save.mjs';
 import { weeklyBallot } from './qiaoqiao-week.mjs';
 import { createGuideHandler, postgresGuides } from './liaoliao-guides.mjs';
 import { createKevinContributorsService } from './kevin-contributors.mjs';
+import {
+  createWishTreeService,
+  normalizeWishYear,
+  normalizeTreeNo,
+  normalizeWishSubmission,
+  isAllowedHuyaAvatarUrl,
+  resizeAvatarToWebp,
+} from './wish-tree.mjs';
 import { isVerificationChat } from './rollup.mjs';
 import { submissionStatus } from './liaoliao-submissions.mjs';
 import { readFavorites, updateFavorite } from './liaoliao-favorites.mjs';
@@ -1621,6 +1629,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   const kevinContributors = createKevinContributorsService({ db, beijingDayStr });
+  const wishTree = createWishTreeService({ db, starBySlug: STAR_BY_SLUG });
 
   function invalidatePrivacyState(opts = {}) {
     const broadcast = opts.broadcast !== false;
@@ -1633,6 +1642,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     globalThis.__nnQuizScoreLbCache?.clear();
     globalThis.__nnQuizScoreLbEpoch = (globalThis.__nnQuizScoreLbEpoch || 0) + 1;
     kevinContributors.invalidate();
+    wishTree.invalidate();
     if (opts.cosmeticsOnly) {
       privacyCache.delete('members');
       globalThis.__nnCoinLbCache?.clear();
@@ -3276,6 +3286,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     starCache.clear(); // sibling navigation also uses the roster
     siteNoticeCache.clear();
     kevinContributors.invalidate();
+    wishTree.invalidate();
     edge.unlink('cosmos-home');
     edge.unlink('cosmos-site-notice');
     edge.clearPrefix('cosmos-star-');
@@ -5720,6 +5731,216 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    /* 四时祈愿树：千愿成林按树分页查询、跨树编号直达、游客/会员挂愿与修改、128px WebP 同源虎牙头像代理。 */
+    if (pathname === '/api/wish-tree') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { error: '不支持的请求方法' }, { Allow: 'GET, HEAD', 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      if (!checkRateLimit(ip, 'wish_tree_read_ip', 120, 60 * 1000)) {
+        sendJson(res, 429, { error: '访问太频繁啦，请稍后再试' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      const year = normalizeWishYear(url.searchParams.get('year'));
+      const treeNo = normalizeTreeNo(url.searchParams.get('tree'));
+      if (!year || !treeNo) {
+        sendJson(res, 400, { error: '无效的年份或树号参数' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      const hasCookie = Boolean(req.headers.cookie);
+      const snapshot = await wishTree.getTreeSnapshot(year, treeNo);
+      if (!hasCookie) {
+        sendJson(res, 200, {
+          ...snapshot,
+          me: null,
+          viewer: { logged_in: false, huya_bound: false, has_huya_avatar: false, huya_nick: '', display_name: '', resident_no: '' },
+        }, { 'Cache-Control': 'public, max-age=15' });
+        return true;
+      }
+      const { voterKey, member } = await resolveVoter(req, false);
+      const me = voterKey ? await wishTree.getActorWish(year, voterKey) : null;
+      const isBound = Boolean(member && member.id && member.huya_uid);
+      const hasHuyaAvatar = Boolean(isBound && isAllowedHuyaAvatarUrl(member.huya_avatar));
+      const safeDisplay = member && member.display_name && member.display_name !== member.username
+        ? safeStr(member.display_name, 12)
+        : '';
+      sendJson(res, 200, {
+        ...snapshot,
+        me,
+        viewer: {
+          logged_in: Boolean(member && member.id),
+          huya_bound: isBound,
+          has_huya_avatar: hasHuyaAvatar,
+          huya_nick: isBound ? safeStr(member.huya_nick || '', 12) : '',
+          display_name: safeDisplay,
+          resident_no: member && member.id ? formatResidentNo(member.id) : '',
+          me_avatar_url: hasHuyaAvatar ? '/api/wish-tree/me-avatar' : '',
+        },
+      }, { 'Cache-Control': 'private, no-store' });
+      return true;
+    }
+
+    if (pathname === '/api/wish-tree/lookup') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { error: '不支持的请求方法' }, { Allow: 'GET, HEAD', 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      if (!checkRateLimit(ip, 'wish_tree_read_ip', 120, 60 * 1000)) {
+        sendJson(res, 429, { error: '访问太频繁啦，请稍后再试' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      const year = normalizeWishYear(url.searchParams.get('year'));
+      const rawCode = safeStr(url.searchParams.get('code') || '', 24);
+      if (!year || !rawCode) {
+        sendJson(res, 400, { error: '请提供有效的心愿编号' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      const wish = await wishTree.lookupWishByCode(year, rawCode);
+      if (!wish) {
+        sendJson(res, 404, { error: '暂时找不到这个心愿编号' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      sendJson(res, 200, { ok: true, wish }, { 'Cache-Control': 'public, max-age=15' });
+      return true;
+    }
+
+    if (pathname === '/api/wish-tree/wish') {
+      const noStoreHeaders = { 'Cache-Control': 'private, no-store' };
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { error: '不支持的请求方法' }, { ...noStoreHeaders, Allow: 'POST' });
+        return true;
+      }
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
+      const { ipHash, ban } = await checkIpBanned(ip);
+      if (ban) {
+        sendJson(res, 403, { error: '当前网络已被管理员临时限制操作（24小时内），请文明发言' }, noStoreHeaders);
+        return true;
+      }
+      const { voterKey, member, setCookie } = await resolveVoter(req, true);
+      const isMember = Boolean(member && member.id);
+      const limitKey = isMember ? `m:${member.id}` : ip;
+      const limitCap = isMember ? 20 : 6;
+      if (!checkRateLimit(limitKey, 'wish_tree_write', limitCap, 10 * 60 * 1000)) {
+        sendJson(res, 429, { error: '挂愿或修改太频繁啦，请 10 分钟后再试' }, { ...noStoreHeaders, 'Retry-After': '60' });
+        return true;
+      }
+      let body;
+      try {
+        body = await readJsonBody(req, 2048, { destroyOnLimit: false });
+      } catch (err) {
+        const status = err && err.statusCode === 413 ? 413 : 400;
+        sendJson(res, status, { error: status === 413 ? '请求内容过大' : '请求格式错误' }, noStoreHeaders);
+        return true;
+      }
+      const parsed = normalizeWishSubmission(body, { member });
+      if (!parsed.ok) {
+        sendJson(res, 400, { error: parsed.error }, noStoreHeaders);
+        return true;
+      }
+      const safeCheck = checkSubmissionSafety([parsed.value.nick, parsed.value.message], { allowUrl: false });
+      if (!safeCheck.ok) {
+        sendJson(res, 400, { error: safeCheck.error }, noStoreHeaders);
+        return true;
+      }
+      const result = await wishTree.upsertWish({ actorKey: voterKey, input: parsed.value, ipHash });
+      if (result.rejected) {
+        sendJson(res, 403, { error: '本年度心愿已被管理员下架，如需申诉请联系站长' }, noStoreHeaders);
+        return true;
+      }
+      if (result.full) {
+        sendJson(res, 409, { error: '今年枝头心愿位已满啦，明年再来挂新愿吧' }, noStoreHeaders);
+        return true;
+      }
+      bus.notify('home', '');
+      const headers = {
+        ...noStoreHeaders,
+        ...(setCookie ? { 'Set-Cookie': setCookie } : {}),
+      };
+      sendJson(res, result.created ? 201 : 200, {
+        ok: true,
+        created: result.created,
+        wish: result.wish,
+        message: result.created ? '心愿已系上红绳，挂上枝头啦！' : '心愿已更新。',
+      }, headers);
+      return true;
+    }
+
+    if (pathname === '/api/wish-tree/me-avatar' && (req.method === 'GET' || req.method === 'HEAD')) {
+      if (!checkRateLimit(ip, 'wish_tree_avatar_ip', 180, 60 * 1000)) {
+        res.writeHead(429, { 'Cache-Control': 'private, no-store' });
+        res.end();
+        return true;
+      }
+      const member = await getMemberFromReq(req);
+      if (!member || !member.huya_uid || !isAllowedHuyaAvatarUrl(member.huya_avatar)) {
+        res.writeHead(404, { 'Cache-Control': 'private, no-store' });
+        res.end();
+        return true;
+      }
+      try {
+        const resp = await fetch(String(member.huya_avatar), {
+          method: 'GET',
+          redirect: 'error',
+          signal: AbortSignal.timeout(4000),
+          headers: { 'User-Agent': 'niuniu-cosmos/1.0' },
+        });
+        if (!resp.ok) {
+          res.writeHead(502, { 'Cache-Control': 'private, no-store' });
+          res.end();
+          return true;
+        }
+        const ct = String(resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        if (!/^image\/(jpeg|jpg|png|webp|gif)$/.test(ct)) {
+          res.writeHead(415, { 'Cache-Control': 'private, no-store' });
+          res.end();
+          return true;
+        }
+        const rawBuf = Buffer.from(await resp.arrayBuffer());
+        if (!rawBuf.length || rawBuf.length > 512 * 1024) {
+          res.writeHead(413, { 'Cache-Control': 'private, no-store' });
+          res.end();
+          return true;
+        }
+        const thumb = await resizeAvatarToWebp(rawBuf, ct);
+        res.writeHead(200, {
+          'Content-Type': thumb.ct,
+          'Content-Length': String(thumb.buf.length),
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (req.method === 'HEAD') res.end();
+        else res.end(thumb.buf);
+      } catch {
+        res.writeHead(502, { 'Cache-Control': 'private, no-store' });
+        res.end();
+      }
+      return true;
+    }
+
+    const wishAvatarMatch = pathname.match(/^\/api\/wish-tree\/avatar\/(\d+)$/);
+    if (wishAvatarMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+      if (!checkRateLimit(ip, 'wish_tree_avatar_ip', 180, 60 * 1000)) {
+        res.writeHead(429, { 'Cache-Control': 'private, no-store' });
+        res.end();
+        return true;
+      }
+      const fetched = await wishTree.fetchWishAvatar(Number(wishAvatarMatch[1]));
+      if (fetched.status !== 200) {
+        res.writeHead(fetched.status, { 'Cache-Control': 'private, no-store' });
+        res.end();
+        return true;
+      }
+      res.writeHead(200, {
+        'Content-Type': fetched.ct,
+        'Content-Length': String(fetched.buf.length),
+        'Cache-Control': 'public, max-age=300',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      if (req.method === 'HEAD') res.end();
+      else res.end(fetched.buf);
+      return true;
+    }
+
     const interactionPost = pathname.match(/^\/api\/cosmos\/star\/([a-z0-9_-]+)\/(checkin|clip-like|vote)$/i);
     if (interactionPost && req.method === 'POST') {
       const slug = interactionPost[1].toLowerCase();
@@ -6988,7 +7209,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const type = String(body.type || '');
       const id = Number(body.id || 0);
       const action = String(body.action || '');
-      const tableMap = { wall: 'wall_notes', meme: 'memes', clip: 'clips', gallery: 'gallery_items' };
+      const tableMap = { wall: 'wall_notes', meme: 'memes', clip: 'clips', gallery: 'gallery_items', wish: 'wish_tree_entries' };
       const tbl = tableMap[type];
       if (!tbl || !(id > 0)) { sendJson(res, 400, { error: '参数错误' }); return true; }
       const item = await db.qGet(`SELECT * FROM ${tbl} WHERE id = ?`, id);
@@ -7031,7 +7252,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           return true;
         }
         const nowMs = Date.now();
-        const reason = safeStr(`${item.star_slug}: ${item.title || item.term || item.content || ''}`, 120);
+        const reason = safeStr(`${item.star_slug}: ${item.title || item.term || item.content || item.message || ''}`, 120);
         await db.qRun(`
           INSERT INTO banned_ips (ip_hash, reason, banned_by, expires_at, created_at)
           VALUES (?, ?, ?, ?, ?)
@@ -7049,7 +7270,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 400, { error: '不支持的操作' });
         return true;
       }
-      await addAudit(admin, `moderate:${action}`, type, id, `${item.star_slug}: ${item.title || item.term || item.content || ''}`);
+      await addAudit(admin, `moderate:${action}`, type, id, `${item.star_slug}: ${item.title || item.term || item.content || item.message || ''}`);
       invalidateHomeCache();
       if (type === 'clip') notifyDigestChange();
       sendJson(res, 200, { ok: true });
@@ -7059,7 +7280,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     // 全站内容统一检索与服务端分页（突破 60 / 120 条截断；分站管理员自动限定在授权站点）
     if (pathname === '/api/admin/content' && req.method === 'GET') {
       const typeParam = String(url.searchParams.get('type') || 'all').trim().toLowerCase();
-      const allowedTypes = ['all', 'clip', 'wall', 'gallery', 'meme'];
+      const allowedTypes = ['all', 'clip', 'wall', 'gallery', 'meme', 'wish'];
       const type = allowedTypes.includes(typeParam) ? typeParam : 'all';
       const starParam = safeStr(url.searchParams.get('star') || 'all', 32).toLowerCase();
       const statusParam = String(url.searchParams.get('status') || 'approved').trim().toLowerCase();
@@ -7083,7 +7304,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           sendJson(res, 200, {
             items: [],
             pagination: { page, limit, total: 0, total_pages: 1 },
-            counts: { clip: 0, wall: 0, gallery: 0, meme: 0, total: 0 },
+            counts: { clip: 0, wall: 0, gallery: 0, meme: 0, wish: 0, total: 0 },
           });
           return true;
         }
@@ -7150,6 +7371,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           }
           return { table: 'gallery_items', where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
         }
+        if (kind === 'wish') {
+          if (targetSlugs || !canManageStar(admin, 'cosmos')) {
+            return { table: null, empty: true, where: 'WHERE 1=0', params: [] };
+          }
+          if (q) {
+            const like = `%${q}%`;
+            clauses.push('(nick ILIKE ? OR message ILIKE ? OR serial ILIKE ?)');
+            params.push(like, like, like);
+          }
+          return { table: 'wish_tree_entries', where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+        }
         if (q) {
           const like = `%${q}%`;
           clauses.push('(term ILIKE ? OR meaning ILIKE ? OR category ILIKE ? OR author_nick ILIKE ?)');
@@ -7163,6 +7395,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         wall: buildSingleSpec('wall'),
         gallery: buildSingleSpec('gallery'),
         meme: buildSingleSpec('meme'),
+        wish: buildSingleSpec('wish'),
       };
 
       const countOne = async (spec) => {
@@ -7171,13 +7404,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return Number(row && row.c) || 0;
       };
 
-      const [cClip, cWall, cGal, cMeme] = await Promise.all([
+      const [cClip, cWall, cGal, cMeme, cWish] = await Promise.all([
         countOne(specs.clip),
         countOne(specs.wall),
         countOne(specs.gallery),
         countOne(specs.meme),
+        countOne(specs.wish),
       ]);
-      const counts = { clip: cClip, wall: cWall, gallery: cGal, meme: cMeme, total: cClip + cWall + cGal + cMeme };
+      const counts = { clip: cClip, wall: cWall, gallery: cGal, meme: cMeme, wish: cWish, total: cClip + cWall + cGal + cMeme + cWish };
 
       let items = [];
       let total = 0;
@@ -7212,12 +7446,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
             unionParts.push(`SELECT 'meme'::text AS _type, id, star_slug, status, created_at FROM memes ${specs.meme.where}`);
             unionParams.push(...specs.meme.params);
           }
+          if (!specs.wish.empty) {
+            unionParts.push(`SELECT 'wish'::text AS _type, id, star_slug, status, created_at FROM wish_tree_entries ${specs.wish.where}`);
+            unionParams.push(...specs.wish.params);
+          }
           if (unionParts.length) {
             const pageRefs = await db.qAll(
               `SELECT _type, id, created_at FROM (${unionParts.join(' UNION ALL ')}) u ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
               ...unionParams, limit, offset
             );
-            const idsByType = { clip: [], wall: [], gallery: [], meme: [] };
+            const idsByType = { clip: [], wall: [], gallery: [], meme: [], wish: [] };
             for (const ref of pageRefs) {
               if (idsByType[ref._type]) idsByType[ref._type].push(Number(ref.id));
             }
@@ -7226,13 +7464,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
               const rows = await db.qAll(`SELECT * FROM ${tbl} WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids);
               return new Map(rows.map((r) => [Number(r.id), r]));
             };
-            const [mClip, mWall, mGal, mMeme] = await Promise.all([
+            const [mClip, mWall, mGal, mMeme, mWish] = await Promise.all([
               fetchByIds('clips', idsByType.clip),
               fetchByIds('wall_notes', idsByType.wall),
               fetchByIds('gallery_items', idsByType.gallery),
               fetchByIds('memes', idsByType.meme),
+              fetchByIds('wish_tree_entries', idsByType.wish),
             ]);
-            const byType = { clip: mClip, wall: mWall, gallery: mGal, meme: mMeme };
+            const byType = { clip: mClip, wall: mWall, gallery: mGal, meme: mMeme, wish: mWish };
             items = pageRefs
               .map((ref) => {
                 const row = byType[ref._type] && byType[ref._type].get(Number(ref.id));
@@ -7273,7 +7512,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 400, { error: '单次批量操作请选择 1–100 条内容' });
         return true;
       }
-      const tableMap = { wall: 'wall_notes', meme: 'memes', clip: 'clips', gallery: 'gallery_items' };
+      const tableMap = { wall: 'wall_notes', meme: 'memes', clip: 'clips', gallery: 'gallery_items', wish: 'wish_tree_entries' };
       const normalized = [];
       const dedup = new Set();
       for (const it of rawItems) {

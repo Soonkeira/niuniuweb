@@ -2649,6 +2649,7 @@
     if (!cmdList) return;
     var kw = String(q || '').trim().toLowerCase();
     var quick = [
+      { title: '四时祈愿树', sub: '3D 四季庭院 · 挂年度心愿牌与访友', href: '/wish-tree', badge: 'WISH' },
       { title: '同屏直播影院', sub: '多路直连虎牙直播流 · 自由分屏与混音', href: '/live-wall', badge: 'LIVE' },
       { title: '实时数据中心', sub: '总览 / 高光 / 对决与作息 / 晚报', href: '/data', badge: 'DATA' },
       { title: '高光名场面雷达', sub: '弹幕密度尖峰与 ±60s 现场回放', href: '/data#/highlights', badge: 'RADAR' },
