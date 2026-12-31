@@ -240,6 +240,10 @@ test('createLiveWallService enforces whitelist, policy, 30s cache, single-flight
   assert.match(clientJs, /setDual10Preset/);
   assert.match(clientJs, /10-dual/);
   assert.match(clientJs, /10-hero/);
+  assert.match(clientJs, /scheduleErrorAutoRetry/);
+  assert.match(clientJs, /ERROR_RETRY_DELAYS_MS/);
+  assert.match(clientJs, /hlsFallbackTried/);
+  assert.match(clientJs, /tile\.status === 'offline' \|\| tile\.status === 'error'/);
   assert.match(clientJs, /has_data_board\s*!==\s*false/);
   assert.match(clientCss, /\.lw-grid\[data-layout="10-dual"\]/);
   assert.match(clientCss, /\.lw-grid\[data-layout="10-hero"\]/);
@@ -1314,4 +1318,20 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
   assert.equal(h14t1.querySelector('.is-active').paused, false, 'tile1 playing');
   assert.equal(h14t2.querySelector('.is-active')._playerHasAudio, false, 'tile2 committed hasAudio:false');
   assert.equal(h14t2.querySelector('.is-active').paused, false, 'tile2 playing');
+
+  // Scenario 15: Unattended outdoor stream outage -> error state -> auto-recovers after 8s backoff without manual click
+  const h15 = makeLiveWallHarness({ mseLivePlayback: true, flvAutoPlay: false });
+  await h15.settleMicrotasks();
+  const h15t1 = h15.byId.get('lwGrid').children[0];
+  const h15v1 = h15t1.querySelector('.is-active');
+  // Trigger FLV startup timeout (7.5s) -> falls back to HLS -> trigger HLS error -> enters 'error' + schedules 8s auto-retry
+  h15.flushTimers(7600);
+  assert.match(h15v1.src, /\.m3u8/, 'single-line FLV timeout falls back to HLS');
+  h15v1.dispatchEvent({ type: 'error' });
+  assert.equal(h15t1.dataset.state, 'error', 'tile enters error state after HLS fails');
+  // Wait 8.2s for automatic error backoff recovery without any user click
+  const fetchesBeforeRetry = h15.streamFetches.length;
+  h15.flushTimers(8200);
+  await h15.settleMicrotasks();
+  assert.ok(h15.streamFetches.length > fetchesBeforeRetry, 'unattended tile automatically re-fetches stream after 8s backoff');
 });

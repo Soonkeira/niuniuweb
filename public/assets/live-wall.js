@@ -7,6 +7,7 @@
   const HOT_SWAP_TIMEOUT_MS = 8500;
   const STARTUP_FALLBACK_TIMEOUT_MS = 7500;
   const HLS_STARTUP_TIMEOUT_MS = 9000;
+  const ERROR_RETRY_DELAYS_MS = Object.freeze([8000, 20000, 45000]);
   const VALID_LAYOUTS = new Set(['1', '2', '4', '9', '10-dual', '10-hero', 'focus']);
   const VALID_DUAL_PRESETS = new Set(['top', 'left', 'diag']);
   const VALID_DENSITIES = new Set(['low', 'normal', 'high']);
@@ -987,6 +988,9 @@
       lastMediaSwapAt: 0,
       controlsHideTimer: null,
       startupTimer: null,
+      errorRetryTimer: null,
+      errorRetryAttempt: 0,
+      hlsFallbackTried: false,
       autoResumeTimer: null,
       stablePlayTimer: null,
       autoResumeWindowAt: 0,
@@ -1010,6 +1014,40 @@
           clearTimeout(ctrl.startupTimer);
           ctrl.startupTimer = null;
         }
+      },
+
+      clearErrorRetryTimer() {
+        if (ctrl.errorRetryTimer) {
+          clearTimeout(ctrl.errorRetryTimer);
+          ctrl.errorRetryTimer = null;
+        }
+      },
+
+      scheduleErrorAutoRetry(baseDesc) {
+        if (ctrl.destroyed || ctrl.status !== 'error') return;
+        ctrl.clearErrorRetryTimer();
+        const idx = Math.min(ctrl.errorRetryAttempt, ERROR_RETRY_DELAYS_MS.length - 1);
+        const delayMs = ERROR_RETRY_DELAYS_MS[idx];
+        const sec = Math.round(delayMs / 1000);
+        if (baseDesc) {
+          overlayDesc.textContent = `${baseDesc}（约 ${sec} 秒后自动重连）`;
+        }
+        ctrl.errorRetryTimer = setTimeout(() => {
+          ctrl.errorRetryTimer = null;
+          if (ctrl.destroyed || ctrl.status !== 'error') return;
+          if (document.hidden) {
+            ctrl.scheduleErrorAutoRetry(baseDesc);
+            return;
+          }
+          const latestRoom = state.roomsById.get(roomId);
+          if (latestRoom && latestRoom.live_status !== 'ON') {
+            ctrl.markOfflineSmooth();
+            return;
+          }
+          const shouldRefresh = ctrl.errorRetryAttempt >= 1;
+          ctrl.errorRetryAttempt++;
+          ctrl.loadStream({ refresh: shouldRefresh, forceDirect: true });
+        }, delayMs);
       },
 
       clearAutoResumeTimer() {
@@ -1052,6 +1090,7 @@
       },
 
       markOfflineSmooth(titleText) {
+        ctrl.clearErrorRetryTimer();
         ctrl.destroyPlayer();
         ctrl.stopDanmaku();
         ctrl.hideControls();
@@ -1069,6 +1108,7 @@
 
       enterStandby() {
         if (ctrl.destroyed) return;
+        ctrl.clearErrorRetryTimer();
         ctrl.clearAutoResumeTimer();
         ctrl.clearStablePlayTimer();
         ctrl.destroyPlayer();
@@ -1630,28 +1670,32 @@
             ctrl.startPlayback(line, 0, { hotSwap: false });
             return;
           }
-          // On iOS WKWebView / OEM browsers where MSE/FLV fails before first frame, fall back to native HLS
-          if (ctrl.status !== 'playing' && supportsNativeHls(ctrl.video) && line.hls_url) {
-            ctrl.startNativeHls(line, bitrate, token);
-            return;
-          }
+          // Rotate across ALL remaining FLV CDN lines FIRST before falling back to native HLS,
+          // so desktop Edge/Chromium with false-positive canPlayType('mpegurl') never jump prematurely to HLS.
           ctrl.failedCdns.add(line.cdn);
           const nextLine = pickLeastLoadedLine(ctrl.streamData && ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
           if (nextLine && !ctrl.failedCdns.has(nextLine.cdn)) {
             ctrl.startPlayback(nextLine, bitrate, { hotSwap: false });
             return;
           }
+          if (ctrl.status !== 'playing' && !ctrl.hlsFallbackTried && supportsNativeHls(ctrl.video) && line.hls_url) {
+            ctrl.hlsFallbackTried = true;
+            ctrl.startNativeHls(line, bitrate, token);
+            return;
+          }
           ctrl.destroyPlayer();
           ctrl.setState('error', '连接中断');
+          const desc = `当前线路返回异常 (${errDetail || code || 'network'})，可重试或等待自动重连。`;
           ctrl.setOverlay(
             '直播流连接中断',
-            `当前线路返回异常 (${errDetail || code || 'network'})，可重试或直接前往虎牙观看。`,
+            desc,
             [
-              { label: '重新拉流', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+              { label: '重新拉流', primary: true, onClick: () => { ctrl.errorRetryAttempt = 0; ctrl.loadStream({ refresh: true }); } },
               { label: '去虎牙观看 ↗', href: (ctrl.streamData && ctrl.streamData.huya_url) || roomMeta.huya_url },
             ],
             ctrl.streamData && ctrl.streamData.cover_url
           );
+          ctrl.scheduleErrorAutoRetry(desc);
         });
       },
 
@@ -1681,6 +1725,8 @@
         const onPlaying = () => {
           if (ctrl.destroyed || token !== ctrl.retryToken) return;
           ctrl.clearStartupTimer();
+          ctrl.clearErrorRetryTimer();
+          ctrl.errorRetryAttempt = 0;
           ctrl.setState('playing', `${line.label} · HLS`);
           ctrl.offlinePollCount = 0;
           ctrl.browserSingleVideoPaused = false;
@@ -1693,25 +1739,31 @@
             ctrl.showControlsTemporarily(2500);
           }
         };
-        const onError = (reasonText = '当前浏览器无法加载该 HLS 线路，可重试或前往虎牙观看。') => {
+        const onError = (reasonText = '当前线路暂不可用，可点击重拉或等待自动重连。') => {
           if (ctrl.destroyed || token !== ctrl.retryToken) return;
           ctrl.clearStartupTimer();
           ctrl.failedCdns.add(line.cdn);
           const nextLine = pickLeastLoadedLine(ctrl.streamData && ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
           if (nextLine && !ctrl.failedCdns.has(nextLine.cdn)) {
-            ctrl.startPlayback(nextLine, bitrate, { hotSwap: false });
+            if (supportsMpegtsFlv() && nextLine.flv_url) {
+              ctrl.startPlayback(nextLine, bitrate, { hotSwap: false });
+            } else {
+              ctrl.startNativeHls(nextLine, bitrate, token);
+            }
             return;
           }
           ctrl.setState('error', '播放失败');
+          const desc = typeof reasonText === 'string' ? reasonText : '当前线路暂不可用，可点击重拉或等待自动重连。';
           ctrl.setOverlay(
             '直播流播放失败',
-            typeof reasonText === 'string' ? reasonText : '当前浏览器无法加载该 HLS 线路，可重试或前往虎牙观看。',
+            desc,
             [
-              { label: '重新拉流', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+              { label: '重新拉流', primary: true, onClick: () => { ctrl.errorRetryAttempt = 0; ctrl.loadStream({ refresh: true }); } },
               { label: '去虎牙观看 ↗', href: (ctrl.streamData && ctrl.streamData.huya_url) || roomMeta.huya_url },
             ],
             ctrl.streamData && ctrl.streamData.cover_url
           );
+          ctrl.scheduleErrorAutoRetry(desc);
         };
         ctrl.video.addEventListener('playing', onPlaying, { once: true });
         ctrl.video.addEventListener('error', () => onError(), { once: true });
@@ -1966,6 +2018,8 @@
             const onPlaying = () => {
               if (ctrl.destroyed || currentToken !== ctrl.retryToken) return;
               ctrl.clearStartupTimer();
+              ctrl.clearErrorRetryTimer();
+              ctrl.errorRetryAttempt = 0;
               ctrl.setState('playing', `${line.label} · ${rateLabel}`);
               ctrl.offlinePollCount = 0;
               ctrl.browserSingleVideoPaused = false;
@@ -1981,32 +2035,36 @@
             ctrl.video.addEventListener('playing', onPlaying, { once: true });
             ctrl.attachActiveEventHandlers(player, line, ctrl.activeBitrate, currentToken);
 
-            // Reliable startup timeout: if FLV stays stuck loading without firing ERROR, fall back to native HLS or rotate CDN
+            // Reliable startup timeout: rotate remaining FLV CDN lines FIRST, then fall back to native HLS,
+            // and finally schedule automatic backoff recovery for unattended viewing.
             ctrl.clearStartupTimer();
             ctrl.startupTimer = setTimeout(() => {
               ctrl.startupTimer = null;
               if (ctrl.destroyed || currentToken !== ctrl.retryToken || ctrl.status === 'playing') return;
-              if (supportsNativeHls(ctrl.video) && hlsUrl) {
-                ctrl.startNativeHls(line, ctrl.activeBitrate, currentToken);
-                return;
-              }
               ctrl.failedCdns.add(line.cdn);
               const nextLine = pickLeastLoadedLine(ctrl.streamData && ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
               if (nextLine && !ctrl.failedCdns.has(nextLine.cdn)) {
                 ctrl.startPlayback(nextLine, ctrl.activeBitrate, { hotSwap: false });
                 return;
               }
+              if (!ctrl.hlsFallbackTried && supportsNativeHls(ctrl.video) && hlsUrl) {
+                ctrl.hlsFallbackTried = true;
+                ctrl.startNativeHls(line, ctrl.activeBitrate, currentToken);
+                return;
+              }
               ctrl.destroyPlayer();
               ctrl.setState('error', '连接超时');
+              const desc = '当前线路首帧加载超时，可点击重拉或等待自动重连。';
               ctrl.setOverlay(
                 '直播流连接超时',
-                '当前浏览器首帧加载超时，可尝试重新拉流或更换浏览器观看。',
+                desc,
                 [
-                  { label: '重新拉流', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+                  { label: '重新拉流', primary: true, onClick: () => { ctrl.errorRetryAttempt = 0; ctrl.loadStream({ refresh: true }); } },
                   { label: '去虎牙观看 ↗', href: (ctrl.streamData && ctrl.streamData.huya_url) || roomMeta.huya_url },
                 ],
                 ctrl.streamData && ctrl.streamData.cover_url
               );
+              ctrl.scheduleErrorAutoRetry(desc);
             }, STARTUP_FALLBACK_TIMEOUT_MS);
 
             player.load();
@@ -2073,6 +2131,8 @@
 
       async loadStream({ refresh = false, forceDirect = false } = {}) {
         if (ctrl.destroyed) return;
+        ctrl.clearErrorRetryTimer();
+        ctrl.hlsFallbackTried = false;
         const canHotSwap = !forceDirect && refresh && ctrl.status === 'playing' && Boolean(ctrl.player);
         ctrl.failedCdns.clear();
         if (!canHotSwap) {
@@ -2097,10 +2157,12 @@
           swapPill.hidden = true;
           if (!canHotSwap) {
             ctrl.setState('error', '网络异常');
-            ctrl.setOverlay('网络请求失败', '请检查网络连接后重试。', [
-              { label: '重试', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+            const desc = '网络请求失败，请检查网络连接或等待自动重连。';
+            ctrl.setOverlay('网络请求失败', desc, [
+              { label: '重试', primary: true, onClick: () => { ctrl.errorRetryAttempt = 0; ctrl.loadStream({ refresh: true }); } },
               { label: '去虎牙观看 ↗', href: roomMeta.huya_url },
             ]);
+            ctrl.scheduleErrorAutoRetry(desc);
           }
           return;
         }
@@ -2198,6 +2260,7 @@
         ctrl.destroyed = true;
         ctrl.clearControlsTimer();
         ctrl.clearStartupTimer();
+        ctrl.clearErrorRetryTimer();
         ctrl.clearAutoResumeTimer();
         ctrl.clearStablePlayTimer();
         setTileCssFullscreen(article, false);
@@ -3184,11 +3247,12 @@
           if (!room) continue;
           if (room.live_status === 'ON' && room.policy !== 'disabled') {
             tile.offlinePollCount = 0;
-            if (tile.status === 'offline') {
+            if (tile.status === 'offline' || tile.status === 'error') {
               if (state.singleActiveVideoMode && state.activeSingleRoomId && state.activeSingleRoomId !== rid) {
                 tile.enterStandby();
               } else {
-                tile.loadStream({ refresh: true });
+                tile.errorRetryAttempt = 0;
+                tile.loadStream({ refresh: true, forceDirect: true });
               }
             }
           } else if (room.live_status !== 'ON') {
@@ -3365,7 +3429,15 @@
         fetchRooms({ autoRestore: false });
         // Chrome may suspend MSE video decoding while tab is hidden; resync stale tiles on return
         const nowPerf = performance.now();
-        for (const tile of state.tiles.values()) {
+        for (const [rid, tile] of state.tiles.entries()) {
+          if (tile.status === 'error') {
+            const room = state.roomsById.get(rid);
+            if (room && room.live_status === 'ON' && room.policy !== 'disabled') {
+              tile.errorRetryAttempt = 0;
+              tile.loadStream({ refresh: false, forceDirect: true });
+            }
+            continue;
+          }
           if (tile.status !== 'playing' || !tile.video || tile.video.paused) continue;
           const isMse = Boolean(tile.player);
           if (!isMse) continue;
