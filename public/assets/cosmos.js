@@ -6,6 +6,8 @@
   var SKY_IMAGES = {
     light: '/assets/cloud-sky-a1de18b3.webp',
     night: '/assets/deep-space-0a1cd4fd.webp',
+    newyearLight: '/assets/newyear-day-ea1409b8.webp',
+    newyearNight: '/assets/newyear-night-1a67300c.webp',
   };
 
   var SKY_PHASE_RULES = [
@@ -62,15 +64,20 @@
     },
     newyear: {
       id: 'newyear',
-      label: '元旦星雨',
-      colors: ['#fff6d6', '#ffd27d', '#ff9e6d', '#ffffff'],
-      vx: [-0.06, 0.06],
-      vy: [-0.18, -0.06],
-      r: [0.9, 2.5],
-      alpha: [0.35, 0.92],
-      sway: 0.04,
+      label: '元旦',
+      colors: ['#fffaf0', '#f7dfb2', '#e8c47a', '#ffffff'],
+      vx: [-0.04, 0.04],
+      vy: [-0.14, -0.04],
+      r: [0.7, 2.2],
+      alpha: [0.28, 0.84],
+      sway: 0.03,
       meteors: true,
-      accent: '#f5a623',
+      accent: '#d49434',
+      meteorInterval: [2400, 4400],
+      meteorMax: 2,
+      lead: '你好 {year}，十颗星与你一起跨入新一年。',
+      wishCta: '挂一枚新年心愿牌',
+      wallPlaceholder: '写下新年想对主播说的话…',
     },
     spring: {
       id: 'spring',
@@ -137,6 +144,12 @@
     { id: 'winter', kind: 'mmdd', ranges: [['12-21', '12-26']] },
   ];
 
+  function resolveNewYearNumber(dateMs) {
+    var ms = dateMs instanceof Date ? dateMs.getTime() : (typeof dateMs === 'number' && Number.isFinite(dateMs) ? dateMs : Date.now());
+    var bj = new Date(ms + 8 * 3600000);
+    return bj.getUTCMonth() === 11 ? (bj.getUTCFullYear() + 1) : bj.getUTCFullYear();
+  }
+
   function resolveFestival(dateMs) {
     var ms = dateMs instanceof Date ? dateMs.getTime() : (typeof dateMs === 'number' && Number.isFinite(dateMs) ? dateMs : Date.now());
     var bjDate = new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -153,21 +166,148 @@
     return FESTIVAL_PRESETS.default;
   }
 
-  window.NNHomeSky = {
-    resolveSkyPhase: resolveSkyPhase,
-    resolveThemeState: resolveThemeState,
-    resolveFestival: resolveFestival,
-    FESTIVAL_PRESETS: FESTIVAL_PRESETS,
-  };
+  var FESTIVAL_OPTOUT_KEY = 'nn-festival-optout';
 
-  var activeFestival = resolveFestival(Date.now());
+  function readFestivalOptOut() {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage && localStorage.getItem(FESTIVAL_OPTOUT_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function writeFestivalOptOut(optedOut) {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return;
+      if (optedOut) localStorage.setItem(FESTIVAL_OPTOUT_KEY, '1');
+      else localStorage.removeItem(FESTIVAL_OPTOUT_KEY);
+    } catch (e) {}
+  }
+
+  function normalizeFestivalOverride(val) {
+    var norm = String(val == null ? '' : val).trim().toLowerCase();
+    if (!norm) return '';
+    if (norm === 'default' || norm === 'off' || norm === 'none') return 'default';
+    return Object.prototype.hasOwnProperty.call(FESTIVAL_PRESETS, norm) ? norm : '';
+  }
+
+  function parseFestivalOverride(search) {
+    var raw = typeof search === 'string'
+      ? search
+      : (typeof location !== 'undefined' && location && typeof location.search === 'string' ? location.search : '');
+    if (!raw) return '';
+    var query = raw.charAt(0) === '?' ? raw.slice(1) : raw;
+    if (!query) return '';
+    var pairs = query.split('&');
+    var val = '';
+    for (var i = 0; i < pairs.length; i++) {
+      var part = pairs[i];
+      if (!part) continue;
+      var eq = part.indexOf('=');
+      var k = eq >= 0 ? part.slice(0, eq) : part;
+      if (k !== 'festival') continue;
+      var v = eq >= 0 ? part.slice(eq + 1) : '';
+      try { val = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { val = v; }
+    }
+    return normalizeFestivalOverride(val);
+  }
+
+  function resolveActiveFestival(dateMs, opts) {
+    var cfg = opts && typeof opts === 'object' ? opts : {};
+    var overrideId = Object.prototype.hasOwnProperty.call(cfg, 'override') && cfg.override !== undefined
+      ? normalizeFestivalOverride(cfg.override)
+      : parseFestivalOverride(typeof cfg.search === 'string' ? cfg.search : undefined);
+    if (overrideId) {
+      return FESTIVAL_PRESETS[overrideId];
+    }
+    var optedOut = typeof cfg.optOut === 'boolean' ? cfg.optOut : readFestivalOptOut();
+    if (optedOut) {
+      return FESTIVAL_PRESETS.default;
+    }
+    return resolveFestival(dateMs);
+  }
+
+  var activeFestivalOverride = parseFestivalOverride();
+  var baseFestival = activeFestivalOverride
+    ? FESTIVAL_PRESETS[activeFestivalOverride]
+    : resolveFestival(Date.now());
+  var activeFestival = resolveActiveFestival(Date.now(), {
+    override: activeFestivalOverride,
+  });
+  var isFestivalOptedOut = !!(baseFestival && baseFestival.id !== 'default' && activeFestival.id === 'default');
+  var previewFestivalDismissed = false;
+
+  function getFestivalState() {
+    return {
+      id: activeFestival ? activeFestival.id : 'default',
+      label: activeFestival ? activeFestival.label : '',
+      active: !!(activeFestival && activeFestival.id !== 'default'),
+      preset: activeFestival || FESTIVAL_PRESETS.default,
+      baseId: baseFestival ? baseFestival.id : 'default',
+      basePreset: baseFestival || FESTIVAL_PRESETS.default,
+      override: activeFestivalOverride,
+      optedOut: isFestivalOptedOut,
+    };
+  }
+
+  function findWishCtaLabel() {
+    if (!document || typeof document.querySelector !== 'function') return null;
+    var cta = document.querySelector('.stage-wishtree-cta');
+    if (cta) {
+      if (typeof cta.querySelectorAll === 'function') {
+        var spans = cta.querySelectorAll('span');
+        for (var i = 0; i < spans.length; i++) {
+          var sp = spans[i];
+          var isArrow = sp.classList && typeof sp.classList.contains === 'function'
+            ? sp.classList.contains('stage-livewall-arrow')
+            : String(sp.className || '').indexOf('stage-livewall-arrow') !== -1;
+          if (!isArrow) return sp;
+        }
+      }
+      if (typeof cta.querySelector === 'function') {
+        return cta.querySelector('span:not(.stage-livewall-arrow)') || cta.querySelector('span');
+      }
+    }
+    return document.querySelector('.stage-wishtree-cta span:not(.stage-livewall-arrow)')
+      || document.querySelector('.stage-wishtree-cta span');
+  }
+
+  function formatFestivalText(tpl) {
+    return String(tpl == null ? '' : tpl).replace(/\{year\}/g, String(resolveNewYearNumber(Date.now())));
+  }
+
+  function formatFestivalChipLabel(preset) {
+    if (!preset || !preset.label) return '';
+    if (preset.id === 'newyear') {
+      return resolveNewYearNumber(Date.now()) + ' ' + preset.label;
+    }
+    return preset.label;
+  }
+
+  function syncDataAttr(selector, key, value) {
+    if (typeof document === 'undefined' || !document || typeof document.querySelector !== 'function') return;
+    var el = document.querySelector(selector);
+    if (!el || !el.dataset) return;
+    if (typeof value === 'string' && value) {
+      el.dataset[key] = value;
+    } else {
+      delete el.dataset[key];
+    }
+  }
+
   function applyFestivalUi(preset) {
+    if (typeof document === 'undefined' || !document) return;
     var rootEl = document.documentElement;
+    var isActive = !!(preset && preset.id && preset.id !== 'default');
+    var isNewYear = !!(isActive && preset.id === 'newyear');
+    var nyYear = String(resolveNewYearNumber(Date.now()));
     if (rootEl && rootEl.dataset) {
-      if (preset && preset.id && preset.id !== 'default') {
+      if (isActive) {
         rootEl.dataset.festival = preset.id;
         if (preset.accent && rootEl.style && rootEl.style.setProperty) {
           rootEl.style.setProperty('--festival-accent', preset.accent);
+        } else if (rootEl.style && rootEl.style.removeProperty) {
+          rootEl.style.removeProperty('--festival-accent');
         }
       } else {
         delete rootEl.dataset.festival;
@@ -175,19 +315,157 @@
           rootEl.style.removeProperty('--festival-accent');
         }
       }
+      if (isNewYear) {
+        rootEl.dataset.festivalYear = nyYear;
+      } else {
+        delete rootEl.dataset.festivalYear;
+      }
     }
-    var chip = document.getElementById('stageFestivalChip');
+    syncDataAttr('.stage-h1', 'nyStamp', isNewYear ? (nyYear + ' · 01.01') : '');
+    syncDataAttr('.tb-brand', 'nyYear', isNewYear ? nyYear : '');
+    syncDataAttr('#hub .pb-eyebrow', 'nyEdition', isNewYear ? (nyYear + ' 元旦特辑') : '');
+    syncDataAttr('#scrollPhotoBtn', 'nyCaption', isNewYear ? (nyYear + '.01.01 · 牛牛宇宙元旦纪念') : '');
+    var stageLead = typeof document.querySelector === 'function' ? document.querySelector('.stage-lead') : null;
+    if (stageLead) {
+      if (stageLead.dataset && stageLead.dataset.defaultText === undefined) {
+        stageLead.dataset.defaultText = stageLead.textContent || '';
+      }
+      var nextLead = (isActive && preset.lead)
+        ? formatFestivalText(preset.lead)
+        : (stageLead.dataset && stageLead.dataset.defaultText !== undefined ? stageLead.dataset.defaultText : stageLead.textContent);
+      if (typeof nextLead === 'string') stageLead.textContent = nextLead;
+    }
+    var chip = typeof document.getElementById === 'function' ? document.getElementById('stageFestivalChip') : null;
     if (chip) {
-      if (preset && preset.id !== 'default' && preset.label) {
-        chip.textContent = preset.label;
+      var activeLabel = isActive ? formatFestivalChipLabel(preset) : '';
+      var baseLabel = (!isActive && baseFestival && baseFestival.id !== 'default') ? formatFestivalChipLabel(baseFestival) : '';
+      if (activeLabel) {
+        chip.textContent = activeLabel;
         chip.hidden = false;
+        if (chip.classList && typeof chip.classList.remove === 'function') {
+          chip.classList.remove('is-opted-out');
+        }
+        if (typeof chip.setAttribute === 'function') {
+          chip.setAttribute('role', 'button');
+          chip.setAttribute('tabindex', '0');
+          chip.setAttribute('aria-pressed', 'true');
+        }
+        chip.title = '点击切换为常规星空';
+      } else if (baseLabel) {
+        chip.textContent = '开启 ' + baseLabel;
+        chip.hidden = false;
+        if (chip.classList && typeof chip.classList.add === 'function') {
+          chip.classList.add('is-opted-out');
+        }
+        if (typeof chip.setAttribute === 'function') {
+          chip.setAttribute('role', 'button');
+          chip.setAttribute('tabindex', '0');
+          chip.setAttribute('aria-pressed', 'false');
+        }
+        chip.title = '点击恢复节日星空';
       } else {
         chip.textContent = '';
         chip.hidden = true;
+        if (chip.classList && typeof chip.classList.remove === 'function') {
+          chip.classList.remove('is-opted-out');
+        }
+        if (typeof chip.removeAttribute === 'function') {
+          chip.removeAttribute('aria-pressed');
+        }
+        chip.title = '';
       }
     }
+    var wishSpan = findWishCtaLabel();
+    if (wishSpan) {
+      if (wishSpan.dataset && wishSpan.dataset.defaultText === undefined) {
+        wishSpan.dataset.defaultText = wishSpan.textContent || '';
+      }
+      var nextWish = (isActive && preset.wishCta)
+        ? formatFestivalText(preset.wishCta)
+        : (wishSpan.dataset && wishSpan.dataset.defaultText !== undefined ? wishSpan.dataset.defaultText : wishSpan.textContent);
+      if (typeof nextWish === 'string') wishSpan.textContent = nextWish;
+    }
+    var wallInput = typeof document.getElementById === 'function' ? document.getElementById('wqfContent') : null;
+    if (wallInput) {
+      if (wallInput.dataset && wallInput.dataset.defaultPlaceholder === undefined) {
+        wallInput.dataset.defaultPlaceholder = wallInput.placeholder || '';
+      }
+      var nextPlaceholder = (isActive && preset.wallPlaceholder)
+        ? formatFestivalText(preset.wallPlaceholder)
+        : (wallInput.dataset && wallInput.dataset.defaultPlaceholder !== undefined ? wallInput.dataset.defaultPlaceholder : wallInput.placeholder);
+      if (typeof nextPlaceholder === 'string') wallInput.placeholder = nextPlaceholder;
+    }
+    var wqfTitle = typeof document.querySelector === 'function' ? document.querySelector('.wqf-title') : null;
+    if (wqfTitle) {
+      if (wqfTitle.dataset && wqfTitle.dataset.defaultText === undefined) {
+        wqfTitle.dataset.defaultText = wqfTitle.textContent || '';
+      }
+      var nextWqfTitle = isNewYear
+        ? ('写一张 ' + nyYear + ' 新年应援卡')
+        : (wqfTitle.dataset && wqfTitle.dataset.defaultText !== undefined ? wqfTitle.dataset.defaultText : wqfTitle.textContent);
+      if (typeof nextWqfTitle === 'string') wqfTitle.textContent = nextWqfTitle;
+    }
   }
+
+  function setFestivalOptOut(optedOut) {
+    var nextOptOut = !!optedOut;
+    writeFestivalOptOut(nextOptOut);
+    activeFestivalOverride = parseFestivalOverride();
+    baseFestival = activeFestivalOverride
+      ? FESTIVAL_PRESETS[activeFestivalOverride]
+      : resolveFestival(Date.now());
+    previewFestivalDismissed = !!(activeFestivalOverride && activeFestivalOverride !== 'default' && nextOptOut);
+    if (activeFestivalOverride && activeFestivalOverride !== 'default') {
+      activeFestival = previewFestivalDismissed ? FESTIVAL_PRESETS.default : FESTIVAL_PRESETS[activeFestivalOverride];
+    } else if (activeFestivalOverride === 'default') {
+      activeFestival = FESTIVAL_PRESETS.default;
+    } else {
+      activeFestival = resolveActiveFestival(Date.now(), { override: '', optOut: nextOptOut });
+    }
+    isFestivalOptedOut = !!(baseFestival && baseFestival.id !== 'default' && activeFestival.id === 'default');
+    if (activeFestival.meteors === false) meteors = [];
+    applyFestivalUi(activeFestival);
+    resizeCanvas();
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('cosmos:festival', { detail: getFestivalState() }));
+    }
+    return getFestivalState();
+  }
+
+  window.NNHomeSky = {
+    resolveSkyPhase: resolveSkyPhase,
+    resolveThemeState: resolveThemeState,
+    resolveFestival: resolveFestival,
+    resolveNewYearNumber: resolveNewYearNumber,
+    parseFestivalOverride: parseFestivalOverride,
+    resolveActiveFestival: resolveActiveFestival,
+    setFestivalOptOut: setFestivalOptOut,
+    getFestivalState: getFestivalState,
+    FESTIVAL_PRESETS: FESTIVAL_PRESETS,
+    SKY_IMAGES: SKY_IMAGES,
+  };
+
   applyFestivalUi(activeFestival);
+  var festivalChipEl = typeof document !== 'undefined' && document && typeof document.getElementById === 'function'
+    ? document.getElementById('stageFestivalChip')
+    : null;
+  if (festivalChipEl && typeof festivalChipEl.addEventListener === 'function') {
+    var toggleFestivalFromChip = function () {
+      if (!baseFestival || baseFestival.id === 'default') return;
+      setFestivalOptOut(!isFestivalOptedOut);
+    };
+    festivalChipEl.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      toggleFestivalFromChip();
+    });
+    festivalChipEl.addEventListener('keydown', function (e) {
+      if (e && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        toggleFestivalFromChip();
+      }
+    });
+  }
 
   var stage = document.getElementById('cosmosStage');
   var bgWrap = document.getElementById('cosmosBgWrap');
@@ -316,12 +594,12 @@
     stage.addEventListener('pointerleave', function () { targetPx = 0; targetPy = 0; });
   }
 
-  /* ---------- Canvas 星空 + 流星 ---------- */
+  /* ---------- Canvas 星空 + 流星 + 节日粒子 ---------- */
   var ctx = canvas ? canvas.getContext('2d') : null;
   var cw = 0, ch = 0, dpr = 1;
   var particles = [];
   var meteors = [];
-  var nextMeteorAt = performance.now() + 2200;
+  var nextMeteorAt = performance.now() + (activeFestival && activeFestival.meteorInterval ? randRange(activeFestival.meteorInterval) : 2200);
 
   function randRange(pair) {
     return pair[0] + Math.random() * (pair[1] - pair[0]);
@@ -336,20 +614,23 @@
     var cnt = cw < 720 ? 48 : 110;
     var preset = activeFestival || FESTIVAL_PRESETS.default;
     var palette = preset.colors && preset.colors.length ? preset.colors : FESTIVAL_PRESETS.default.colors;
+    var isNewYear = preset.id === 'newyear';
     particles = [];
     for (var i = 0; i < cnt; i++) {
+      var isEmber = isNewYear && (i % 5 === 0);
       particles.push({
-        x: Math.random() * cw,
-        y: Math.random() * ch,
-        r: randRange(preset.r),
-        baseA: randRange(preset.alpha),
+        x: isEmber ? cw * (0.56 + Math.random() * 0.40) : Math.random() * cw,
+        y: isEmber ? ch * (0.06 + Math.random() * 0.50) : Math.random() * ch,
+        r: isEmber ? (1.6 + Math.random() * 1.6) : randRange(preset.r),
+        baseA: isEmber ? (0.18 + Math.random() * 0.34) : randRange(preset.alpha),
         phase: Math.random() * Math.PI * 2,
-        tw: 0.0012 + Math.random() * 0.0026,
+        tw: isEmber ? (0.0007 + Math.random() * 0.0012) : (0.0012 + Math.random() * 0.0026),
         vx: randRange(preset.vx),
-        vy: randRange(preset.vy),
+        vy: isEmber ? -(0.04 + Math.random() * 0.08) : randRange(preset.vy),
         swayAmp: preset.sway ? preset.sway * (0.6 + Math.random() * 0.8) : 0,
         swayFreq: 0.0008 + Math.random() * 0.0014,
-        col: palette[Math.floor(Math.random() * palette.length)],
+        col: isEmber ? (i % 10 === 0 ? '#f4b58f' : '#f7d894') : palette[Math.floor(Math.random() * palette.length)],
+        isEmber: isEmber,
       });
     }
     if (motionPaused) renderCanvas(performance.now(), 0);
@@ -358,10 +639,24 @@
   window.addEventListener('resize', resizeCanvas);
 
   function spawnMeteor(now) {
+    var preset = activeFestival || FESTIVAL_PRESETS.default;
+    var isNewYear = preset.id === 'newyear';
     var sx = cw * (0.2 + Math.random() * 0.72), sy = ch * (0.04 + Math.random() * 0.25);
     var ang = Math.PI * (0.68 + Math.random() * 0.14), spd = 7.5 + Math.random() * 5;
-    meteors.push({ x: sx, y: sy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, len: 80 + Math.random() * 75, life: 0, maxLife: 44 + Math.random() * 22 });
-    nextMeteorAt = now + 3200 + Math.random() * 4200;
+    meteors.push({
+      x: sx,
+      y: sy,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      len: (isNewYear ? 88 : 80) + Math.random() * 72,
+      life: 0,
+      maxLife: 44 + Math.random() * 22,
+      tint: isNewYear ? 'champagne' : 'default',
+    });
+    var interval = preset.meteorInterval && preset.meteorInterval.length === 2
+      ? preset.meteorInterval
+      : [3200, 7400];
+    nextMeteorAt = now + randRange(interval);
   }
 
   function renderCanvas(now, dt) {
@@ -374,8 +669,18 @@
         var driftX = p.vx + (p.swayAmp ? Math.sin(p.phase + now * p.swayFreq) * p.swayAmp : 0);
         p.x += driftX * step;
         p.y += p.vy * step;
-        if (p.y < -6) { p.y = ch + 6; p.x = Math.random() * cw; }
-        else if (p.y > ch + 6) { p.y = -6; p.x = Math.random() * cw; }
+        if (p.y < -6) {
+          if (p.isEmber) {
+            p.y = ch * (0.52 + Math.random() * 0.18);
+            p.x = cw * (0.56 + Math.random() * 0.40);
+          } else {
+            p.y = ch + 6;
+            p.x = Math.random() * cw;
+          }
+        } else if (p.y > ch + 6) {
+          p.y = -6;
+          p.x = Math.random() * cw;
+        }
         if (p.x < -6) p.x = cw + 6;
         else if (p.x > cw + 6) p.x = -6;
       }
@@ -386,8 +691,10 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    var allowMeteors = !activeFestival || activeFestival.meteors !== false;
-    if (!motionPaused && allowMeteors && now >= nextMeteorAt && meteors.length < 2) spawnMeteor(now);
+    var preset = activeFestival || FESTIVAL_PRESETS.default;
+    var allowMeteors = preset.meteors !== false;
+    var maxMeteors = Math.min(2, preset.meteorMax || 2);
+    if (!motionPaused && allowMeteors && now >= nextMeteorAt && meteors.length < maxMeteors) spawnMeteor(now);
     for (var m = meteors.length - 1; m >= 0; m--) {
       var mt = meteors[m];
       if (!motionPaused) {
@@ -400,9 +707,15 @@
       var mag = Math.hypot(mt.vx, mt.vy) || 1;
       var tx = mt.x - (mt.vx / mag) * mt.len, ty = mt.y - (mt.vy / mag) * mt.len;
       var mg = ctx.createLinearGradient(mt.x, mt.y, tx, ty);
-      mg.addColorStop(0, 'rgba(255,253,242,' + al.toFixed(3) + ')');
-      mg.addColorStop(1, 'rgba(255,214,152,0)');
-      ctx.strokeStyle = mg; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      if (mt.tint === 'champagne') {
+        mg.addColorStop(0, 'rgba(255,250,240,' + al.toFixed(3) + ')');
+        mg.addColorStop(0.45, 'rgba(247,223,178,' + (al * 0.52).toFixed(3) + ')');
+        mg.addColorStop(1, 'rgba(212,148,52,0)');
+      } else {
+        mg.addColorStop(0, 'rgba(255,253,242,' + al.toFixed(3) + ')');
+        mg.addColorStop(1, 'rgba(255,214,152,0)');
+      }
+      ctx.strokeStyle = mg; ctx.lineWidth = mt.tint === 'champagne' ? 1.6 : 2; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(mt.x, mt.y); ctx.lineTo(tx, ty); ctx.stroke();
     }
   }

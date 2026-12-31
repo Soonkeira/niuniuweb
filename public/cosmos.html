@@ -31,10 +31,40 @@
   document.documentElement.classList.toggle('night', isNight);
   var tc = typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
   if (tc) tc.content = isNight ? '#101b31' : '#f5f5f7';
+  var qs = (typeof location !== 'undefined' && location && typeof location.search === 'string') ? location.search : '';
+  var ov = '';
+  if (qs) {
+    var pairs = (qs.charAt(0) === '?' ? qs.slice(1) : qs).split('&');
+    for (var i = 0; i < pairs.length; i++) {
+      var part = pairs[i];
+      if (!part) continue;
+      var eq = part.indexOf('=');
+      if ((eq >= 0 ? part.slice(0, eq) : part) !== 'festival') continue;
+      var v = eq >= 0 ? part.slice(eq + 1) : '';
+      try { ov = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { ov = v; }
+    }
+    ov = ov.trim().toLowerCase();
+  }
+  var isNewYear = false;
+  if (ov === 'newyear') {
+    isNewYear = true;
+  } else if (ov === 'default' || ov === 'off' || ov === 'none' || ov === 'spring' || ov === 'midautumn' || ov === 'winter') {
+    isNewYear = false;
+  } else {
+    var optOut = false;
+    try { optOut = localStorage.getItem('nn-festival-optout') === '1'; } catch (e) {}
+    if (!optOut) {
+      var mmdd = new Date(Date.now() + 8 * 3600000).toISOString().slice(5, 10);
+      isNewYear = (mmdd === '12-31' || (mmdd >= '01-01' && mmdd <= '01-03'));
+    }
+  }
+  if (isNewYear) document.documentElement.dataset.festival = 'newyear';
   var sky = document.createElement('link');
   sky.rel = 'preload';
   sky.as = 'image';
-  sky.href = isNight ? '/assets/deep-space-0a1cd4fd.webp' : '/assets/cloud-sky-a1de18b3.webp';
+  sky.href = isNewYear
+    ? (isNight ? '/assets/newyear-night-1a67300c.webp' : '/assets/newyear-day-ea1409b8.webp')
+    : (isNight ? '/assets/deep-space-0a1cd4fd.webp' : '/assets/cloud-sky-a1de18b3.webp');
   document.head.appendChild(sky);
   var h = location.hash || '';
   if (/^#\/(room|highlights|arena|gifters|gifter|digest|me)\b/.test(h)) {
@@ -230,6 +260,10 @@
         <span id="stageVisitTxt">累计访客统计中…</span>
       </div>
       <div class="stage-festival-chip" id="stageFestivalChip" hidden></div>
+      <button type="button" class="stage-splash-replay" id="nySplashReplayBtn" hidden>
+        <svg class="ni-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2l1.65 5.15L14.8 8l-5.15 1.65L8 14.8l-1.65-5.15L1.2 8l5.15-1.65L8 1.2z"/></svg>
+        <span>2027 新年寄语</span>
+      </button>
       <div class="stage-actions-row">
         <a class="stage-livewall-cta stage-wishtree-cta" href="/wish-tree">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20v-7"/><path d="M12 13c-3.5 0-6-2.4-6-5.5C6 4.8 8.7 3 12 3s6 1.8 6 4.5c0 3.1-2.5 5.5-6 5.5z"/><path d="M8 20h8"/></svg>
@@ -563,6 +597,53 @@
     <button type="button" class="kbd" id="cmdCloseBtn" aria-label="关闭全站搜索">ESC</button>
   </div>
   <div class="cmd-list" id="cmdList"></div>
+</dialog>
+
+<!-- 2027 元旦开屏纪念寄语 -->
+<dialog class="ny2027-splash" id="ny2027SplashDialog" aria-labelledby="ny2027SplashTitle" closedby="closerequest">
+  <canvas class="ny2027-canvas" id="ny2027SplashCanvas" aria-hidden="true"></canvas>
+  <button type="button" class="ny2027-close" id="ny2027SplashClose" aria-label="关闭 2027 新年寄语">
+    <svg class="ni-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+  </button>
+  <div class="ny2027-spread">
+    <div class="ny2027-media">
+      <figure class="ny2027-figure ny2027-print">
+        <span class="ny2027-tape" aria-hidden="true"></span>
+        <div class="ny2027-photo-frame" id="ny2027PhotoFrame">
+          <img class="ny2027-photo" id="ny2027SplashPhoto" data-src="/assets/newyear-2027-group-be815c36.jpg" alt="牛牛传媒 2027 元旦跨年合影" width="1604" height="980" decoding="async">
+        </div>
+        <figcaption class="ny2027-photo-cap">2027.01.01 · 牛牛传媒跨年合影</figcaption>
+      </figure>
+    </div>
+    <div class="ny2027-letter">
+      <div class="ny2027-brand">
+        <img src="/assets/logo.png?v=__V_LOGO__" alt="" width="24" height="24">
+        <span>牛牛宇宙</span>
+      </div>
+      <div class="ny2027-year-row">
+        <div class="ny2027-year" aria-label="2027">
+          <span class="ny2027-digit" style="--i:0">2</span>
+          <span class="ny2027-digit" style="--i:1">0</span>
+          <span class="ny2027-digit" style="--i:2">2</span>
+          <span class="ny2027-digit" style="--i:3">7</span>
+        </div>
+        <span class="ny2027-year-tag">元旦快乐</span>
+      </div>
+      <h1 class="ny2027-title" id="ny2027SplashTitle">2027，幸好我们又见面了。</h1>
+      <div class="ny2027-copy">
+        <p class="ny2027-stanza" style="--stanza:0">这一年，我们因十颗星星相遇，<br>在无数个平凡的夜晚，一起笑、一起闹，<br>也在不经意间，成为了彼此生活里的一点陪伴。</p>
+        <p class="ny2027-stanza" style="--stanza:1">新的一年，愿直播间里有笑不完的梗，<br>屏幕外的你，也有说不完的好消息。</p>
+        <p class="ny2027-stanza" style="--stanza:2">愿我们喜欢的人越来越好，<br>也愿我们自己，慢慢成为想成为的人。</p>
+        <p class="ny2027-stanza ny2027-highlight" style="--stanza:3">宇宙很大，能遇见你们，真好。</p>
+        <p class="ny2027-stanza ny2027-salute" style="--stanza:4"><span>元旦快乐，各位水友！</span><svg class="ny2027-heart" viewBox="0 0 24 24" width="16" height="16" aria-label="爱心" role="img"><path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></p>
+        <p class="ny2027-sig">—— 牛牛宇宙 · 2027.01.01</p>
+      </div>
+      <div class="ny2027-actions">
+        <button type="button" class="ny2027-cta" id="ny2027SplashCta" autofocus><span>一起开启 2027</span></button>
+        <button type="button" class="ny2027-fw-trigger" id="ny2027SplashFwBtn"><svg class="ni-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 2v2.4M8 11.6V14M2 8h2.4M11.6 8H14M3.8 3.8l1.7 1.7M10.5 10.5l1.7 1.7M12.2 3.8l-1.7 1.7M5.5 10.5l-1.7 1.7"/></svg><span>放一朵烟花</span></button>
+      </div>
+    </div>
+  </div>
 </dialog>
 
 <script defer src="/assets/nn-core.js?v=__V_NN_CORE_JS__"></script>

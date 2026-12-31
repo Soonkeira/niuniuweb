@@ -361,6 +361,13 @@
     mo.observe(mainEl, { childList: true, subtree: true });
   }
 
+  function isNewYearFestival() {
+    return !!(root && root.dataset && root.dataset.festival === 'newyear');
+  }
+  function beijingYear() {
+    return new Date(Date.now() + 8 * 3600000).getUTCFullYear();
+  }
+
   /* ================= 星光便签：hover 星点迸发 (Star Spark) ================= */
   document.addEventListener('pointerover', function (e) {
     if (reduceMotion) return;
@@ -369,13 +376,14 @@
     note._hpspark = true;
     setTimeout(function () { note._hpspark = false; }, 420);
     var col = (getComputedStyle(note).getPropertyValue('--wn-col') || '#FFC06A').trim();
+    var nyPalette = isNewYearFestival() ? [col, '#ffd27d', col, '#9bd4ff'] : null;
     for (var i = 0; i < 4; i++) {
       var s = document.createElement('span');
       s.className = 'hp-mini-spark';
       s.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 1.4l1.65 4.95L14.6 8l-4.95 1.65L8 14.6l-1.65-4.95L1.4 8l4.95-1.65L8 1.4z"/></svg>';
       s.style.left = (12 + Math.random() * 72).toFixed(1) + '%';
       s.style.top = (20 + Math.random() * 55).toFixed(1) + '%';
-      s.style.color = col;
+      s.style.color = nyPalette ? nyPalette[i % nyPalette.length] : col;
       note.appendChild(s);
       if (s.animate) {
         (function (el) {
@@ -690,11 +698,22 @@
   function paintStamp(note) {
     if (!scrollStamp) return;
     var s = stampState;
+    var ny = isNewYearFestival();
     scrollStamp.classList.toggle('is-stamped', s.stamped);
     scrollStamp.setAttribute('aria-pressed', String(s.stamped));
+    var stampLabel = scrollStamp.querySelector ? scrollStamp.querySelector('span') : null;
+    if (stampLabel) {
+      if (stampLabel.dataset && !stampLabel.dataset.defaultText) {
+        stampLabel.dataset.defaultText = stampLabel.textContent || '星光纪念章';
+      }
+      stampLabel.textContent = ny ? '元旦星光纪念章' : ((stampLabel.dataset && stampLabel.dataset.defaultText) || '星光纪念章');
+    }
     if (scrollStampNote) {
+      var stampedText = ny
+        ? (beijingYear() + ' 元旦限定纪念章已盖印 · ' + s.date + (s.bound ? '' : '（仅本机）'))
+        : ('已打卡 · ' + s.date + (s.bound ? '' : '（仅本机）'));
       scrollStampNote.textContent = note != null ? note
-        : (s.stamped ? ('已打卡 · ' + s.date + (s.bound ? '' : '（仅本机）')) : '点击盖章，留下今天的纪念');
+        : (s.stamped ? stampedText : '点击盖章，留下今天的纪念');
     }
     scrollStamp.title = s.stamped ? ('已打卡 ' + s.date + '，点击取消') : '点击打卡盖章';
     scrollStamp.disabled = s.loading;
@@ -775,11 +794,16 @@
           paintStamp(err && err.status === 429 ? '操作太频繁，请稍后再试' : '打卡失败，请重试');
         });
     });
-    window.addEventListener('nn-member-change', function () {
-      stampReqSeq += 1;
-      stampState.loading = false;
-      loadStamp();
-    });
+    if (window.addEventListener) {
+      window.addEventListener('nn-member-change', function () {
+        stampReqSeq += 1;
+        stampState.loading = false;
+        loadStamp();
+      });
+      window.addEventListener('cosmos:festival', function () {
+        paintStamp();
+      });
+    }
     paintStamp();
     loadStamp();
   }
@@ -818,6 +842,1043 @@
     btn.addEventListener('pointermove', function (e) { if (e.pointerType === 'touch') return; place(e); });
     btn.addEventListener('pointerleave', hide);
     btn.addEventListener('blur', hide);
+  })();
+
+  /* ================= 2027 元旦开屏纪念寄语（策略解析 + 有限状态机） ================= */
+  var SPLASH_SEEN_KEY = 'nn-ny2027-splash-seen';
+  function parseSplashQuery(search) {
+    var raw = typeof search === 'string'
+      ? search
+      : (typeof location !== 'undefined' && location && typeof location.search === 'string' ? location.search : '');
+    if (!raw) return '';
+    var q = raw.charAt(0) === '?' ? raw.slice(1) : raw;
+    if (!q) return '';
+    var parts = q.split('&');
+    var val = '';
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i];
+      if (!part) continue;
+      var eq = part.indexOf('=');
+      var k = eq >= 0 ? part.slice(0, eq) : part;
+      if (k !== 'splash') continue;
+      var v = eq >= 0 ? part.slice(eq + 1) : '';
+      try { val = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { val = v; }
+    }
+    return String(val || '').trim().toLowerCase();
+  }
+  function resolveSplashPolicy(input) {
+    var cfg = input && typeof input === 'object' ? input : {};
+    var splashParam = parseSplashQuery(typeof cfg.search === 'string' ? cfg.search : '');
+    if (splashParam === '2027' || splashParam === '1') {
+      return { shouldAutoOpen: true, showReplay: true, reason: 'query' };
+    }
+    var isNewYear = cfg.festivalId === 'newyear' && !cfg.optedOut;
+    if (!isNewYear) {
+      return { shouldAutoOpen: false, showReplay: false, reason: 'inactive' };
+    }
+    var hashStr = typeof cfg.hash === 'string' ? cfg.hash.trim() : '';
+    var hasHash = !!(hashStr && hashStr !== '#');
+    var shouldAuto = !cfg.seen && !hasHash;
+    return {
+      shouldAutoOpen: shouldAuto,
+      showReplay: true,
+      reason: shouldAuto ? 'auto' : 'none',
+    };
+  }
+  (function initNewYearSplash() {
+    var splashDialog = document.getElementById('ny2027SplashDialog');
+    var splashCanvas = document.getElementById('ny2027SplashCanvas');
+    var splashPhoto = document.getElementById('ny2027SplashPhoto');
+    var splashCta = document.getElementById('ny2027SplashCta');
+    var splashFwBtn = document.getElementById('ny2027SplashFwBtn');
+    var splashCloseBtn = document.getElementById('ny2027SplashClose');
+    var replayBtn = document.getElementById('nySplashReplayBtn');
+    var splashState = 'closed';
+    var ctaDelayTimer = null;
+    var closeFailsafeTimer = null;
+
+    function createSplashFireworks(canvas) {
+      var ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+      var PALETTE = ['#d92d20', '#e03e2d', '#ea580c', '#d97706', '#ca8a04', '#e11d48', '#2563eb'];
+      var STREAMER_PALETTE = ['#d92d20', '#d97706', '#ea580c', '#2563eb'];
+      var BURST_CONFETTI_PALETTE = ['#d92d20', '#ea580c', '#d97706', '#ca8a04', '#e11d48', '#2563eb'];
+      var RING_PAIRS = [
+        ['#d92d20', '#d97706'],
+        ['#e11d48', '#ca8a04'],
+        ['#ea580c', '#2563eb'],
+        ['#e03e2d', '#ca8a04'],
+      ];
+      var rockets = [];
+      var sparks = [];
+      var glints = [];
+      var flashes = [];
+      var confetti = [];
+      var streamers = [];
+      var burstConfetti = [];
+      var pendingSalvo = [];
+      var active = false;
+      var rafId = 0;
+      var width = 1440;
+      var height = 900;
+      var dpr = 1;
+      var isMobile = false;
+      var maxRockets = 6;
+      var maxSparks = 220;
+      var maxConfetti = 24;
+      var maxStreamers = 10;
+      var targetStreamers = 4;
+      var maxBurstConfetti = 48;
+      var maxGlints = 48;
+      var maxFlashes = 8;
+      var lastTs = 0;
+      var nextAutoAt = 0;
+      var zoneCursor = 0;
+      var styleCursor = 0;
+
+      function getNow() {
+        return (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
+          ? performance.now()
+          : Date.now();
+      }
+      function pickColor() {
+        return PALETTE[Math.floor(Math.random() * PALETTE.length)];
+      }
+      function nextStyle() {
+        styleCursor += 1;
+        return styleCursor % 2 === 0 ? 'double-ring' : 'chrysanthemum';
+      }
+      function cancelLoop() {
+        if (rafId) {
+          if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      }
+      function scheduleLoop() {
+        if (!active || rafId || reduceMotion || !ctx || document.hidden) return;
+        lastTs = getNow();
+        rafId = requestAnimationFrame(tick);
+      }
+      function clampPool(arr, cap) {
+        if (arr.length > cap) arr.splice(0, arr.length - cap);
+      }
+      function resize() {
+        if (!canvas || !ctx) return;
+        width = Math.max(320, Number(window.innerWidth) || 1440);
+        height = Math.max(480, Number(window.innerHeight) || 900);
+        isMobile = width < 720;
+        maxSparks = isMobile ? 110 : 220;
+        maxConfetti = isMobile ? 12 : 24;
+        maxStreamers = isMobile ? 6 : 10;
+        targetStreamers = isMobile ? 3 : 4;
+        maxBurstConfetti = isMobile ? 28 : 48;
+        maxGlints = isMobile ? 24 : 48;
+        dpr = Math.min(Number(window.devicePixelRatio) || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        if (typeof ctx.setTransform === 'function') {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        clampPool(sparks, maxSparks);
+        clampPool(confetti, maxConfetti);
+        clampPool(streamers, maxStreamers);
+        clampPool(burstConfetti, maxBurstConfetti);
+        clampPool(glints, maxGlints);
+      }
+      function makeConfettiPiece(randomY) {
+        var band = isMobile ? 'top' : (Math.random() < 0.5 ? 'left' : 'right');
+        var x;
+        var y;
+        if (band === 'left') {
+          x = width * (0.02 + Math.random() * 0.18);
+          y = randomY ? Math.random() * height : -12 - Math.random() * 48;
+        } else if (band === 'right') {
+          x = width * (0.80 + Math.random() * 0.18);
+          y = randomY ? Math.random() * height : -12 - Math.random() * 48;
+        } else {
+          x = width * (0.04 + Math.random() * 0.92);
+          y = randomY ? Math.random() * height * 0.28 : -10 - Math.random() * 32;
+        }
+        return {
+          x: x,
+          y: y,
+          vx: (Math.random() - 0.5) * 0.36,
+          vy: 0.42 + Math.random() * 0.48,
+          w: 5 + Math.random() * 3,
+          h: 3 + Math.random() * 1.4,
+          color: pickColor(),
+          alpha: 0.55 + Math.random() * 0.23,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.045,
+          phase: Math.random() * Math.PI * 2,
+          vphase: 0.045 + Math.random() * 0.04,
+          shape: Math.random() < 0.45 ? 'diamond' : 'ribbon',
+          band: band,
+        };
+      }
+      function seedConfetti() {
+        confetti.length = 0;
+        for (var i = 0; i < maxConfetti; i++) {
+          confetti.push(makeConfettiPiece(true));
+        }
+      }
+      function getPhotoTopZone() {
+        var printEl = (splashDialog && typeof splashDialog.querySelector === 'function'
+          ? splashDialog.querySelector('.ny2027-print')
+          : null) || (typeof document.querySelector === 'function' ? document.querySelector('.ny2027-print') : null);
+        if (printEl && typeof printEl.getBoundingClientRect === 'function') {
+          var rect = printEl.getBoundingClientRect();
+          if (rect && rect.width > 0 && rect.height > 0) {
+            var left = Math.max(16, rect.left + 8);
+            var right = Math.min(width - 16, rect.right - 8);
+            return {
+              left: left,
+              right: Math.max(left + 20, right),
+              top: rect.top,
+            };
+          }
+        }
+        return isMobile
+          ? { left: width * 0.08, right: width * 0.92, top: height * 0.24 }
+          : { left: width * 0.16, right: width * 0.50, top: height * 0.22 };
+      }
+      function makeStreamer() {
+        var zone = getPhotoTopZone();
+        var span = Math.max(20, zone.right - zone.left);
+        var x = zone.left + Math.random() * span;
+        var minY = Math.max(8, zone.top - 96);
+        var maxY = Math.max(minY + 12, Math.max(24, zone.top - 16));
+        var y = minY + Math.random() * (maxY - minY);
+        var center = (zone.left + zone.right) * 0.5;
+        var outward = x < center ? -1 : 1;
+        return {
+          x: x,
+          y: y,
+          vx: outward * (0.08 + Math.random() * 0.20) + (Math.random() - 0.5) * 0.12,
+          vy: 0.30 + Math.random() * 0.34,
+          length: 14 + Math.random() * 8,
+          amp: 2.0 + Math.random() * 1.5,
+          phase: Math.random() * Math.PI * 2,
+          vphase: 0.06 + Math.random() * 0.05,
+          rot: (Math.random() - 0.5) * 0.65,
+          vrot: (Math.random() - 0.5) * 0.02,
+          color: STREAMER_PALETTE[Math.floor(Math.random() * STREAMER_PALETTE.length)],
+          life: 0,
+          maxLife: 70 + Math.floor(Math.random() * 41),
+          maxYCut: zone.top + 36,
+        };
+      }
+      function seedStreamers() {
+        streamers.length = 0;
+        var count = Math.min(6, maxStreamers);
+        for (var i = 0; i < count; i++) {
+          streamers.push(makeStreamer());
+        }
+      }
+      function burstConfettiAt(x, y) {
+        if (!active || !ctx || reduceMotion) return false;
+        var cx = Math.max(16, Math.min(width - 16, x));
+        var cy = Math.max(16, Math.min(height - 16, y));
+        var count = isMobile ? 20 : 34;
+        var i;
+        for (i = 0; i < count; i++) {
+          var deg = -155 + Math.random() * 130;
+          var angle = (deg * Math.PI) / 180;
+          var speed = 4.2 + Math.random() * 5.6;
+          burstConfetti.push({
+            x: cx + (Math.random() - 0.5) * 18,
+            y: cy + (Math.random() - 0.5) * 8,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            w: 6 + Math.random() * 4,
+            h: 3.5 + Math.random() * 2,
+            drag: 0.955,
+            gravity: 0.19,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.24,
+            phase: Math.random() * Math.PI * 2,
+            vphase: 0.18 + Math.random() * 0.16,
+            color: BURST_CONFETTI_PALETTE[Math.floor(Math.random() * BURST_CONFETTI_PALETTE.length)],
+            life: 0,
+            maxLife: 42 + Math.floor(Math.random() * 22),
+          });
+        }
+        clampPool(burstConfetti, maxBurstConfetti);
+        for (i = 0; i < 8; i++) {
+          var gDeg = -165 + (150 * i) / 7 + (Math.random() - 0.5) * 14;
+          var gAngle = (gDeg * Math.PI) / 180;
+          var gDist = 14 + Math.random() * 34;
+          addGlint(
+            cx + Math.cos(gAngle) * gDist,
+            cy + Math.sin(gAngle) * gDist,
+            BURST_CONFETTI_PALETTE[i % BURST_CONFETTI_PALETTE.length],
+            3.4 + Math.random() * 2.2
+          );
+        }
+        scheduleLoop();
+        return true;
+      }
+      function pickMarginTarget() {
+        if (isMobile) {
+          var leftSide = (zoneCursor % 2) === 0;
+          zoneCursor += 1;
+          return {
+            x: width * (leftSide ? (0.10 + Math.random() * 0.20) : (0.70 + Math.random() * 0.20)),
+            y: height * (0.06 + Math.random() * 0.16),
+          };
+        }
+        var zone = zoneCursor % 3;
+        zoneCursor += 1;
+        if (zone === 0) {
+          return {
+            x: width * (0.06 + Math.random() * 0.16),
+            y: height * (0.16 + Math.random() * 0.58),
+          };
+        }
+        if (zone === 1) {
+          return {
+            x: width * (0.78 + Math.random() * 0.16),
+            y: height * (0.16 + Math.random() * 0.58),
+          };
+        }
+        return {
+          x: width * (0.24 + Math.random() * 0.52),
+          y: height * (0.10 + Math.random() * 0.14),
+        };
+      }
+      function addGlint(x, y, color, r) {
+        if (glints.length >= maxGlints) glints.shift();
+        glints.push({
+          x: x,
+          y: y,
+          r: r || (3.2 + Math.random() * 2.4),
+          color: color,
+          life: 0,
+          maxLife: 16 + Math.floor(Math.random() * 10),
+          rot: Math.random() * (Math.PI / 4),
+        });
+      }
+      function spawnBurst(x, y, style) {
+        var pair = RING_PAIRS[Math.floor(Math.random() * RING_PAIRS.length)];
+        var primary = pair[0];
+        var secondary = pair[1];
+        var chosenStyle = style || nextStyle();
+        var i;
+        var angle;
+        var speed;
+        var rays;
+        if (chosenStyle === 'double-ring') {
+          var outerCount = isMobile ? 16 : 24;
+          var innerCount = isMobile ? 10 : 14;
+          if (flashes.length >= maxFlashes) flashes.shift();
+          flashes.push({
+            x: x,
+            y: y,
+            r: 8,
+            maxR: isMobile ? 54 : 78,
+            color: primary,
+            life: 0,
+            maxLife: 10,
+          });
+          for (i = 0; i < outerCount; i++) {
+            angle = (Math.PI * 2 * i) / outerCount + (Math.random() - 0.5) * 0.12;
+            speed = (isMobile ? 2.8 : 3.7) + Math.random() * 1.4;
+            sparks.push({
+              x: x,
+              y: y,
+              px: x,
+              py: y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              color: i % 3 === 0 ? pickColor() : primary,
+              size: 1.8 + Math.random() * 0.8,
+              alpha: 1,
+              life: 0,
+              maxLife: 48 + Math.floor(Math.random() * 18),
+              drag: 0.962,
+              gravity: 0.045,
+              sparkled: false,
+            });
+          }
+          for (i = 0; i < innerCount; i++) {
+            angle = (Math.PI * 2 * i) / innerCount + 0.15;
+            speed = (isMobile ? 1.65 : 2.15) + Math.random() * 0.7;
+            sparks.push({
+              x: x,
+              y: y,
+              px: x,
+              py: y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              color: secondary,
+              size: 1.6 + Math.random() * 0.6,
+              alpha: 1,
+              life: 0,
+              maxLife: 42 + Math.floor(Math.random() * 14),
+              drag: 0.962,
+              gravity: 0.042,
+              sparkled: true,
+            });
+          }
+        } else {
+          rays = isMobile ? 22 : (32 + Math.floor(Math.random() * 10));
+          for (i = 0; i < rays; i++) {
+            angle = (Math.PI * 2 * i) / rays + (Math.random() - 0.5) * 0.14;
+            speed = (isMobile ? 2.5 : 3.1) + Math.random() * (isMobile ? 1.8 : 2.5);
+            sparks.push({
+              x: x,
+              y: y,
+              px: x,
+              py: y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              color: i % 2 === 0 ? primary : secondary,
+              size: 1.6 + Math.random() * 1.0,
+              alpha: 1,
+              life: 0,
+              maxLife: 46 + Math.floor(Math.random() * 22),
+              drag: 0.962,
+              gravity: 0.045,
+              sparkled: false,
+            });
+          }
+        }
+        clampPool(sparks, maxSparks);
+        var glintCount = isMobile ? 5 : 8;
+        var glintRadius = isMobile ? 34 : 52;
+        for (i = 0; i < glintCount; i++) {
+          angle = (Math.PI * 2 * i) / glintCount + Math.random() * 0.35;
+          var dist = glintRadius * (0.62 + Math.random() * 0.45);
+          addGlint(
+            x + Math.cos(angle) * dist,
+            y + Math.sin(angle) * dist,
+            i % 2 === 0 ? secondary : primary,
+            3.2 + Math.random() * 2.2
+          );
+        }
+      }
+      function spawnRocket(tx, ty, style) {
+        if (rockets.length >= maxRockets) {
+          var oldest = rockets.shift();
+          if (oldest) spawnBurst(oldest.x, oldest.y, oldest.style);
+        }
+        var pair = RING_PAIRS[Math.floor(Math.random() * RING_PAIRS.length)];
+        var startX = Math.max(24, Math.min(width - 24, tx + (Math.random() - 0.5) * (isMobile ? 48 : 90)));
+        var startY = height + 10;
+        var frames = isMobile ? 22 : 28;
+        rockets.push({
+          x: startX,
+          y: startY,
+          vx: (tx - startX) / frames,
+          vy: (ty - startY) / frames,
+          tx: tx,
+          ty: ty,
+          color: pair[0],
+          style: style || nextStyle(),
+          trail: [{ x: startX, y: startY }],
+          age: 0,
+          maxAge: frames,
+        });
+      }
+      function drawFourPointStar(c, x, y, outerR, innerR, rot) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(rot);
+        c.beginPath();
+        for (var i = 0; i < 8; i++) {
+          var r = i % 2 === 0 ? outerR : innerR;
+          var a = (Math.PI * i) / 4;
+          var px = Math.cos(a) * r;
+          var py = Math.sin(a) * r;
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+      function stepAndDraw(now) {
+        var dt = Math.min(2, Math.max(0.5, (now - lastTs) / 16.67));
+        lastTs = now;
+
+        if (splashState === 'open') {
+          for (var p = pendingSalvo.length - 1; p >= 0; p--) {
+            if (now >= pendingSalvo[p].at) {
+              var shot = pendingSalvo.splice(p, 1)[0];
+              spawnRocket(width * shot.xRatio, height * shot.yRatio, shot.style);
+            }
+          }
+          if (pendingSalvo.length === 0 && now >= nextAutoAt) {
+            var autoTarget = pickMarginTarget();
+            spawnRocket(autoTarget.x, autoTarget.y, nextStyle());
+            nextAutoAt = now + 1100 + Math.random() * 650;
+          }
+          if (streamers.length < targetStreamers && streamers.length < maxStreamers) {
+            streamers.push(makeStreamer());
+          }
+        }
+
+        ctx.clearRect(0, 0, width, height);
+
+        var i;
+        for (i = 0; i < confetti.length; i++) {
+          var cf = confetti[i];
+          cf.phase += cf.vphase * dt;
+          cf.rot += cf.vrot * dt;
+          cf.x += (cf.vx + Math.sin(cf.phase) * 0.28) * dt;
+          cf.y += cf.vy * dt;
+          var outY = cf.band === 'top' ? (cf.y > height * 0.30) : (cf.y > height + 16);
+          if (outY) {
+            confetti[i] = makeConfettiPiece(false);
+            cf = confetti[i];
+          }
+          var flutter = Math.max(0.22, Math.abs(Math.cos(cf.phase)));
+          ctx.save();
+          ctx.translate(cf.x, cf.y);
+          ctx.rotate(cf.rot);
+          ctx.scale(flutter, 1);
+          ctx.globalAlpha = cf.alpha;
+          ctx.fillStyle = cf.color;
+          if (cf.shape === 'diamond') {
+            ctx.beginPath();
+            ctx.moveTo(0, -cf.h);
+            ctx.lineTo(cf.w * 0.55, 0);
+            ctx.lineTo(0, cf.h);
+            ctx.lineTo(-cf.w * 0.55, 0);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillRect(-cf.w * 0.5, -cf.h * 0.5, cf.w, cf.h);
+          }
+          ctx.restore();
+        }
+
+        for (i = streamers.length - 1; i >= 0; i--) {
+          var st = streamers[i];
+          st.life += dt;
+          st.phase += st.vphase * dt;
+          st.rot += st.vrot * dt;
+          st.x += (st.vx + Math.sin(st.phase) * 0.22) * dt;
+          st.y += st.vy * dt;
+          if (st.life >= st.maxLife || st.y > st.maxYCut) {
+            streamers.splice(i, 1);
+            continue;
+          }
+          var stRatio = st.life / st.maxLife;
+          var stLifeFade = stRatio < 0.14
+            ? (stRatio / 0.14)
+            : (stRatio > 0.65 ? Math.max(0, 1 - (stRatio - 0.65) / 0.35) : 1);
+          var stEdgeFade = st.y > st.maxYCut - 24
+            ? Math.max(0, (st.maxYCut - st.y) / 24)
+            : 1;
+          var stAlpha = 0.78 * Math.min(stLifeFade, stEdgeFade);
+          if (stAlpha <= 0.01) continue;
+          ctx.save();
+          ctx.translate(st.x, st.y);
+          ctx.rotate(st.rot);
+          ctx.strokeStyle = st.color;
+          ctx.globalAlpha = stAlpha;
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (var seg = 0; seg <= 5; seg++) {
+            var u = seg / 5;
+            var rx = Math.sin(st.phase + u * Math.PI * 2.2) * st.amp;
+            var ry = (u - 0.5) * st.length;
+            if (seg === 0) ctx.moveTo(rx, ry);
+            else ctx.lineTo(rx, ry);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (i = burstConfetti.length - 1; i >= 0; i--) {
+          var bc = burstConfetti[i];
+          var bcDrag = Math.pow(bc.drag, dt);
+          bc.vx *= bcDrag;
+          bc.vy = bc.vy * bcDrag + bc.gravity * dt;
+          bc.x += bc.vx * dt;
+          bc.y += bc.vy * dt;
+          bc.rot += bc.vrot * dt;
+          bc.phase += bc.vphase * dt;
+          bc.life += dt;
+          if (bc.life >= bc.maxLife) {
+            burstConfetti.splice(i, 1);
+            continue;
+          }
+          var bcProg = bc.life / bc.maxLife;
+          var bcAlpha = bcProg < 0.65 ? 0.94 : Math.max(0, 0.94 * (1 - (bcProg - 0.65) / 0.35));
+          var bcFlutter = Math.max(0.18, Math.abs(Math.cos(bc.phase)));
+          ctx.save();
+          ctx.translate(bc.x, bc.y);
+          ctx.rotate(bc.rot);
+          ctx.scale(bcFlutter, 1);
+          ctx.globalAlpha = bcAlpha;
+          ctx.fillStyle = bc.color;
+          ctx.fillRect(-bc.w * 0.5, -bc.h * 0.5, bc.w, bc.h);
+          ctx.restore();
+        }
+
+        for (i = flashes.length - 1; i >= 0; i--) {
+          var fl = flashes[i];
+          fl.life += dt;
+          if (fl.life >= fl.maxLife) {
+            flashes.splice(i, 1);
+            continue;
+          }
+          var ft = 1 - (fl.life / fl.maxLife);
+          var fr = fl.r + (fl.maxR - fl.r) * (1 - ft);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(fl.x, fl.y, fr, 0, Math.PI * 2);
+          ctx.strokeStyle = fl.color;
+          ctx.globalAlpha = 0.16 * ft;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (i = rockets.length - 1; i >= 0; i--) {
+          var rk = rockets[i];
+          rk.age += dt;
+          rk.x += rk.vx * dt;
+          rk.y += rk.vy * dt;
+          rk.trail.push({ x: rk.x, y: rk.y });
+          if (rk.trail.length > 5) rk.trail.shift();
+
+          for (var t = 1; t < rk.trail.length; t++) {
+            var p0 = rk.trail[t - 1];
+            var p1 = rk.trail[t];
+            var ratio = t / rk.trail.length;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.strokeStyle = rk.color;
+            ctx.globalAlpha = 0.28 + ratio * 0.68;
+            ctx.lineWidth = 0.7 + ratio * 1.4;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(rk.x, rk.y, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = rk.color;
+          ctx.globalAlpha = 0.95;
+          ctx.fill();
+          ctx.restore();
+
+          if (rk.age >= rk.maxAge || rk.y <= rk.ty) {
+            rockets.splice(i, 1);
+            spawnBurst(rk.tx, rk.ty, rk.style);
+          }
+        }
+
+        for (i = sparks.length - 1; i >= 0; i--) {
+          var sp = sparks[i];
+          sp.px = sp.x;
+          sp.py = sp.y;
+          var dragPow = Math.pow(sp.drag, dt);
+          sp.vx *= dragPow;
+          sp.vy = sp.vy * dragPow + sp.gravity * dt;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.life += dt;
+          if (sp.life >= sp.maxLife) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          var progress = sp.life / sp.maxLife;
+          if (!sp.sparkled && progress > 0.48 && progress < 0.64 && Math.random() < 0.14) {
+            sp.sparkled = true;
+            addGlint(sp.x, sp.y, sp.color, 2.8 + Math.random() * 1.8);
+          }
+          var alpha = progress < 0.15 ? 0.95 : Math.max(0, 1 - Math.pow((progress - 0.15) / 0.85, 1.35));
+          ctx.save();
+          ctx.strokeStyle = sp.color;
+          ctx.fillStyle = sp.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = Math.max(1.2, sp.size * 0.95);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sp.px, sp.py);
+          ctx.lineTo(sp.x, sp.y);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.size * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (i = glints.length - 1; i >= 0; i--) {
+          var gl = glints[i];
+          gl.life += dt;
+          if (gl.life >= gl.maxLife) {
+            glints.splice(i, 1);
+            continue;
+          }
+          var gt = gl.life / gl.maxLife;
+          var gAlpha = gt < 0.35 ? (gt / 0.35) : (1 - (gt - 0.35) / 0.65);
+          var gScale = 0.65 + Math.sin(gt * Math.PI) * 0.55;
+          ctx.save();
+          ctx.fillStyle = gl.color;
+          ctx.globalAlpha = Math.max(0, Math.min(0.95, gAlpha));
+          drawFourPointStar(ctx, gl.x, gl.y, gl.r * gScale, gl.r * 0.30 * gScale, gl.rot);
+          ctx.restore();
+        }
+      }
+      function tick(ts) {
+        rafId = 0;
+        if (!active || reduceMotion || document.hidden) return;
+        var now = typeof ts === 'number' && isFinite(ts) ? ts : getNow();
+        stepAndDraw(now);
+        if (active && !reduceMotion && !document.hidden) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+      function start() {
+        if (!canvas || !ctx || reduceMotion) return false;
+        active = true;
+        resize();
+        seedConfetti();
+        seedStreamers();
+        var now = getNow();
+        var salvo = isMobile
+          ? [
+            { delay: 0, xRatio: 0.18, yRatio: 0.11, style: 'chrysanthemum' },
+            { delay: 240, xRatio: 0.82, yRatio: 0.12, style: 'double-ring' },
+            { delay: 520, xRatio: 0.26, yRatio: 0.19, style: 'double-ring' },
+            { delay: 820, xRatio: 0.76, yRatio: 0.18, style: 'chrysanthemum' },
+          ]
+          : [
+            { delay: 0, xRatio: 0.13, yRatio: 0.22, style: 'chrysanthemum' },
+            { delay: 240, xRatio: 0.87, yRatio: 0.20, style: 'double-ring' },
+            { delay: 520, xRatio: 0.10, yRatio: 0.66, style: 'double-ring' },
+            { delay: 820, xRatio: 0.90, yRatio: 0.64, style: 'chrysanthemum' },
+          ];
+        pendingSalvo.length = 0;
+        for (var i = 0; i < salvo.length; i++) {
+          pendingSalvo.push({
+            at: now + salvo[i].delay,
+            xRatio: salvo[i].xRatio,
+            yRatio: salvo[i].yRatio,
+            style: salvo[i].style,
+          });
+        }
+        nextAutoAt = now + 1550;
+        scheduleLoop();
+        return true;
+      }
+      function pause() {
+        cancelLoop();
+      }
+      function resume() {
+        scheduleLoop();
+      }
+      function stop() {
+        active = false;
+        cancelLoop();
+        rockets.length = 0;
+        sparks.length = 0;
+        glints.length = 0;
+        flashes.length = 0;
+        confetti.length = 0;
+        streamers.length = 0;
+        burstConfetti.length = 0;
+        pendingSalvo.length = 0;
+        if (ctx) {
+          try { ctx.clearRect(0, 0, width, height); } catch (e) {}
+        }
+      }
+      function launchAt(x, y, immediateBurst) {
+        if (!active || !ctx || reduceMotion) return false;
+        var cx = Math.max(20, Math.min(width - 20, x));
+        var cy = Math.max(20, Math.min(height - 20, y));
+        if (immediateBurst) {
+          spawnBurst(cx, cy, nextStyle());
+        } else {
+          spawnRocket(cx, cy, nextStyle());
+        }
+        scheduleLoop();
+        return true;
+      }
+      function launchRandom() {
+        if (!active || !ctx || reduceMotion) return false;
+        var target = pickMarginTarget();
+        spawnRocket(target.x, target.y, nextStyle());
+        scheduleLoop();
+        return true;
+      }
+
+      return {
+        start: start,
+        pause: pause,
+        resume: resume,
+        stop: stop,
+        resize: resize,
+        launchAt: launchAt,
+        launchRandom: launchRandom,
+        burstConfettiAt: burstConfettiAt,
+      };
+    }
+
+    var fireworks = createSplashFireworks(splashCanvas);
+
+    function readSeen() {
+      try {
+        return typeof localStorage !== 'undefined' && localStorage && localStorage.getItem(SPLASH_SEEN_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+    function persistSeen() {
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage) {
+          localStorage.setItem(SPLASH_SEEN_KEY, '1');
+        }
+      } catch (e) {}
+    }
+    function readContext(detail) {
+      var fest = detail && typeof detail === 'object'
+        ? detail
+        : (window.NNHomeSky && typeof window.NNHomeSky.getFestivalState === 'function'
+          ? window.NNHomeSky.getFestivalState()
+          : null);
+      var festivalId = fest && typeof fest.id === 'string'
+        ? fest.id
+        : (root && root.dataset && root.dataset.festival ? root.dataset.festival : 'default');
+      var optedOut = !!(fest && fest.optedOut);
+      var search = typeof location !== 'undefined' && location && typeof location.search === 'string' ? location.search : '';
+      var hash = typeof location !== 'undefined' && location && typeof location.hash === 'string' ? location.hash : '';
+      return {
+        festivalId: festivalId,
+        optedOut: optedOut,
+        seen: readSeen(),
+        search: search,
+        hash: hash,
+      };
+    }
+    function hydratePhotoOnce() {
+      if (!splashPhoto) return;
+      var curSrc = (typeof splashPhoto.getAttribute === 'function' ? splashPhoto.getAttribute('src') : '') || splashPhoto.src || '';
+      var dataSrc = (splashPhoto.dataset && splashPhoto.dataset.src)
+        || (typeof splashPhoto.getAttribute === 'function' ? splashPhoto.getAttribute('data-src') : '');
+      if (!curSrc && dataSrc) {
+        if (typeof splashPhoto.setAttribute === 'function') splashPhoto.setAttribute('src', dataSrc);
+        splashPhoto.src = dataSrc;
+      }
+    }
+    function syncReplay(detail) {
+      var policy = resolveSplashPolicy(readContext(detail));
+      if (replayBtn) replayBtn.hidden = !policy.showReplay;
+      return policy;
+    }
+    function markClosed() {
+      clearTimeout(ctaDelayTimer);
+      ctaDelayTimer = null;
+      clearTimeout(closeFailsafeTimer);
+      closeFailsafeTimer = null;
+      fireworks.stop();
+      persistSeen();
+      splashState = 'closed';
+      if (splashDialog) {
+        if (typeof splashDialog.removeAttribute === 'function') splashDialog.removeAttribute('data-closing');
+        if (splashDialog.dataset) splashDialog.dataset.splashState = 'closed';
+        splashDialog.returnValue = '';
+      }
+    }
+    function finishClose() {
+      if (splashState !== 'closing') return;
+      clearTimeout(ctaDelayTimer);
+      ctaDelayTimer = null;
+      clearTimeout(closeFailsafeTimer);
+      closeFailsafeTimer = null;
+      if (splashDialog) {
+        if (typeof splashDialog.removeAttribute === 'function') splashDialog.removeAttribute('data-closing');
+        if (typeof splashDialog.close === 'function') {
+          try { splashDialog.close(); } catch (e) {}
+        } else if (typeof splashDialog.removeAttribute === 'function') {
+          splashDialog.removeAttribute('open');
+        }
+      }
+      markClosed();
+    }
+    function openSplash(source) {
+      if (!splashDialog || splashState !== 'closed') return false;
+      hydratePhotoOnce();
+      if (typeof splashDialog.removeAttribute === 'function') splashDialog.removeAttribute('data-closing');
+      splashState = 'open';
+      if (splashDialog.dataset) splashDialog.dataset.splashState = 'open';
+      if (typeof splashDialog.showModal === 'function') {
+        try {
+          splashDialog.showModal();
+        } catch (e) {
+          if (typeof splashDialog.setAttribute === 'function') splashDialog.setAttribute('open', '');
+        }
+      } else if (typeof splashDialog.setAttribute === 'function') {
+        splashDialog.setAttribute('open', '');
+      }
+      fireworks.start();
+      if (splashCta && typeof splashCta.focus === 'function') {
+        try { splashCta.focus({ preventScroll: true }); } catch (e) { splashCta.focus(); }
+      }
+      return true;
+    }
+    function beginDialogFadeOut() {
+      if (splashState !== 'closing' || !splashDialog) return;
+      if (typeof splashDialog.setAttribute === 'function') splashDialog.setAttribute('data-closing', '');
+      var anims = [];
+      if (!reduceMotion && typeof splashDialog.getAnimations === 'function') {
+        try { anims = splashDialog.getAnimations() || []; } catch (e) { anims = []; }
+      }
+      if (reduceMotion || !anims.length) {
+        finishClose();
+        return;
+      }
+      closeFailsafeTimer = setTimeout(finishClose, 360);
+      var settled = anims.map(function (a) {
+        return a && a.finished && typeof a.finished.then === 'function'
+          ? a.finished.then(function () {}, function () {})
+          : Promise.resolve();
+      });
+      Promise.all(settled).then(finishClose);
+    }
+    function resolveCtaCenter() {
+      var w = Number(window.innerWidth) || 1440;
+      var h = Number(window.innerHeight) || 900;
+      if (splashCta && typeof splashCta.getBoundingClientRect === 'function') {
+        var cr = splashCta.getBoundingClientRect();
+        if (cr && (cr.width > 0 || cr.height > 0)) {
+          return {
+            x: Math.round(cr.left + cr.width * 0.5),
+            y: Math.round(cr.top + cr.height * 0.5),
+          };
+        }
+      }
+      return { x: Math.round(w * 0.65), y: Math.round(h * 0.72) };
+    }
+    function closeSplash(reason) {
+      if (!splashDialog || splashState !== 'open') return false;
+      persistSeen();
+      splashState = 'closing';
+      if (splashDialog.dataset) splashDialog.dataset.splashState = 'closing';
+      if (reason === 'cta' && !reduceMotion) {
+        var ctaPos = resolveCtaCenter();
+        fireworks.burstConfettiAt(ctaPos.x, ctaPos.y);
+        if (window.NNHomeSky && typeof window.NNHomeSky.triggerFestivalBurst === 'function') {
+          var stage = document.getElementById('cosmosStage');
+          var sw = (stage && stage.clientWidth) || window.innerWidth || 1440;
+          var sh = (stage && stage.clientHeight) || window.innerHeight || 900;
+          window.NNHomeSky.triggerFestivalBurst(Math.round(sw * 0.34), Math.round(sh * 0.32));
+          window.NNHomeSky.triggerFestivalBurst(Math.round(sw * 0.68), Math.round(sh * 0.28));
+        }
+        if (typeof splashDialog.getAnimations === 'function') {
+          ctaDelayTimer = setTimeout(beginDialogFadeOut, 320);
+        } else {
+          beginDialogFadeOut();
+        }
+        return true;
+      }
+      fireworks.stop();
+      beginDialogFadeOut();
+      return true;
+    }
+
+    var splashSpread = splashDialog && typeof splashDialog.querySelector === 'function'
+      ? splashDialog.querySelector('.ny2027-spread')
+      : null;
+
+    if (splashDialog) {
+      if (splashDialog.dataset) splashDialog.dataset.splashState = 'closed';
+      splashDialog.addEventListener('close', function () {
+        markClosed();
+      });
+      splashDialog.addEventListener('cancel', function (e) {
+        if (reduceMotion) return;
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        closeSplash('esc');
+      });
+      splashDialog.addEventListener('click', function (e) {
+        if (splashState !== 'open' || reduceMotion || !e) return;
+        var target = e.target;
+        if (splashCloseBtn && (target === splashCloseBtn || (typeof splashCloseBtn.contains === 'function' && splashCloseBtn.contains(target)))) {
+          return;
+        }
+        if (splashSpread && (target === splashSpread || (typeof splashSpread.contains === 'function' && splashSpread.contains(target)))) {
+          return;
+        }
+        var x = typeof e.clientX === 'number' && isFinite(e.clientX) ? e.clientX : null;
+        var y = typeof e.clientY === 'number' && isFinite(e.clientY) ? e.clientY : null;
+        if (x === null || y === null) return;
+        if (splashSpread && typeof splashSpread.getBoundingClientRect === 'function') {
+          var r = splashSpread.getBoundingClientRect();
+          if (r && (r.width || r.height) && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+            return;
+          }
+        }
+        fireworks.launchAt(x, y, true);
+      });
+    }
+    if (splashCta) {
+      splashCta.addEventListener('click', function () { closeSplash('cta'); });
+    }
+    if (splashFwBtn) {
+      splashFwBtn.addEventListener('click', function () {
+        if (splashState === 'open') fireworks.launchRandom();
+      });
+    }
+    if (splashCloseBtn) {
+      splashCloseBtn.addEventListener('click', function () { closeSplash('close-btn'); });
+    }
+    if (replayBtn) {
+      replayBtn.addEventListener('click', function () { openSplash('replay'); });
+    }
+    if (document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (splashState !== 'open' && splashState !== 'closing') return;
+        if (document.hidden) fireworks.pause();
+        else fireworks.resume();
+      });
+    }
+    if (window.addEventListener) {
+      window.addEventListener('resize', function () {
+        if (splashState === 'open' || splashState === 'closing') fireworks.resize();
+      });
+      window.addEventListener('cosmos:festival', function (e) {
+        syncReplay(e && e.detail);
+      });
+    }
+
+    function launchFirework(x, y, immediate) {
+      if (splashState !== 'open') return false;
+      if (typeof x === 'number' && typeof y === 'number' && isFinite(x) && isFinite(y)) {
+        return fireworks.launchAt(x, y, immediate !== false);
+      }
+      return fireworks.launchRandom();
+    }
+    function burstConfetti(x, y) {
+      if (splashState !== 'open' && splashState !== 'closing') return false;
+      if (typeof x === 'number' && typeof y === 'number' && isFinite(x) && isFinite(y)) {
+        return fireworks.burstConfettiAt(x, y);
+      }
+      var ctaPos = resolveCtaCenter();
+      return fireworks.burstConfettiAt(ctaPos.x, ctaPos.y);
+    }
+
+    window.NNNewYearSplash = {
+      resolveSplashPolicy: resolveSplashPolicy,
+      getState: function () { return splashState; },
+      open: openSplash,
+      close: closeSplash,
+      launchFirework: launchFirework,
+      burstConfetti: burstConfetti,
+      SEEN_KEY: SPLASH_SEEN_KEY,
+    };
+
+    var initialPolicy = syncReplay();
+    if (initialPolicy.shouldAutoOpen) {
+      openSplash(initialPolicy.reason);
+    }
   })();
 
   /* ================= 启动 ================= */

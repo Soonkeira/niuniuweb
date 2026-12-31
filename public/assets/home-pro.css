@@ -1812,7 +1812,9 @@ html[data-sky-phase="dusk"]:not(.night) .main-canvas {
 }
 
 /* ---------- 北京时间节日天象微标与轻氛围 ---------- */
-html[data-festival="newyear"] { --festival-accent: #f5a623; }
+html[data-festival="newyear"] {
+  --festival-accent: #d89b3c;
+}
 html[data-festival="spring"] { --festival-accent: #e85d3f; }
 html[data-festival="midautumn"] { --festival-accent: #e0a938; }
 html[data-festival="winter"] { --festival-accent: #6db5ff; }
@@ -1823,35 +1825,330 @@ html[data-festival="winter"] { --festival-accent: #6db5ff; }
   align-items: center;
   gap: 6px;
   width: fit-content;
+  max-width: 100%;
+  min-height: 24px;
+  box-sizing: border-box;
   margin-top: 2px;
   padding: 3px 10px;
   border-radius: 999px;
+  font-family: inherit;
   font-size: 11.5px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: .04em;
   line-height: 1.4;
-  color: #f4f8ff;
-  background: rgba(14, 28, 56, .76);
-  border: 1px solid color-mix(in srgb, var(--festival-accent, #f5a623) 56%, rgba(255, 255, 255, .3));
-  box-shadow: 0 4px 14px rgba(5, 10, 28, .28);
+  text-align: left;
+  color: #f3e5c6;
+  background: rgba(8, 16, 36, .66);
+  border: 1px solid rgba(232, 192, 122, .36);
+  box-shadow: 0 4px 12px rgba(3, 7, 18, .28);
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, opacity .18s ease;
 }
 .stage-festival-chip::before {
   content: "";
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   flex: none;
-  background: var(--festival-accent, #f5a623);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--festival-accent, #f5a623) 26%, transparent);
+  background: var(--festival-accent, #d89b3c);
+}
+.stage-festival-chip:hover {
+  background: rgba(14, 24, 50, .82);
+  border-color: rgba(242, 208, 144, .60);
+}
+.stage-festival-chip:focus-visible {
+  outline: 2px solid #e6be76;
+  outline-offset: 2px;
+}
+.stage-festival-chip.is-opted-out {
+  color: rgba(220, 232, 252, .74);
+  background: rgba(8, 16, 36, .42);
+  border-style: dashed;
+  border-color: rgba(180, 206, 242, .32);
+  box-shadow: none;
+  opacity: .80;
+}
+.stage-festival-chip.is-opted-out::before {
+  background: rgba(176, 198, 228, .54);
+}
+.stage-festival-chip.is-opted-out:hover {
+  opacity: 1;
+  color: #f3e5c6;
+  background: rgba(14, 24, 50, .72);
+  border-color: rgba(232, 192, 122, .56);
 }
 html:not(.night) .stage-festival-chip {
-  color: var(--sky-ink);
-  background: rgba(255, 255, 255, .86);
-  border-color: color-mix(in srgb, var(--festival-accent, #f5a623) 42%, #ffffff);
-  box-shadow: var(--sky-shadow);
+  color: #4f330d;
+  background: rgba(255, 253, 248, .86);
+  border: 1px solid rgba(186, 128, 42, .30);
+  box-shadow: 0 4px 14px rgba(80, 56, 20, .08);
+}
+html:not(.night) .stage-festival-chip:hover {
+  background: rgba(255, 253, 248, .96);
+  border-color: rgba(186, 128, 42, .58);
+}
+html:not(.night) .stage-festival-chip:focus-visible {
+  outline: 2px solid #b87416;
+  outline-offset: 2px;
+}
+html:not(.night) .stage-festival-chip.is-opted-out {
+  color: rgba(54, 72, 102, .74);
+  background: rgba(255, 253, 248, .56);
+  border-style: dashed;
+  border-color: rgba(54, 72, 102, .28);
+  box-shadow: none;
+  opacity: .82;
+}
+html:not(.night) .stage-festival-chip.is-opted-out::before {
+  background: rgba(92, 112, 144, .48);
+}
+html:not(.night) .stage-festival-chip.is-opted-out:hover {
+  opacity: 1;
+  color: #4f330d;
+  background: rgba(255, 253, 248, .90);
+  border-color: rgba(186, 128, 42, .52);
+}
+
+/* 元旦天幕主题：定制昼夜画作与克制留白 */
+html[data-festival="newyear"] ::selection {
+  background: rgba(216, 155, 60, .24);
+}
+html.night[data-festival="newyear"] .cosmos-bg-img {
+  background-image: url("/assets/newyear-night-1a67300c.webp");
+  background-position: center 24%;
+  opacity: 1;
+}
+html.night[data-festival="newyear"] .motion-pill {
+  background: rgba(6, 12, 28, .82);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-color: rgba(232, 192, 122, .32);
+}
+.stage-chips-row:has(#stageFestivalChip:not([hidden])):has(#nySplashReplayBtn:not([hidden])) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+}
+.stage-chips-row:has(#stageFestivalChip:not([hidden])):has(#nySplashReplayBtn:not([hidden])) > :is(.stage-live-chip, .stage-visit-chip, .stage-actions-row) {
+  flex: 1 0 100%;
+}
+.stage-chips-row:has(#stageFestivalChip:not([hidden])):has(#nySplashReplayBtn:not([hidden])) > :is(.stage-festival-chip, .stage-splash-replay) {
+  margin-top: 2px;
+  min-height: 24px;
+  line-height: 1.35;
+}
+html.night[data-festival="newyear"] .cosmos-scrim {
+  background:
+    linear-gradient(95deg, rgba(4, 9, 22, .46) 0%, rgba(4, 9, 22, .16) 36%, transparent 62%),
+    linear-gradient(180deg, rgba(4, 9, 22, .18) 0%, transparent 24%, transparent 74%, var(--space-night) 99%);
+}
+html.night[data-festival="newyear"] .cosmos-stage .stage-horizon {
+  background: linear-gradient(transparent, var(--space-night));
+}
+html.night[data-festival="newyear"] .orbit-track:not(.is-hot) {
+  stroke: rgba(246, 222, 174, .24);
+}
+html.night[data-festival="newyear"] .orbit-track.is-hot {
+  stroke: rgba(255, 236, 196, .78);
+}
+
+html:not(.night)[data-festival="newyear"] .cosmos-stage {
+  background: #e9eef6;
+}
+html:not(.night)[data-festival="newyear"] .cosmos-bg-img {
+  background-image: url("/assets/newyear-day-ea1409b8.webp");
+  opacity: 1;
+}
+html:not(.night)[data-festival="newyear"] .cosmos-scrim {
+  background:
+    radial-gradient(ellipse 46% 48% at top left, rgba(255, 253, 248, .68), transparent 70%),
+    radial-gradient(ellipse 40% 36% at 80% 30%, rgba(255, 252, 246, .20), transparent 68%),
+    linear-gradient(transparent 80%, #f5efe6 100%);
+}
+html:not(.night)[data-festival="newyear"] .cosmos-stage .stage-horizon {
+  background: linear-gradient(transparent, #f5efe6);
+}
+html:not(.night)[data-festival="newyear"] .main-canvas {
+  background: linear-gradient(#f5efe6, #edf2f9 360px, #f4f8fd 900px, #f5f5f7);
+}
+html:not(.night)[data-festival="newyear"] .orbit-track:not(.is-hot) {
+  stroke: rgba(255, 255, 255, .86);
+}
+html:not(.night)[data-festival="newyear"] .orbit-track.is-hot {
+  stroke: rgba(255, 255, 255, .96);
+}
+html:not(.night)[data-festival="newyear"] .motion-pill,
+html:not(.night)[data-festival="newyear"] #motionToggle.motion-pill {
+  background: rgba(255, 253, 248, .94);
+  border-color: rgba(168, 114, 34, .28);
+  box-shadow: 0 6px 18px rgba(48, 36, 16, .12);
+}
+
+html[data-festival="newyear"] .stage-h1[data-ny-stamp] {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+html[data-festival="newyear"] .stage-h1[data-ny-stamp]::after {
+  content: attr(data-ny-stamp);
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 4px;
+  background: #cf3628;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 760;
+  line-height: 1.1;
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  box-shadow: 0 4px 12px rgba(24, 12, 10, .24);
+}
+html[data-festival="newyear"] .tb-brand[data-ny-year]::after {
+  content: attr(data-ny-year);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #cf3628;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 760;
+  line-height: 1.2;
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+}
+html[data-festival="newyear"] .stage-festival-chip::before {
+  background: #cf3628;
+}
+html.night[data-festival="newyear"] .stage-festival-chip::before {
+  background: #e85647;
+}
+html[data-festival="newyear"] .stage-wishtree-cta {
+  border-color: rgba(236, 198, 128, .44);
+}
+html[data-festival="newyear"] .stage-wishtree-cta:hover {
+  border-color: rgba(246, 214, 152, .72);
+}
+html[data-festival="newyear"] .hp-progress {
+  background: linear-gradient(90deg, #cf3628 0%, #d89b3c 100%);
+  box-shadow: none;
+}
+html[data-festival="newyear"] .chapter-no::before {
+  background: #cf3628;
+  box-shadow: none;
+}
+html[data-festival="newyear"] #hub .pulse-band {
+  border-top: 2px solid #cf3628;
+}
+html[data-festival="newyear"] #hub .pulse-band::before {
+  display: none;
+}
+html[data-festival="newyear"] #hub .pb-eyebrow[data-ny-edition] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+html[data-festival="newyear"] #hub .pb-eyebrow[data-ny-edition]::after {
+  content: attr(data-ny-edition);
+  flex: none;
+  white-space: nowrap;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: rgba(207, 54, 40, .10);
+  color: #b52b1e;
+  font-size: 11px;
+  font-weight: 680;
+  letter-spacing: .05em;
+}
+html.night[data-festival="newyear"] #hub .pb-eyebrow[data-ny-edition]::after {
+  background: rgba(232, 86, 71, .18);
+  color: #f6a198;
+}
+html[data-festival="newyear"] #scrollPhotoBtn[data-ny-caption] {
+  padding: 10px 10px 32px;
+  background: #faf8f5;
+  border: 1px solid rgba(207, 54, 40, .24);
+  box-shadow: 0 18px 38px -20px rgba(24, 16, 14, .28);
+}
+html[data-festival="newyear"] #scrollPhotoBtn[data-ny-caption] > img {
+  border-radius: 10px;
+}
+html[data-festival="newyear"] #scrollPhotoBtn[data-ny-caption]::after {
+  content: attr(data-ny-caption);
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+  color: #5c5752;
+  pointer-events: none;
+}
+html[data-festival="newyear"] #scrollStamp {
+  border-color: #cf3628;
+}
+html[data-festival="newyear"] #scrollStamp.is-stamped {
+  background: #cf3628;
+  border-color: #cf3628;
+  color: #ffffff;
+}
+
+@media (max-aspect-ratio: 3/4) {
+  html.night[data-festival="newyear"] .cosmos-bg-img {
+    position: static;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: 100%;
+    transform: none;
+    background-position: 78% center;
+  }
 }
 @media (max-width: 860px) {
-  .stage-festival-chip { font-size: 10.5px; padding: 2px 8px; }
+  html[data-festival="newyear"] .stage-h1[data-ny-stamp] {
+    gap: 6px 9px;
+  }
+  html[data-festival="newyear"] .stage-h1[data-ny-stamp]::after {
+    font-size: 11.5px;
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  html[data-festival="newyear"] .tb-brand[data-ny-year]::after {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+  .stage-festival-chip {
+    min-height: 22px;
+    font-size: 10.5px;
+    padding: 2px 9px;
+  }
+  .stage-chips-row:has(#stageFestivalChip:not([hidden])):has(#nySplashReplayBtn:not([hidden])) > :is(.stage-festival-chip, .stage-splash-replay) {
+    min-height: 22px;
+  }
+  html:not(.night)[data-festival="newyear"] .cosmos-bg-img {
+    background-size: cover;
+    background-position: 78% center;
+  }
+  html.night[data-festival="newyear"] .mobile-tracks .orbit-track:not(.is-hot) {
+    stroke: rgba(246, 222, 174, .38);
+  }
+  html:not(.night)[data-festival="newyear"] .mobile-tracks .orbit-track:not(.is-hot) {
+    stroke: rgba(255, 248, 232, .84);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-festival-chip {
+    transition: none;
+  }
 }
 
 /* ---------- 今日脉搏 · 每日宇宙记忆次入口 ---------- */
@@ -1947,4 +2244,536 @@ html:not(.night) .stage-festival-chip {
 }
 .poster-card.is-home-star {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--th, #ed6816) 76%, #ffd28a), 0 18px 38px -20px rgba(237, 104, 22, .52);
+}
+
+/* ---------- 2027 元旦开屏纪念寄语与重播入口 ---------- */
+.stage-splash-replay[hidden] { display: none; }
+.stage-splash-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 2px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  line-height: 1.4;
+  color: #f4f8ff;
+  background: rgba(14, 28, 56, .76);
+  border: 1px solid rgba(255, 255, 255, .24);
+  box-shadow: 0 4px 14px rgba(5, 10, 28, .28);
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.stage-splash-replay svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: #f5a623;
+}
+.stage-splash-replay:hover {
+  background: rgba(20, 38, 74, .88);
+  border-color: rgba(255, 255, 255, .44);
+  transform: translateY(-1px);
+}
+.stage-splash-replay:focus-visible {
+  outline: 2px solid #ffd47e;
+  outline-offset: 2px;
+}
+html:not(.night) .stage-splash-replay {
+  color: var(--sky-ink);
+  background: rgba(255, 255, 255, .86);
+  border-color: rgba(16, 40, 88, .14);
+  box-shadow: var(--sky-shadow);
+}
+html:not(.night) .stage-splash-replay svg {
+  color: #b86c08;
+}
+html:not(.night) .stage-splash-replay:hover {
+  background: rgba(255, 255, 255, .96);
+  border-color: rgba(16, 40, 88, .28);
+  transform: translateY(-1px);
+}
+html:not(.night) .stage-splash-replay:focus-visible {
+  outline: 2px solid #18191c;
+  outline-offset: 2px;
+}
+
+.ny2027-splash {
+  margin: 0;
+  padding: 32px 28px;
+  border: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #18191c;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow: auto;
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+  transition-duration: .28s;
+  transition-timing-function: cubic-bezier(.16, 1, .3, 1);
+  transition-behavior: allow-discrete;
+}
+.ny2027-splash:modal {
+  overscroll-behavior: contain;
+}
+.ny2027-splash[open] {
+  display: grid;
+  place-items: center;
+}
+.ny2027-splash[open]:not([data-closing]) {
+  opacity: 1;
+}
+.ny2027-splash[data-closing] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ny2027-splash::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  opacity: 0;
+  background: #ffffff;
+  transition-property: opacity, display, overlay;
+  transition-duration: .28s;
+  transition-timing-function: cubic-bezier(.16, 1, .3, 1);
+  transition-behavior: allow-discrete;
+}
+.ny2027-splash[open]:not([data-closing])::backdrop {
+  opacity: 1;
+}
+.ny2027-splash[data-closing]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .ny2027-splash[open]:not([data-closing]) {
+    opacity: 0;
+  }
+  .ny2027-splash[open]:not([data-closing])::backdrop {
+    opacity: 0;
+  }
+}
+
+/* 纯白画布 Canvas 2D 烟花与纸屑层 */
+.ny2027-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  display: block;
+}
+
+.ny2027-close {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 4;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5f6368;
+  cursor: pointer;
+  transition: background-color .16s ease, color .16s ease;
+}
+.ny2027-close:hover {
+  background: #f2f3f5;
+  color: #18191c;
+}
+.ny2027-close:focus-visible {
+  outline: 2px solid #18191c;
+  outline-offset: 2px;
+}
+
+/* 无框留白双栏展开（直接置于纯白画布） */
+.ny2027-spread {
+  position: relative;
+  z-index: 1;
+  width: min(1140px, 100%);
+  display: grid;
+  grid-template-columns: 1.16fr 1fr;
+  gap: clamp(48px, 4.5vw, 68px);
+  align-items: center;
+}
+
+/* 左栏：画廊相纸白边装裱合影（严格保留 1604/980 比例，零裁切） */
+.ny2027-media {
+  min-width: 0;
+}
+.ny2027-figure {
+  margin: 0;
+}
+.ny2027-print {
+  position: relative;
+  margin: 0;
+  padding: 14px 14px 18px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, .08);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, .08);
+}
+.ny2027-tape {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 66px;
+  height: 17px;
+  border-radius: 2px;
+  background: rgba(207, 54, 40, .18);
+  transform: translateX(-50%) rotate(-1.5deg);
+  pointer-events: none;
+}
+.ny2027-photo-frame {
+  width: 100%;
+  aspect-ratio: 1604 / 980;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #14161a;
+}
+.ny2027-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #14161a;
+}
+.ny2027-photo-cap {
+  margin-top: 14px;
+  font-size: 13px;
+  color: #5f6368;
+  text-align: center;
+  letter-spacing: .05em;
+}
+
+/* 右栏：品牌、动态 2027 纪年、寄语正文与主次按钮 */
+.ny2027-letter {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ny2027-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+  font-weight: 560;
+  color: #5f6368;
+  margin-bottom: 16px;
+}
+.ny2027-brand img {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: block;
+}
+.ny2027-year-row {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.ny2027-year {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.ny2027-year-tag {
+  font-size: 14.5px;
+  font-weight: 560;
+  color: #666b73;
+  letter-spacing: .12em;
+}
+.ny2027-digit {
+  display: inline-block;
+  font-size: clamp(46px, 4.4vw, 60px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .03em;
+  color: #cf3628;
+}
+.ny2027-title {
+  margin: 14px 0 22px;
+  font-size: clamp(24px, 2.2vw, 30px);
+  font-weight: 680;
+  line-height: 1.38;
+  letter-spacing: -.01em;
+  color: #18191c;
+}
+.ny2027-copy {
+  display: grid;
+  gap: 14px;
+  font-size: clamp(15.5px, 1.12vw, 16.5px);
+  line-height: 1.84;
+  color: #3c4043;
+}
+.ny2027-stanza {
+  margin: 0;
+}
+.ny2027-highlight {
+  color: #18191c;
+  font-weight: 620;
+}
+.ny2027-salute {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(16.5px, 1.2vw, 17.5px);
+  font-weight: 640;
+  color: #18191c;
+}
+.ny2027-heart {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: inline-block;
+  color: #cf3628;
+}
+.ny2027-sig {
+  margin: 2px 0 0;
+  font-size: 14px;
+  letter-spacing: .04em;
+  color: #666b73;
+}
+.ny2027-actions {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.ny2027-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 9px;
+  background: #18191c;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15.5px;
+  font-weight: 580;
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: background-color .16s ease, transform .14s ease;
+}
+.ny2027-cta:hover {
+  background: #30333a;
+}
+.ny2027-cta:active {
+  transform: scale(.985);
+}
+.ny2027-cta:focus-visible {
+  outline: 2px solid rgba(24, 25, 28, .34);
+  outline-offset: 3px;
+}
+.ny2027-fw-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 9px;
+  border: 1px solid rgba(24, 25, 28, .16);
+  background: #ffffff;
+  color: #3c4043;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 540;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .14s ease;
+}
+.ny2027-fw-trigger:hover {
+  background: #f5f5f7;
+  border-color: rgba(24, 25, 28, .30);
+  color: #18191c;
+}
+.ny2027-fw-trigger:active {
+  transform: scale(.985);
+}
+.ny2027-fw-trigger:focus-visible {
+  outline: 2px solid rgba(24, 25, 28, .34);
+  outline-offset: 2px;
+}
+.ny2027-fw-trigger svg {
+  width: 15px;
+  height: 15px;
+  color: #cf3628;
+  flex: none;
+}
+
+@keyframes ny2027DigitIn {
+  0% { opacity: 0; transform: translate(18px, 8px); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes ny2027StanzaIn {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ny2027-splash[open]:not([data-closing]) .ny2027-digit {
+    animation: ny2027DigitIn .62s cubic-bezier(.16, 1, .3, 1) calc(.14s + var(--i, 0) * .1s) both;
+  }
+  .ny2027-splash[open]:not([data-closing]) .ny2027-stanza {
+    animation: ny2027StanzaIn .48s cubic-bezier(.16, 1, .3, 1) calc(.42s + var(--stanza, 0) * .08s) both;
+  }
+}
+
+@media (max-width: 860px) {
+  .stage-splash-replay {
+    font-size: 11.5px;
+    padding: 2px 9px;
+    gap: 5px;
+  }
+  .ny2027-splash {
+    padding: 20px 18px 28px;
+  }
+  .ny2027-splash[open] {
+    align-items: start;
+  }
+  .ny2027-spread {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .ny2027-letter {
+    display: contents;
+  }
+  .ny2027-brand {
+    order: 0;
+    gap: 8px;
+    font-size: 13px;
+    margin-bottom: -8px;
+    padding-right: 44px;
+  }
+  .ny2027-brand img {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+  .ny2027-year-row {
+    order: 1;
+    gap: 12px;
+  }
+  .ny2027-year-tag {
+    font-size: 13px;
+  }
+  .ny2027-title {
+    order: 2;
+    margin: 0;
+    font-size: 20px;
+  }
+  .ny2027-media {
+    order: 3;
+  }
+  .ny2027-print {
+    margin-top: 4px;
+    padding: 8px 8px 12px;
+    border-radius: 10px;
+  }
+  .ny2027-tape {
+    top: -7px;
+    width: 48px;
+    height: 13px;
+  }
+  .ny2027-copy {
+    order: 4;
+    font-size: 14px;
+    line-height: 1.74;
+    gap: 10px;
+  }
+  .ny2027-salute {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .ny2027-heart {
+    width: 16px;
+    height: 16px;
+  }
+  .ny2027-sig {
+    font-size: 13px;
+  }
+  .ny2027-actions {
+    order: 5;
+    margin-top: 4px;
+    gap: 12px;
+  }
+  .ny2027-cta {
+    flex: 1 1 180px;
+    min-height: 44px;
+    padding: 0 22px;
+    font-size: 14.5px;
+    border-radius: 8px;
+  }
+  .ny2027-fw-trigger {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+  .ny2027-digit {
+    font-size: 36px;
+  }
+  .ny2027-close {
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+  }
+  .ny2027-photo-cap {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-splash-replay,
+  .ny2027-close,
+  .ny2027-cta,
+  .ny2027-fw-trigger {
+    transition: none;
+  }
+  .stage-splash-replay:hover,
+  .ny2027-cta:active,
+  .ny2027-fw-trigger:active {
+    transform: none;
+  }
+  .ny2027-splash,
+  .ny2027-splash::backdrop {
+    transition-duration: .12s;
+  }
+  .ny2027-canvas,
+  .ny2027-fw-trigger {
+    display: none;
+  }
+  .ny2027-digit,
+  .ny2027-stanza {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
 }
