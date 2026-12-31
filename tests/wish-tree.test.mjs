@@ -3,8 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { createCosmosService } from '../cosmos.mjs';
 import {
   WISH_TITLES,
   WISH_ICON_COUNT,
@@ -501,4 +504,101 @@ test('wish-tree static page, assets, server route, preview, Dockerfile, and admi
     id: 99, year: 2027, serial: '0099', slot_index: 98, title_idx: 0, icon_idx: 1,
     avatar_mode: 'preset', nick: '测试', message: '心愿', member_id: null, member_verified: 0,
   }).tier, 'guest');
+});
+
+test('cosmos.handleRequest dispatches /api/wish-tree and /api/wish-tree/lookup end-to-end', async (t) => {
+  const db = makeMemoryWishDb();
+  const baseQAll = db.qAll.bind(db);
+  const baseQGet = db.qGet.bind(db);
+  const baseQRun = db.qRun.bind(db);
+  const wrappedDb = {
+    ...db,
+    async qAll(sql, ...params) {
+      if (sql.includes('FROM wish_tree_entries') || sql.includes('FROM member_users') || sql.includes('FROM hidden_uids')) {
+        return baseQAll(sql, ...params);
+      }
+      return [];
+    },
+    async qGet(sql, ...params) {
+      if (sql.includes('FROM wish_tree_entries') || sql.includes('INSERT INTO wish_tree_entries') || sql.includes('FROM hidden_uids')) {
+        return baseQGet(sql, ...params);
+      }
+      return null;
+    },
+    async qRun(sql, ...params) {
+      if (sql.includes('wish_tree_entries') || sql.includes('pg_advisory_xact_lock')) {
+        return baseQRun(sql, ...params);
+      }
+      return { changes: 0 };
+    },
+  };
+  const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'nncm-wt-cosmos-'));
+  const service = await createCosmosService({
+    db: wrappedDb,
+    dataDir: tmpData,
+    log: () => {},
+    checkRateLimit: () => true,
+    getClientIp: () => '127.0.0.1',
+  });
+  t.after(() => {
+    service.close();
+    fs.rmSync(tmpData, { recursive: true, force: true });
+  });
+
+  async function callRoute(method, rawUrl, bodyObj = null) {
+    const req = new EventEmitter();
+    req.method = method;
+    req.url = rawUrl;
+    req.headers = {
+      host: 'nncm.top',
+      ...(method === 'POST' ? { origin: 'https://nncm.top', 'content-type': 'application/json' } : {}),
+    };
+    req.socket = { remoteAddress: '127.0.0.1' };
+    req.destroy = () => {};
+    let status = 0;
+    let payload = null;
+    const headers = {};
+    const res = {
+      setHeader(k, v) { headers[k.toLowerCase()] = v; },
+      getHeader(k) { return headers[k.toLowerCase()]; },
+    };
+    const sendJson = (_res, code, data, extra) => {
+      status = code;
+      payload = data;
+      if (extra) for (const [k, v] of Object.entries(extra)) headers[k.toLowerCase()] = v;
+    };
+    const url = new URL(rawUrl, 'https://nncm.top');
+    const p = service.handleRequest(req, res, url, url.pathname, sendJson);
+    if (bodyObj != null) {
+      setImmediate(() => {
+        req.emit('data', Buffer.from(JSON.stringify(bodyObj)));
+        req.emit('end');
+      });
+    }
+    const handled = await p;
+    return { handled, status, payload, headers };
+  }
+
+  const rList = await callRoute('GET', '/api/wish-tree?year=2027&tree=1');
+  assert.equal(rList.handled, true);
+  assert.equal(rList.status, 200);
+  assert.equal(rList.payload.ok, true);
+  assert.equal(rList.payload.official_count, 9);
+  assert.equal(rList.headers['cache-control'], 'public, max-age=15');
+
+  const rLookup = await callRoute('GET', '/api/wish-tree/lookup?year=2027&code=0001');
+  assert.equal(rLookup.handled, true);
+  assert.equal(rLookup.status, 200);
+  assert.equal(rLookup.payload.wish.code, 'QY-2027-0001');
+  assert.equal(rLookup.payload.wish.tree_no, 1);
+
+  const curYear = getBeijingYear();
+  const rPost = await callRoute('POST', '/api/wish-tree/wish', {
+    year: curYear, title_idx: 0, icon_idx: 2, avatar_mode: 'preset', nick: '端到端水友', message: '新的一年万事胜意',
+  });
+  assert.equal(rPost.handled, true);
+  assert.equal(rPost.status, 201);
+  assert.equal(rPost.payload.ok, true);
+  assert.equal(rPost.payload.wish.serial, '0010');
+  assert.equal(rPost.payload.wish.tier, 'guest');
 });

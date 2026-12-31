@@ -3383,7 +3383,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return false;
     }
 
-    if (!pathname.startsWith('/api/cosmos') && !pathname.startsWith('/api/admin') && !pathname.startsWith('/api/member')) {
+    if (!pathname.startsWith('/api/cosmos') && !pathname.startsWith('/api/admin') && !pathname.startsWith('/api/member') && !pathname.startsWith('/api/wish-tree')) {
       return false;
     }
 
