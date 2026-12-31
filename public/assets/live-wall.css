@@ -793,6 +793,72 @@ a:focus-visible {
   --lw-stage-chrome: 32px;
 }
 
+.lw-stage.has-mosaic-bar {
+  --lw-stage-chrome: 118px;
+}
+
+.lw-stage.is-notice-hidden.has-mosaic-bar {
+  --lw-stage-chrome: 72px;
+}
+
+.lw-mosaic-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--lw-border);
+  background: var(--lw-surface-solid);
+  font-size: 12px;
+  color: var(--lw-text-muted);
+}
+
+.lw-mosaic-bar[hidden] {
+  display: none;
+}
+
+.lw-mosaic-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.lw-mosaic-presets[hidden] {
+  display: none;
+}
+
+.lw-mosaic-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lw-text);
+  margin-inline-end: 2px;
+}
+
+.lw-mosaic-presets .lw-mini-btn.is-active {
+  background: var(--lw-accent-soft);
+  border-color: var(--lw-accent-border);
+  color: var(--lw-accent);
+  font-weight: 600;
+}
+
+.lw-mosaic-hint {
+  flex: 1 1 220px;
+  min-inline-size: 0;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lw-mosaic-follow {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--lw-text);
+}
+
 .lw-notice-strip {
   display: flex;
   align-items: center;
@@ -971,10 +1037,70 @@ a:focus-visible {
 /* 3x3 grid fits all 9 16:9 tiles inside one viewport without vertical scrolling */
 .lw-grid[data-layout="9"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
+  max-inline-size: calc((100dvh - var(--lw-topbar-h) - var(--lw-stage-chrome) - 16px) * 16 / 9 + 16px);
+  margin-inline: auto;
+  align-content: safe center;
+}
+
+/* 4x4 Seamless 10-Room Cinema Wall (2x 2x2 main + 8x 1x1 sub = exact 16:9, zero black bars, zero scroll) */
+.lw-grid[data-layout="10-dual"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: 5px;
+  max-inline-size: calc((100dvh - var(--lw-topbar-h) - var(--lw-stage-chrome) - 15px) * 16 / 9 + 15px);
+  margin-inline: auto;
+  align-content: safe center;
+}
+
+.lw-grid[data-layout="10-dual"] .lw-tile,
+.lw-grid[data-layout="10-hero"] .lw-tile {
+  border-radius: 7px;
+}
+
+.lw-grid[data-layout="10-dual"] .lw-tile.is-dual-main-1 {
+  grid-column: 1 / span 2;
+  grid-row: 1 / span 2;
+}
+
+.lw-grid[data-layout="10-dual"] .lw-tile.is-dual-main-2 {
+  grid-column: 3 / span 2;
+  grid-row: 1 / span 2;
+}
+
+.lw-grid[data-layout="10-dual"][data-dual-preset="left"] .lw-tile.is-dual-main-1 {
+  grid-column: 1 / span 2;
+  grid-row: 1 / span 2;
+}
+
+.lw-grid[data-layout="10-dual"][data-dual-preset="left"] .lw-tile.is-dual-main-2 {
+  grid-column: 1 / span 2;
+  grid-row: 3 / span 2;
+}
+
+.lw-grid[data-layout="10-dual"][data-dual-preset="diag"] .lw-tile.is-dual-main-1 {
+  grid-column: 1 / span 2;
+  grid-row: 1 / span 2;
+}
+
+.lw-grid[data-layout="10-dual"][data-dual-preset="diag"] .lw-tile.is-dual-main-2 {
+  grid-column: 3 / span 2;
+  grid-row: 3 / span 2;
+}
+
+/* 5x5 L-Surround 10-Room Cinema Wall (1x 4x4 giant hero = 64% area + 4 right + 5 bottom = exact 16:9, zero black bars) */
+.lw-grid[data-layout="10-hero"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: 5px;
   max-inline-size: calc((100dvh - var(--lw-topbar-h) - var(--lw-stage-chrome) - 20px) * 16 / 9 + 20px);
   margin-inline: auto;
   align-content: safe center;
+}
+
+.lw-grid[data-layout="10-hero"] .lw-tile.is-hero-main {
+  grid-column: 1 / span 4;
+  grid-row: 1 / span 4;
 }
 
 .lw-grid[data-layout="focus"] {
@@ -994,6 +1120,14 @@ a:focus-visible {
 }
 
 .lw-wall-wrap:fullscreen .lw-grid[data-layout="9"] {
+  max-inline-size: calc((100dvh - 32px) * 16 / 9 + 16px);
+}
+
+.lw-wall-wrap:fullscreen .lw-grid[data-layout="10-dual"] {
+  max-inline-size: calc((100dvh - 31px) * 16 / 9 + 15px);
+}
+
+.lw-wall-wrap:fullscreen .lw-grid[data-layout="10-hero"] {
   max-inline-size: calc((100dvh - 36px) * 16 / 9 + 20px);
 }
 
@@ -1068,6 +1202,7 @@ body.lw-body.has-css-fullscreen {
 
 /* Unified Clean-Screen Mode (PC hides title capsule off-hover; mobile hides topbar + HUD) */
 body.lw-body.is-clean-mode .lw-notice-strip,
+body.lw-body.is-clean-mode .lw-mosaic-bar,
 body.lw-body.is-clean-mode .lw-standby-bar,
 body.lw-body.is-clean-mode .site-notice-bar {
   display: none;
@@ -1190,6 +1325,10 @@ body.lw-body.is-clean-mode .lw-tile[data-state="playing"]:not(:hover):not(:focus
   transition: opacity 0.16s ease;
 }
 
+.lw-tile.is-video-cover .lw-video {
+  object-fit: cover;
+}
+
 .lw-video.is-standby {
   opacity: 0.001;
   pointer-events: none;
@@ -1228,7 +1367,9 @@ body.lw-body.is-clean-mode .lw-tile[data-state="playing"]:not(:hover):not(:focus
   padding-inline: 2px;
 }
 
-.lw-grid[data-layout="9"] .lw-danmaku-item {
+.lw-grid[data-layout="9"] .lw-danmaku-item,
+.lw-grid[data-layout="10-dual"] .lw-danmaku-item,
+.lw-grid[data-layout="10-hero"] .lw-danmaku-item {
   font-size: 12px;
 }
 
@@ -1438,6 +1579,90 @@ body.lw-body.is-clean-mode .lw-tile[data-state="playing"]:not(:hover):not(:focus
   }
 }
 
+/* Small sub-tile ultra-clean Cinema HUD: 95% pure video, zero button clutter, serene offline card */
+@container tile (inline-size < 380px) {
+  .lw-tile-head {
+    padding: 5px 6px;
+    gap: 4px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0) 100%);
+  }
+
+  .lw-tile-title-box {
+    padding-inline: 6px;
+    padding-block: 2px;
+    gap: 5px;
+  }
+
+  .lw-tile-name {
+    font-size: 11px;
+  }
+
+  .lw-tile-tag,
+  .lw-quick-unmute-btn {
+    display: none;
+  }
+
+  .lw-head-ext-link,
+  .lw-ext-huya-link,
+  .lw-focus-btn,
+  .lw-tile-dm-btn,
+  .lw-ctl-select,
+  .lw-fit-btn,
+  .lw-reload-btn {
+    display: none;
+  }
+
+  .lw-tile-foot {
+    padding: 5px 6px;
+  }
+
+  .lw-ctl-btn {
+    padding-inline: 6px;
+    padding-block: 3px;
+    font-size: 10.5px;
+    border-radius: 6px;
+  }
+
+  .lw-tile[data-state="offline"]:not(:hover):not(:focus-within):not(.is-controls-open) .lw-tile-head-actions,
+  .lw-tile[data-state="offline"]:not(:hover):not(:focus-within):not(.is-controls-open) .lw-tile-foot {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .lw-tile-overlay {
+    padding: 10px;
+    gap: 6px;
+    background: rgba(12, 15, 22, 0.68);
+  }
+
+  .lw-overlay-title {
+    font-size: 12px;
+  }
+
+  .lw-overlay-desc {
+    display: none;
+  }
+
+  .lw-overlay-actions a.lw-btn {
+    display: none;
+  }
+
+  .lw-tile[data-state="offline"]:not(:hover):not(:focus-within) .lw-overlay-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .lw-overlay-actions .lw-btn {
+    padding-inline: 9px;
+    padding-block: 4px;
+    font-size: 11px;
+  }
+
+  .lw-danmaku-item {
+    font-size: 11px;
+  }
+}
+
 .lw-ctl-btn {
   appearance: none;
   display: inline-flex;
@@ -1576,6 +1801,8 @@ body.lw-body.is-clean-mode .lw-tile[data-state="playing"]:not(:hover):not(:focus
   .lw-grid[data-layout="2"],
   .lw-grid[data-layout="4"],
   .lw-grid[data-layout="9"],
+  .lw-grid[data-layout="10-dual"],
+  .lw-grid[data-layout="10-hero"],
   .lw-grid[data-layout="focus"] {
     max-inline-size: none;
     align-content: start;
@@ -1608,8 +1835,21 @@ body.lw-body.is-clean-mode .lw-tile[data-state="playing"]:not(:hover):not(:focus
   }
 
   .lw-grid[data-layout="9"],
+  .lw-grid[data-layout="10-dual"],
+  .lw-grid[data-layout="10-hero"],
   .lw-grid[data-layout="focus"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lw-grid[data-layout="10-dual"] .lw-tile.is-dual-main-1,
+  .lw-grid[data-layout="10-dual"] .lw-tile.is-dual-main-2,
+  .lw-grid[data-layout="10-dual"][data-dual-preset="left"] .lw-tile.is-dual-main-1,
+  .lw-grid[data-layout="10-dual"][data-dual-preset="left"] .lw-tile.is-dual-main-2,
+  .lw-grid[data-layout="10-dual"][data-dual-preset="diag"] .lw-tile.is-dual-main-1,
+  .lw-grid[data-layout="10-dual"][data-dual-preset="diag"] .lw-tile.is-dual-main-2,
+  .lw-grid[data-layout="10-hero"] .lw-tile.is-hero-main {
+    grid-column: span 2;
+    grid-row: span 1;
   }
 }
 
@@ -1724,13 +1964,26 @@ body.lw-body.is-clean-mode .lw-tile[data-state="playing"]:not(:hover):not(:focus
   .lw-grid[data-layout="2"],
   .lw-grid[data-layout="4"],
   .lw-grid[data-layout="9"],
+  .lw-grid[data-layout="10-dual"],
+  .lw-grid[data-layout="10-hero"],
   .lw-grid[data-layout="focus"] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lw-grid[data-layout="focus"] .lw-tile.is-focused {
+  .lw-grid[data-layout="focus"] .lw-tile.is-focused,
+  .lw-grid[data-layout="10-dual"] .lw-tile.is-dual-main-1,
+  .lw-grid[data-layout="10-dual"] .lw-tile.is-dual-main-2,
+  .lw-grid[data-layout="10-dual"][data-dual-preset="left"] .lw-tile.is-dual-main-1,
+  .lw-grid[data-layout="10-dual"][data-dual-preset="left"] .lw-tile.is-dual-main-2,
+  .lw-grid[data-layout="10-dual"][data-dual-preset="diag"] .lw-tile.is-dual-main-1,
+  .lw-grid[data-layout="10-dual"][data-dual-preset="diag"] .lw-tile.is-dual-main-2,
+  .lw-grid[data-layout="10-hero"] .lw-tile.is-hero-main {
     grid-column: span 1;
     grid-row: span 1;
+  }
+
+  .lw-mosaic-bar {
+    display: none;
   }
 
   /* Auto-clean video tiles on mobile: hidden by default while playing, revealed on tap (.is-controls-open) */

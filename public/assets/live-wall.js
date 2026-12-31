@@ -2,12 +2,13 @@
   'use strict';
 
   const STORAGE_KEY = 'nn_live_wall_v1';
-  const MAX_TILES = 9;
+  const MAX_TILES = 12;
   const ROOMS_POLL_MS = 60000;
   const HOT_SWAP_TIMEOUT_MS = 8500;
   const STARTUP_FALLBACK_TIMEOUT_MS = 7500;
   const HLS_STARTUP_TIMEOUT_MS = 9000;
-  const VALID_LAYOUTS = new Set(['1', '2', '4', '9', 'focus']);
+  const VALID_LAYOUTS = new Set(['1', '2', '4', '9', '10-dual', '10-hero', 'focus']);
+  const VALID_DUAL_PRESETS = new Set(['top', 'left', 'diag']);
   const VALID_DENSITIES = new Set(['low', 'normal', 'high']);
   const VALID_QUALITY_MODES = new Set(['auto', 'source', 'hd', 'sd']);
 
@@ -44,6 +45,7 @@
     danmaku: ['M3 5.5h9', 'M6 10h11', 'M3 14.5h7'],
     focus: ['M3.5 8V4h4', 'M16.5 8V4h-4', 'M3.5 12v4h4', 'M16.5 12v4h-4'],
     reload: ['M16.5 10a6.5 6.5 0 1 1-1.9-4.6', 'M16.5 3.5v3.5h-3.5'],
+    fitCover: ['M3 6.5V4h2.5', 'M14.5 4H17v2.5', 'M17 13.5V16h-2.5', 'M5.5 16H3v-2.5', 'M7 7h6v6H7z'],
     fullscreen: ['M3.5 7.5V4h3.5', 'M12.5 4h3.5v3.5', 'M16 12.5V16h-3.5', 'M7 16H3.5v-3.5'],
     close: ['M5.5 5.5l9 9', 'M14.5 5.5l-9 9'],
   };
@@ -84,6 +86,11 @@
     stage: document.getElementById('lwStage'),
     noticeStrip: document.getElementById('lwNoticeStrip'),
     dismissNoticeBtn: document.getElementById('lwDismissNoticeBtn'),
+    mosaicBar: document.getElementById('lwMosaicBar'),
+    dualPresetGroup: document.getElementById('lwDualPresetGroup'),
+    dualPresetButtons: Array.from(document.querySelectorAll('[data-dual-preset]')),
+    mosaicHint: document.getElementById('lwMosaicHint'),
+    autoFollowAudioCheck: document.getElementById('lwAutoFollowAudioCheck'),
     wallWrap: document.getElementById('lwWallWrap'),
     emptyState: document.getElementById('lwEmptyState'),
     emptyLoadLiveBtn: document.getElementById('lwEmptyLoadLiveBtn'),
@@ -98,6 +105,8 @@
     roomsById: new Map(),
     selectedIds: [],
     layout: '4',
+    dual10Preset: 'top',
+    autoFollowMainAudio: false,
     focusedRoomId: '',
     audibleRoomIds: new Set(),
     volumes: {},
@@ -355,6 +364,8 @@
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           if (VALID_LAYOUTS.has(String(parsed.layout))) state.layout = String(parsed.layout);
+          if (VALID_DUAL_PRESETS.has(String(parsed.dual10Preset))) state.dual10Preset = String(parsed.dual10Preset);
+          if (typeof parsed.autoFollowMainAudio === 'boolean') state.autoFollowMainAudio = parsed.autoFollowMainAudio;
           if (Array.isArray(parsed.selectedIds)) {
             state.selectedIds = parsed.selectedIds
               .map((id) => String(id || '').trim())
@@ -392,6 +403,8 @@
       const qs = new URLSearchParams(window.location.search);
       const qLayout = qs.get('layout');
       if (qLayout && VALID_LAYOUTS.has(qLayout)) state.layout = qLayout;
+      const qPreset = qs.get('preset');
+      if (qPreset && VALID_DUAL_PRESETS.has(qPreset)) state.dual10Preset = qPreset;
       const qRooms = qs.get('rooms');
       if (qRooms) {
         const ids = qRooms.split(',').map((s) => s.trim()).filter((s) => /^\d{1,16}$/.test(s));
@@ -411,6 +424,8 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         layout: state.layout,
+        dual10Preset: state.dual10Preset,
+        autoFollowMainAudio: state.autoFollowMainAudio,
         selectedIds: state.selectedIds,
         focusedRoomId: state.focusedRoomId,
         qualityMode: state.qualityMode,
@@ -480,6 +495,16 @@
     return best;
   }
 
+  function isMainShowcaseTile(roomId) {
+    if (state.layout === '1' || state.layout === '2' || state.singleActiveVideoMode) return true;
+    if (state.layout === 'focus') return state.focusedRoomId === roomId;
+    if (state.layout === '10-hero') return state.selectedIds[0] === roomId;
+    if (state.layout === '10-dual') {
+      return state.selectedIds[0] === roomId || state.selectedIds[1] === roomId;
+    }
+    return false;
+  }
+
   function pickBitrateForTile(bitrates, roomId) {
     const list = Array.isArray(bitrates) ? bitrates : [];
     const nonZero = list
@@ -499,7 +524,6 @@
     }
 
     const tileCount = Math.max(1, state.selectedIds.length);
-    const isFocusedMain = state.layout === 'focus' && state.focusedRoomId === roomId;
     if (state.layout === '1' || tileCount <= 1 || state.singleActiveVideoMode) {
       return 0;
     }
@@ -509,6 +533,16 @@
       const mobileHd = nonZero.find((r) => r >= 1200 && r <= 2500);
       return mobileHd || (nonZero.length ? nonZero[0] : 0);
     }
+    // Main-high / sub-low quality tiering for 10-room cinema walls and focus mode
+    if (state.layout === '10-dual' || state.layout === '10-hero') {
+      if (isMainShowcaseTile(roomId)) {
+        if (state.layout === '10-hero') return 0;
+        const hd = nonZero.find((r) => r >= 1800 && r <= 4000);
+        return hd || 0;
+      }
+      return nonZero.length ? nonZero[0] : 0;
+    }
+    const isFocusedMain = state.layout === 'focus' && state.focusedRoomId === roomId;
     if (state.layout === '2' || tileCount <= 2 || isFocusedMain) {
       return 0;
     }
@@ -767,7 +801,7 @@
 
     const focusBtn = document.createElement('button');
     focusBtn.type = 'button';
-    focusBtn.className = 'lw-ctl-btn';
+    focusBtn.className = 'lw-ctl-btn lw-focus-btn';
     focusBtn.append(makeIcon(ICONS.focus, 13), document.createTextNode('聚焦'));
     focusBtn.title = '在聚焦模式下放大该画面（也可双击画面）';
 
@@ -794,7 +828,7 @@
       : null;
 
     const extLink = document.createElement('a');
-    extLink.className = 'lw-ctl-btn';
+    extLink.className = 'lw-ctl-btn lw-ext-huya-link';
     extLink.href = safeHttpUrl(roomMeta.huya_url) || `https://www.huya.com/${encodeURIComponent(roomId)}`;
     extLink.target = '_blank';
     extLink.rel = 'noopener noreferrer';
@@ -863,7 +897,7 @@
 
     const tileDmBtn = document.createElement('button');
     tileDmBtn.type = 'button';
-    tileDmBtn.className = 'lw-ctl-btn';
+    tileDmBtn.className = 'lw-ctl-btn lw-tile-dm-btn';
     const tileDmText = document.createElement('span');
     tileDmText.textContent = '弹幕开';
     tileDmBtn.append(makeIcon(ICONS.danmaku, 13), tileDmText);
@@ -882,9 +916,17 @@
     rateSelect.className = 'lw-ctl-select';
     rateSelect.setAttribute('aria-label', `${roomMeta.name} 清晰度`);
 
+    const fitBtn = document.createElement('button');
+    fitBtn.type = 'button';
+    fitBtn.className = 'lw-ctl-btn is-icon-only lw-fit-btn';
+    fitBtn.append(makeIcon(ICONS.fitCover, 13));
+    fitBtn.title = '切换画面铺满/完整（消除竖屏或黑边）';
+    fitBtn.setAttribute('aria-label', `切换 ${roomMeta.name} 画面填充`);
+    fitBtn.setAttribute('aria-pressed', 'false');
+
     const reloadBtn = document.createElement('button');
     reloadBtn.type = 'button';
-    reloadBtn.className = 'lw-ctl-btn is-icon-only';
+    reloadBtn.className = 'lw-ctl-btn is-icon-only lw-reload-btn';
     reloadBtn.append(makeIcon(ICONS.reload, 13));
     reloadBtn.title = '重新拉流';
     reloadBtn.setAttribute('aria-label', `重新拉流 ${roomMeta.name}`);
@@ -896,7 +938,7 @@
     tileFsBtn.title = '单格全屏';
     tileFsBtn.setAttribute('aria-label', `单格全屏 ${roomMeta.name}`);
 
-    footRight.append(lineSelect, rateSelect, reloadBtn, tileFsBtn);
+    footRight.append(lineSelect, rateSelect, fitBtn, reloadBtn, tileFsBtn);
     foot.append(footLeft, footRight);
 
     article.append(videoStage, head, overlay, foot);
@@ -1003,8 +1045,10 @@
         }
       },
 
-      setPinVisible(visible) {
+      setPinVisible(visible, label = '置顶') {
         pinTopBtn.hidden = !visible;
+        pinTopBtn.textContent = label;
+        pinTopBtn.title = label === '上主屏' ? '零刷新换上主画面' : '移动到第 1 格';
       },
 
       markOfflineSmooth(titleText) {
@@ -2401,13 +2445,20 @@
       });
     }
 
+    fitBtn.addEventListener('click', () => {
+      const nextCover = !article.classList.contains('is-video-cover');
+      article.classList.toggle('is-video-cover', nextCover);
+      fitBtn.classList.toggle('is-on', nextCover);
+      fitBtn.setAttribute('aria-pressed', nextCover ? 'true' : 'false');
+      showToast(nextCover ? `${roomMeta.name} 已切为画面铺满（消黑边）` : `${roomMeta.name} 已恢复完整比例`, 1800);
+    });
+
     reloadBtn.addEventListener('click', () => {
       ctrl.loadStream({ refresh: true });
     });
 
     pinTopBtn.addEventListener('click', () => {
-      moveRoomToIndex(roomId, 0);
-      showToast(`已将 ${roomMeta.name} 置顶到第 1 格`);
+      promoteRoomToMain(roomId);
     });
 
     focusBtn.addEventListener('click', () => {
@@ -2519,6 +2570,14 @@
     });
 
     videoStage.addEventListener('dblclick', () => {
+      if (state.layout === '10-dual' || state.layout === '10-hero') {
+        if (!isMainShowcaseTile(roomId)) {
+          promoteRoomToMain(roomId);
+        } else {
+          toggleTileFullscreen();
+        }
+        return;
+      }
       if (state.selectedIds.length > 1) {
         if (state.layout === 'focus' && state.focusedRoomId === roomId) {
           setLayout(state.selectedIds.length <= 2 ? '2' : state.selectedIds.length <= 4 ? '4' : '9');
@@ -2615,6 +2674,10 @@
       for (const tile of state.tiles.values()) tile.hideControls();
     }
     syncNoticeUI();
+    if (els.stage) {
+      const isTenLayout = state.layout === '10-dual' || state.layout === '10-hero';
+      els.stage.classList.toggle('has-mosaic-bar', isTenLayout && !state.cleanMode);
+    }
   }
 
   function toggleCleanMode(force) {
@@ -2652,6 +2715,9 @@
       density: state.danmakuDensity,
       quality: state.qualityMode,
     });
+    if (state.layout === '10-dual') {
+      qs.set('preset', state.dual10Preset);
+    }
     const shareUrl = `${window.location.origin}/live-wall?${qs.toString()}`;
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -2703,6 +2769,33 @@
     }
     applyLayoutToDom();
     if (els.stage && bounded === 0) els.stage.scrollTop = 0;
+    if (state.qualityMode === 'auto' && (state.layout === '10-dual' || state.layout === '10-hero' || state.layout === 'focus')) {
+      applyQualityPolicyToPlayingTiles({ resetManual: false });
+    }
+    persistState();
+  }
+
+  function promoteRoomToMain(roomId) {
+    const meta = state.roomsById.get(roomId);
+    const name = meta ? meta.name : roomId;
+    moveRoomToIndex(roomId, 0);
+    if (state.autoFollowMainAudio) {
+      state.audibleRoomIds.clear();
+      state.audibleRoomIds.add(roomId);
+      state.lastAudioFocusRoomId = roomId;
+      state.lastAudioFocusAt = Date.now();
+      state.recentSwitchPauseCount = 0;
+      syncAllTileAudio();
+      showToast(`已将 ${name} 换上主屏并切换声音`);
+      return;
+    }
+    showToast(state.layout === '10-dual' || state.layout === '10-hero' ? `已将 ${name} 换上主屏` : `已将 ${name} 置顶到第 1 格`);
+  }
+
+  function setDual10Preset(preset) {
+    if (!VALID_DUAL_PRESETS.has(preset)) return;
+    state.dual10Preset = preset;
+    applyLayoutToDom();
     persistState();
   }
 
@@ -2721,10 +2814,40 @@
 
   function applyLayoutToDom() {
     els.grid.dataset.layout = state.layout;
+    if (state.layout === '10-dual') {
+      els.grid.dataset.dualPreset = state.dual10Preset;
+    } else {
+      delete els.grid.dataset.dualPreset;
+    }
+
     for (const btn of els.layoutButtons) {
       const active = btn.dataset.layout === state.layout;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    const isTenLayout = state.layout === '10-dual' || state.layout === '10-hero';
+    if (els.mosaicBar) {
+      els.mosaicBar.hidden = !isTenLayout;
+    }
+    if (els.stage) {
+      els.stage.classList.toggle('has-mosaic-bar', isTenLayout && !state.cleanMode);
+    }
+    if (els.dualPresetGroup) {
+      els.dualPresetGroup.hidden = state.layout !== '10-dual';
+    }
+    for (const pbtn of els.dualPresetButtons || []) {
+      const active = pbtn.dataset.dualPreset === state.dual10Preset;
+      pbtn.classList.toggle('is-active', active);
+      pbtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+    if (els.mosaicHint) {
+      els.mosaicHint.textContent = state.layout === '10-hero'
+        ? '5×5 零黑边环绕（主屏占 64%）：双击小窗或点「上主屏」零刷新互换，小窗自动精简且画质按主高副低分级。'
+        : '4×4 零黑边魔方（2 大 + 8 小）：双击小窗或点「上主屏」零刷新互换，小窗自动精简且画质按主高副低分级。';
+    }
+    if (els.autoFollowAudioCheck) {
+      els.autoFollowAudioCheck.checked = Boolean(state.autoFollowMainAudio);
     }
 
     if (state.layout === 'focus' && state.selectedIds.length) {
@@ -2742,10 +2865,20 @@
     }
 
     const multi = state.selectedIds.length > 1;
+    const slot0 = state.selectedIds[0] || '';
+    const slot1 = state.selectedIds[1] || '';
     for (const [rid, tile] of state.tiles.entries()) {
       tile.el.classList.toggle('is-focused', state.layout === 'focus' && rid === state.focusedRoomId);
+      tile.el.classList.toggle('is-dual-main-1', state.layout === '10-dual' && rid === slot0);
+      tile.el.classList.toggle('is-dual-main-2', state.layout === '10-dual' && rid === slot1);
+      tile.el.classList.toggle('is-hero-main', state.layout === '10-hero' && rid === slot0);
       if (typeof tile.setPinVisible === 'function') {
-        tile.setPinVisible(multi && state.selectedIds[0] !== rid);
+        const alreadyMain =
+          (state.layout === '10-dual' && (rid === slot0 || rid === slot1)) ||
+          (state.layout === '10-hero' && rid === slot0) ||
+          (state.layout === 'focus' && rid === state.focusedRoomId);
+        const label = isTenLayout || state.layout === 'focus' ? '上主屏' : '置顶';
+        tile.setPinVisible(multi && (isTenLayout ? !alreadyMain : slot0 !== rid), label);
       }
     }
 
@@ -2846,7 +2979,8 @@
     if (state.selectedIds.length === 1) setLayout('1');
     else if (state.selectedIds.length === 2) setLayout('2');
     else if (state.selectedIds.length <= 4) setLayout('4');
-    else setLayout('9');
+    else if (state.selectedIds.length <= 9) setLayout('9');
+    else setLayout('10-dual');
     setMobileDrawer(false);
   }
 
@@ -3079,6 +3213,15 @@
     for (const btn of els.layoutButtons) {
       btn.addEventListener('click', () => setLayout(btn.dataset.layout));
     }
+    for (const pbtn of els.dualPresetButtons || []) {
+      pbtn.addEventListener('click', () => setDual10Preset(pbtn.dataset.dualPreset));
+    }
+    if (els.autoFollowAudioCheck) {
+      els.autoFollowAudioCheck.addEventListener('change', () => {
+        state.autoFollowMainAudio = Boolean(els.autoFollowAudioCheck.checked);
+        persistState();
+      });
+    }
     els.togglePickerBtn.addEventListener('click', toggleSidebar);
     if (els.mobilePickerBtn) {
       els.mobilePickerBtn.addEventListener('click', () => setMobileDrawer(!state.mobileDrawerOpen));
@@ -3199,6 +3342,8 @@
         return;
       }
       if (k === '1' || k === '2' || k === '4' || k === '9') setLayout(k);
+      else if (k === '5') setLayout('10-dual');
+      else if (k === '6') setLayout('10-hero');
       else if (k === '0') setLayout('focus');
       else if (k === 's') toggleSidebar();
       else if (k === 'l') toggleTheme();
@@ -3256,11 +3401,14 @@
     applyLayoutToDom();
 
     if (els.topbar) {
+      const siteNoticeEl = document.getElementById('siteNoticeBar');
       let lastTopbarH = 0;
       let topbarRaf = 0;
       const applyTopbarHeight = () => {
         topbarRaf = 0;
-        const h = Math.ceil(els.topbar.getBoundingClientRect().height);
+        const topH = Math.ceil(els.topbar.getBoundingClientRect().height);
+        const noticeH = siteNoticeEl && !siteNoticeEl.hidden ? Math.ceil(siteNoticeEl.getBoundingClientRect().height) : 0;
+        const h = topH + noticeH;
         if (h > 0 && h !== lastTopbarH) {
           lastTopbarH = h;
           document.documentElement.style.setProperty('--lw-topbar-h', `${h}px`);
@@ -3278,6 +3426,7 @@
       if (typeof ResizeObserver === 'function') {
         const ro = new ResizeObserver(scheduleTopbarHeight);
         ro.observe(els.topbar);
+        if (siteNoticeEl) ro.observe(siteNoticeEl);
       } else {
         window.addEventListener('resize', scheduleTopbarHeight);
       }

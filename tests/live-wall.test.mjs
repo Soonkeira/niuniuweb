@@ -236,7 +236,18 @@ test('createLiveWallService enforces whitelist, policy, 30s cache, single-flight
   assert.match(clientCss, /\.lw-tile\.is-css-fullscreen/);
   assert.match(clientJs, /setSingleActiveVideoMode/);
   assert.match(clientJs, /activateSingleStreamRoom/);
+  assert.match(clientJs, /promoteRoomToMain/);
+  assert.match(clientJs, /setDual10Preset/);
+  assert.match(clientJs, /10-dual/);
+  assert.match(clientJs, /10-hero/);
   assert.match(clientJs, /has_data_board\s*!==\s*false/);
+  assert.match(clientCss, /\.lw-grid\[data-layout="10-dual"\]/);
+  assert.match(clientCss, /\.lw-grid\[data-layout="10-hero"\]/);
+  assert.match(clientCss, /@container tile \(inline-size < 380px\)/);
+  assert.match(clientCss, /\.lw-tile\.is-video-cover \.lw-video/);
+  assert.match(clientHtml, /data-layout="10-dual"/);
+  assert.match(clientHtml, /data-layout="10-hero"/);
+  assert.match(clientHtml, /id="lwMosaicBar"/);
   assert.match(clientHtml, /id="lwSingleStreamBtn"/);
   assert.match(clientHtml, /id="lwStandbyBar"/);
   assert.match(clientHtml, /id="lwCleanBtn"/);
@@ -788,7 +799,8 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
     for (const id of [
       'lwTopbar', 'lwShell', 'lwSidebar', 'lwBackdrop', 'lwTogglePickerBtn', 'lwMobilePickerBtn',
       'lwMobileCleanBtn', 'lwMobileMoreBtn', 'lwCleanBtn', 'lwExitCleanPill', 'lwShareBtn', 'lwSingleStreamBtn',
-      'lwStandbyBar', 'lwExitStandbyBtn', 'lwToast',
+      'lwStandbyBar', 'lwExitStandbyBtn', 'lwMosaicBar', 'lwDualPresetGroup', 'lwMosaicHint',
+      'lwAutoFollowAudioCheck', 'lwToast',
       'lwCloseSidebarBtn', 'lwSelectedCount', 'lwSelectedCountMobile', 'lwLiveSummary', 'lwSearchInput',
       'lwLiveOnlyCheck', 'lwLoadAllLiveBtn', 'lwEmptyLoadLiveBtn', 'lwEmptyOpenPickerBtn', 'lwClearWallBtn',
       'lwRefreshRoomsBtn', 'lwRoomList', 'lwQualityMode', 'lwDanmakuToggleBtn', 'lwDanmakuDensity',

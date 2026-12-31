@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f5f7">
 <title>同屏直播 · 牛牛宇宙</title>
-<meta name="description" content="牛牛宇宙多屏直播影院：浏览器直连虎牙直播流与实时弹幕，支持 1/2/4/9 宫格与聚焦模式。">
+<meta name="description" content="牛牛宇宙多屏直播影院：浏览器直连虎牙直播流与实时弹幕，支持 1/2/4/9 宫格、10 屏双主魔方、单主环绕与聚焦模式。">
 <link rel="icon" type="image/png" href="/assets/logo.png?v=__V_LOGO__">
 <link rel="apple-touch-icon" href="/assets/logo.png?v=__V_LOGO__">
 <link rel="stylesheet" href="/assets/cosmos.css?v=__V_COSMOS_CSS__">
@@ -32,7 +32,7 @@
     <div class="lw-mobile-bar">
       <button type="button" class="lw-btn lw-mobile-pill" id="lwMobilePickerBtn" aria-expanded="false" aria-controls="lwSidebar">
         <span>选主播</span>
-        <span class="lw-count-pill" id="lwSelectedCountMobile">0/9</span>
+        <span class="lw-count-pill" id="lwSelectedCountMobile">0/12</span>
       </button>
       <button type="button" class="lw-btn lw-mobile-pill" id="lwMobileCleanBtn" aria-pressed="false" title="清屏观看">清屏</button>
       <button type="button" class="lw-btn lw-mobile-pill" id="lwMobileMoreBtn" aria-expanded="false" aria-controls="lwTopbarControls"><span class="lw-btn-label">设置</span><svg class="lw-ico lw-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
@@ -45,6 +45,8 @@
       <button type="button" class="lw-seg-btn" data-layout="2" aria-pressed="false" title="双屏模式 (快捷键 2)">2 屏</button>
       <button type="button" class="lw-seg-btn is-active" data-layout="4" aria-pressed="true" title="四宫格 (快捷键 4)">4 屏</button>
       <button type="button" class="lw-seg-btn" data-layout="9" aria-pressed="false" title="九宫格 (快捷键 9)">9 屏</button>
+      <button type="button" class="lw-seg-btn" data-layout="10-dual" aria-pressed="false" title="双主 10 屏：4x4 零黑边魔方布局，2 大 + 8 小 (快捷键 5)">双主10</button>
+      <button type="button" class="lw-seg-btn" data-layout="10-hero" aria-pressed="false" title="单主 10 屏：5x5 零黑边环绕布局，1 巨幕 + 9 小 (快捷键 6)">单主10</button>
       <button type="button" class="lw-seg-btn" data-layout="focus" aria-pressed="false" title="一大带多小聚焦模式 (快捷键 0)">聚焦</button>
     </div>
 
@@ -52,7 +54,7 @@
       <button type="button" class="lw-btn" id="lwTogglePickerBtn" aria-expanded="true" aria-controls="lwSidebar" title="展开或收起主播列表 (快捷键 S)">
         <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></svg>
         <span>选主播</span>
-        <span class="lw-count-pill" id="lwSelectedCount">0/9</span>
+        <span class="lw-count-pill" id="lwSelectedCount">0/12</span>
       </button>
 
       <select class="lw-top-select lw-quality-select" id="lwQualityMode" aria-label="全局画质" title="全局画质策略">
@@ -150,8 +152,22 @@
     <div class="lw-notice-strip" id="lwNoticeStrip" role="note">
       <span class="lw-notice-dot" aria-hidden="true"></span>
       <span class="lw-notice-text">直连虎牙直播流，默认只开首路声音；单击喇叭多路混音、双击或右键独听，拖拽标题栏可换位。网页观看不计入虎牙有效观时。</span>
-      <span class="lw-kbd-hints" aria-hidden="true">快捷键 1/2/4/9 布局 · S 侧栏 · D 弹幕 · M 静音 · L 关灯 · C 清屏 · F 全屏</span>
+      <span class="lw-kbd-hints" aria-hidden="true">快捷键 1/2/4/9/5/6 布局 · S 侧栏 · D 弹幕 · M 静音 · L 关灯 · C 清屏 · F 全屏</span>
       <button type="button" class="lw-notice-dismiss" id="lwDismissNoticeBtn" aria-label="关闭提示条" title="收起提示，释放更多画面空间"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+
+    <div class="lw-mosaic-bar" id="lwMosaicBar" role="region" aria-label="10 屏魔方阵型控制" hidden>
+      <div class="lw-mosaic-presets" id="lwDualPresetGroup" role="group" aria-label="4x4 双主阵型">
+        <span class="lw-mosaic-label">4×4 阵型</span>
+        <button type="button" class="lw-mini-btn is-active" data-dual-preset="top" aria-pressed="true">上二下八</button>
+        <button type="button" class="lw-mini-btn" data-dual-preset="left" aria-pressed="false">左二右八</button>
+        <button type="button" class="lw-mini-btn" data-dual-preset="diag" aria-pressed="false">对角双核</button>
+      </div>
+      <span class="lw-mosaic-hint" id="lwMosaicHint">双击小窗或点「上主屏」零刷新互换，小窗自动精简且画质按主高副低分级。</span>
+      <label class="lw-check-label lw-mosaic-follow">
+        <input type="checkbox" id="lwAutoFollowAudioCheck">
+        <span>换主屏自动切声</span>
+      </label>
     </div>
 
     <div class="lw-standby-bar" id="lwStandbyBar" role="status" hidden>
@@ -165,7 +181,7 @@
         <div class="lw-empty-card">
           <div class="lw-empty-badge">DIRECT STREAMING · ZERO RELAY</div>
           <h1>牛牛宇宙同屏影院</h1>
-          <p>同时观看 1 至 9 间牛牛宇宙直播间，浏览器直连虎牙原画与实时弹幕，跨线路自动分流，切线切画质无缝衔接。</p>
+          <p>同时观看 1 至 12 间牛牛宇宙直播间，浏览器直连虎牙原画与实时弹幕，支持 10 屏零黑边双主魔方与单主环绕，切线切画质无缝衔接。</p>
           <div class="lw-empty-actions">
             <button type="button" class="lw-btn lw-btn-primary lw-btn-lg" id="lwEmptyLoadLiveBtn">一键加载当前开播主播</button>
             <button type="button" class="lw-btn lw-btn-lg" id="lwEmptyOpenPickerBtn">手动挑选直播间</button>
