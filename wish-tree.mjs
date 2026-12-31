@@ -322,10 +322,10 @@ export function createWishTreeService({
             ...ids
           )
         : Promise.resolve([]),
-      db.qAll('SELECT huya_uid FROM hidden_uids'),
+      db.qAll('SELECT uid FROM hidden_uids'),
     ]);
     const memberMap = new Map((memberRows || []).map((m) => [Number(m.id), m]));
-    const hiddenUids = new Set((hiddenRows || []).map((r) => String(r.huya_uid || '')).filter(Boolean));
+    const hiddenUids = new Set((hiddenRows || []).map((r) => String(r.uid || '')).filter(Boolean));
     return { memberMap, hiddenUids };
   }
 
@@ -403,10 +403,11 @@ export function createWishTreeService({
       return payload;
     })();
     inFlight.set(cacheKey, { epoch: myEpoch, promise });
-    promise.finally(() => {
+    const cleanupInFlight = () => {
       const cur = inFlight.get(cacheKey);
       if (cur && cur.promise === promise) inFlight.delete(cacheKey);
-    });
+    };
+    promise.then(cleanupInFlight, cleanupInFlight);
     return promise;
   }
 
@@ -527,7 +528,7 @@ export function createWishTreeService({
     if (Number(row.disabled || 0) === 1 || !row.huya_uid || !isAllowedHuyaAvatarUrl(row.huya_avatar)) {
       return { status: 404 };
     }
-    const hidden = await db.qGet('SELECT 1 AS hit FROM hidden_uids WHERE huya_uid = ?', String(row.huya_uid));
+    const hidden = await db.qGet('SELECT 1 AS hit FROM hidden_uids WHERE uid = ?', String(row.huya_uid));
     if (hidden) return { status: 404 };
 
     if (activeAvatarFetches >= MAX_AVATAR_CONCURRENCY) {

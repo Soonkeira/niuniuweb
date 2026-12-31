@@ -45,7 +45,8 @@ function makeMemoryWishDb({ members = [], hiddenUids = [] } = {}) {
         return params.map((id) => memberMap.get(Number(id))).filter(Boolean);
       }
       if (sql.includes('FROM hidden_uids')) {
-        return [...hiddenSet].map((huya_uid) => ({ huya_uid }));
+        assert.match(sql, /\bSELECT\s+uid\s+FROM\s+hidden_uids\b/, 'hidden_uids column must be uid');
+        return [...hiddenSet].map((uid) => ({ uid }));
       }
       if (sql.includes('SELECT DISTINCT year FROM wish_tree_entries')) {
         const years = [...new Set(entries.filter((e) => e.status === 'approved').map((e) => e.year))];
@@ -74,7 +75,7 @@ function makeMemoryWishDb({ members = [], hiddenUids = [] } = {}) {
         if (!m) return null;
         return { ...e, huya_uid: m.huya_uid, huya_avatar: m.huya_avatar, disabled: m.disabled || 0 };
       }
-      if (sql.includes('FROM hidden_uids WHERE huya_uid =')) {
+      if (sql.includes('FROM hidden_uids WHERE uid =')) {
         return hiddenSet.has(String(params[0])) ? { hit: 1 } : null;
       }
       if (sql.includes('FROM wish_tree_entries') && sql.includes('WHERE year = ? AND actor_key = ?')) {
