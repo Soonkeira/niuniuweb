@@ -6,8 +6,8 @@ const {cos,sin,hypot}=Math,{smoothstep,clamp}=T.MathUtils
 // A periodic height tile. The broad flecks survive mipmapping while the grains
 // and tiny fibres only show up at the scale of the animals' paws.
 function loam(R){
- const n=512,tile=new Float32Array(n*n)
- for(const [cells,gain] of [[8,23],[16,22],[32,20],[64,20],[128,22],[256,25]]){
+ const n=256,tile=new Float32Array(n*n)
+ for(const [cells,gain] of [[8,23],[16,22],[32,20],[64,20],[128,22]]){
   const grid=Float32Array.from({length:cells*cells},()=>R(-gain,gain))
   for(let y=0;y<n;y++){
    const v=y*cells/n,j=Math.floor(v),a=j*cells,b=(j+1)%cells*cells,t=smoothstep(v-j,0,1)
@@ -24,8 +24,8 @@ function loam(R){
   image.data.set([194+v,204+v*.8,176+v*.66,255],i*4)
  }
  ctx.putImageData(image,0,0)
- for(let i=0;i<5500;i++){
-  const x=R(0,n),y=R(0,n),r=.4+R()**3*3
+ for(let i=0;i<1400;i++){
+  const x=R(0,n),y=R(0,n),r=.35+R()**3*2.2
   ctx.fillStyle=i%2?'#f9ecc570':'#58442a5e'
   ctx.beginPath();ctx.ellipse(x,y,r*.51,r,R(0,tau),0,tau);ctx.fill()
  }
@@ -33,14 +33,16 @@ function loam(R){
  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4
  return map
 }
-export function meadow({scene,put,green,ball}){
+export function meadow({scene,put,green,ball,isMobile=false}){
  let seed=94361
  const R=(lo=0,hi=1)=>lo+(hi-lo)*((seed=seed*16807%2147483647)/2147483647)
  const pick=list=>list[Math.floor(R()*list.length)]
  const soil=loam(R)
  const uWinter={value:0}
- const material=new T.MeshStandardMaterial({roughness:1,map:soil,bumpMap:soil,bumpScale:.014,vertexColors:true})
- material.customProgramCacheKey=()=>'meadow-season'
+ const material=isMobile
+  ? new T.MeshLambertMaterial({map:soil,bumpMap:soil,bumpScale:.014,vertexColors:true})
+  : new T.MeshStandardMaterial({roughness:1,map:soil,bumpMap:soil,bumpScale:.014,vertexColors:true})
+ material.customProgramCacheKey=()=>isMobile?'meadow-season-lambert':'meadow-season'
  material.onBeforeCompile=s=>{
   s.uniforms.uWinter=uWinter
   s.vertexShader='varying vec3 mWorldPos,mWorldN;\n'+s.vertexShader.replace('#include <project_vertex>',`mWorldPos=(modelMatrix*vec4(transformed,1.)).xyz;
@@ -67,7 +69,7 @@ export function meadow({scene,put,green,ball}){
   if(!clear(x,z))y+=(.014*patch+.018*(1-dry))*(1-edge)+edge*(bank-y)
   return {x,y,z,patch,dry}
  }
- const rings=68,segments=268,positions=[],uv=[],shades=[],idx=[]
+ const rings=36,segments=128,positions=[],uv=[],shades=[],idx=[]
  // The lip blends into a varied undercut. Match all surface rows including the seam.
  const bank=[[1.012,-.04],[1.014,-.094],[1.007,-.162],[.982,-.246],[.93,-.31],[.74,-.36],[0,-.41]]
  const last=rings+bank.length
@@ -98,7 +100,11 @@ export function meadow({scene,put,green,ball}){
  const lawn=new T.Mesh(g,material);lawn.receiveShadow=true;scene.add(lawn)
 
  // Irregular stone shoulders, sunlit top and damp base. Three shapes share one material.
- const rock=new T.MeshStandardMaterial({vertexColors:true,roughness:1,map:soil,bumpMap:soil,bumpScale:.003})
+ const rock=isMobile
+  ? new T.MeshLambertMaterial({vertexColors:true,map:soil,bumpMap:soil,bumpScale:.003})
+  : new T.MeshStandardMaterial({vertexColors:true,roughness:1,map:soil,bumpMap:soil,bumpScale:.003})
+ rock.userData.noShadow=true
+ rock.customProgramCacheKey=()=>isMobile?'meadow-rock-lambert':'meadow-rock'
  rock.onBeforeCompile=s=>{
   s.uniforms.uWinter=uWinter
   s.vertexShader='varying vec3 rWorldN;\n'+s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n rWorldN=normalize(mat3(instanceMatrix)*objectNormal);')
@@ -106,7 +112,7 @@ export function meadow({scene,put,green,ball}){
    if(uWinter>.01)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.89,.92,.94),uWinter*smoothstep(.52,.85,rWorldN.y)*.68);`)
  }
  function eroded(layer){
-  const geometry=new T.IcosahedronGeometry(1,2)
+  const geometry=new T.IcosahedronGeometry(1,1)
   const p=geometry.attributes.position,n=geometry.attributes.normal,uv=geometry.attributes.uv,colors=[]
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=1+.078*sin(6*x+layer+3*z)+.073*sin(5*z+4*y+layer)
@@ -142,16 +148,18 @@ export function meadow({scene,put,green,ball}){
  }
  const grass=green.clone()
  grass.side=T.DoubleSide;grass.map=null;grass.flatShading=false;grass.vertexColors=true
+ grass.userData.noShadow=true
  grass.onBeforeCompile=green.onBeforeCompile;grass.customProgramCacheKey=green.customProgramCacheKey
  function frond(round){
   const blade=new T.BufferGeometry(),v=[],rgb=[],index=[]
-  for(let i=0;i<=4;i++){
-   const t=i/4,w=round?.47*sin(t*Math.PI)**.72+.014:.46*(1-t)+.01
+  const segs=3
+  for(let i=0;i<=segs;i++){
+   const t=i/segs,w=round?.47*sin(t*Math.PI)**.72+.014:.46*(1-t)+.01
    const h=.18*sin(t*Math.PI)-t*t*.24,shade=.48+.61*t
    v.push(-w,h,t,w,h+t*.06,t)
    rgb.push(shade,shade,shade,shade*.92,shade*.92,shade*.92)
    const j=2*i
-   if(i<4)index.push(j,j+2,j+1,j+1,j+2,j+3)
+   if(i<segs)index.push(j,j+2,j+1,j+1,j+2,j+3)
   }
   blade.setAttribute('position',new T.Float32BufferAttribute(v,3));blade.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   blade.setIndex(index);blade.computeVertexNormals()
@@ -159,18 +167,23 @@ export function meadow({scene,put,green,ball}){
  }
  const blade=frond(false),sprig=frond(true)
  const greens=[0x557d44,0x84a052,0xa6b764,0xa5b550,0x668645,0x77904b]
- for(let i=0;i<2260;i++){
-  const a=R(0,tau),f=i<700?R(.893,1):Math.sqrt(R(.04,.99))
+ const grassTufts=isMobile?1100:1800
+ const rimTufts=isMobile?360:580
+ const widthGain=isMobile?1.24:1.08
+ for(let i=0;i<grassTufts;i++){
+  const a=R(0,tau),f=i<rimTufts?R(.893,1):Math.sqrt(R(.04,.99))
   const {x,y,z,dry,patch}=top(a,f)
   if(clear(x,z)||path(x,z)<.246||R()<dry*.79)continue
   const lush=patch>.3&&i%4===0
   const h=R(.045,.15)*(lush?1.59:1),heading=R(0,tau)
-  for(let j=0;j<6;j++){
+  const perTuft=isMobile?4:5
+  for(let j=0;j<perTuft;j++){
    const d=heading+j*2.4,H=h*R(.61,1.47)
-   put(lush?sprig:blade,grass,V(x+.022*sin(d),y-.026,z+.022*cos(d)),lush?.45*H:R(.009,.022),H,H,d,-R(.54,1.73),R(-.69,.69),pick(greens))
+   put(lush?sprig:blade,grass,V(x+.022*sin(d),y-.026,z+.022*cos(d)),(lush?.45*H:R(.009,.022))*widthGain,H,H,d,-R(.54,1.73),R(-.69,.69),pick(greens))
   }
  }
  const stem=new T.CylinderGeometry(.68,1,1,4),scatter=new T.MeshLambertMaterial()
+ scatter.userData.noShadow=true
  const petal=new T.SphereGeometry(1,5,3)
  for(let i=0;i<110;i++){
   const a=R(0,tau),f=i<57?R(.86,.978):Math.sqrt(R(.1,.91)),tone=pick([0xfff4d3,0xfffbdf,0xffde91,0xeaa67a,0xfffbdf])

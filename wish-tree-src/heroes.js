@@ -8,6 +8,7 @@ const fleece=fur.clone()
 fleece.userData.coat=true
 const enamel=new T.MeshStandardMaterial({vertexColors:true,roughness:.27,metalness:.14,side:T.DoubleSide})
 const lens=enamel.clone()
+lens.customProgramCacheKey=()=>'hero-lens'
 lens.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 r=reflect(-normalize(vViewPosition),normal);
@@ -42,12 +43,12 @@ function sculpt(){
   group.get(m).push(g)
  }
  function oval(o,c,p,s,m=fur,roll=0,yaw=0){
-  const w=Math.max(...s),n=w>10?24:w>3?14:10
-  add(o,new T.SphereGeometry(1,n,n/2+1).scale(...s).rotateZ(roll).rotateY(yaw).translate(...p),c,m)
+  const w=Math.max(...s),n=w>10?16:w>3?10:8
+  add(o,new T.SphereGeometry(1,n,Math.max(4,n/2+1)).scale(...s).rotateZ(roll).rotateY(yaw).translate(...p),c,m)
  }
  function curve(o,c,r,pts,m=fur){
   const path=new T.CatmullRomCurve3(pts.map(p=>vec(...p)))
-  const n=pts.length*3,k=typeof r==='number'&&r<1?6:10
+  const n=Math.max(5,pts.length*2),k=typeof r==='number'&&r<1?5:7
   const g=new T.TubeGeometry(path,n,1,k,false),p=g.attributes.position
   for(let i=0;i<=n;i++){
    const ctr=path.getPointAt(i/n),radius=typeof r==='function'?r(i/n):r
@@ -71,9 +72,9 @@ function sculpt(){
   add(o,g,c,m)
  }
  // Each cross-section sets height, breadth, depth, fore/aft displacement, lateral displacement.
- function form(o,c,rows,m=fur,n=28){
+ function form(o,c,rows,m=fur,n=18){
   const curves=[1,3].map(slot=>new T.CatmullRomCurve3(rows.map(r=>vec(r[slot]||0,r[0],r[slot+1]||0)),false,'catmullrom',.32))
-  patch(o,c,n,2*(rows.length-1),(u,v)=>{
+  patch(o,c,n,Math.max(rows.length-1,Math.round((rows.length-1)*1.4)),(u,v)=>{
    const r=curves[0].getPoint(v),p=curves[1].getPoint(v)
    return [p.z+sin(tau*u)*r.x,r.y,p.x+cos(tau*u)*r.z]
   },m)
@@ -113,7 +114,7 @@ function ox(){
   gold.lerp(C(0x754126),.58*bell(x,5)*sat((y-73)/10))
   return gold.lerp(C(0xf3c48a),sat((51-y)/13)*.8)
  }
- patch(ribs,coat,44,48,(u,v)=>{
+ patch(ribs,coat,28,28,(u,v)=>{
   const a=profile.getPoint(v),b=spine.getPoint(v),ca=cos(tau*u),sa=sin(tau*u)
   const y=b.y-b.z*ca
   const fold=.62*sin(.96*(a.x-.29*y))*bell(a.x-36,9)*bell(y-72,14)
@@ -168,7 +169,7 @@ function ox(){
  ]
  const skull=new T.CatmullRomCurve3(face.map(([y,x,d])=>vec(x,y,d)),false,'catmullrom',.32)
  const depth=new T.CatmullRomCurve3(face.map(([y,,,z])=>vec(0,y,z)),false,'catmullrom',.32)
- patch(head,cheek,68,40,(u,v)=>{
+ patch(head,cheek,36,24,(u,v)=>{
   const p=skull.getPoint(v),sa=sin(tau*u),ca=cos(tau*u)
   const brow=(1.95*bell(p.y+.75,2.8)+.48*bell(p.y+4,2))*bell(ca-.54,.28)
   return [(p.x+brow)*sa,p.y,(p.z+brow)*ca+depth.getPoint(v).z]
@@ -243,7 +244,7 @@ function racer(){
   const ink=C(navy).lerp(C(blue),y/130+.1*sin(3*d))
   if(y<edge)ink.multiplyScalar(.45)
   return ink
- },56,34,(u,v)=>polar(tau*u,88*(.5-.5*cos(v*PI))),enamel)
+ },32,20,(u,v)=>polar(tau*u,88*(.5-.5*cos(v*PI))),enamel)
  for(const sign of sides){
   // Dynamic 3/4 racer power-stance: left boot stepped forward, right boot planted back.
   const boot=hinge(stage,sign*14.5,0,sign>0?6.5:-5.5)
@@ -287,7 +288,7 @@ function racer(){
   const [x,,z]=polar(u*1.24,y,2.55+pad)
   return [x,y-42,z+2.37*(1-u*u)]
  }
- patch(goggles,(x,y,z)=>C(0x072037).lerp(C(0x245384),T.MathUtils.smoothstep(y,-8,13)),42,12,(u,v)=>lensPoint(2*u-1,2*v-1),lens)
+ patch(goggles,(x,y,z)=>C(0x072037).lerp(C(0x245384),T.MathUtils.smoothstep(y,-8,13)),24,8,(u,v)=>lensPoint(2*u-1,2*v-1),lens)
  for(const s of sides){
   curve(goggles,brass,1.1,Array.from({length:13},(_,i)=>lensPoint(i/6-1,s)),enamel)
   curve(goggles,brass,1.1,[-1,0,1].map(v=>lensPoint(s,v)),enamel)

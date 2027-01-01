@@ -10,7 +10,7 @@ body.wt-body {
   --wt-bg: rgba(255, 253, 245, 0.9);
   --wt-line: rgba(113, 89, 48, 0.2);
   --wt-soft: #706c58;
-  --wt-top: 58px;
+  --wt-top: 48px;
   background: #f5f2eb;
   font: 14px "Microsoft YaHei", "PingFang SC", sans-serif;
   user-select: none;
@@ -162,6 +162,7 @@ body.wt-body[data-phase="3"] #tint { background: linear-gradient(rgba(37,59,75,0
   box-shadow: 0 4px 18px rgba(71, 56, 32, 0.08), 0 1px 2px rgba(71, 56, 32, 0.06);
   backdrop-filter: blur(13px);
   padding: 4px;
+  contain: layout style;
 }
 
 .wt-title-card,
@@ -636,6 +637,20 @@ body.wt-body:not([data-mode="all"]) .wt-year { display: none; }
 
 /* Mobile 390px layout */
 @media (max-width: 760px) {
+  body.wt-body {
+    --wt-bg: rgba(255, 253, 245, 0.95);
+    --wt-top: 44px;
+  }
+  body.wt-body[data-phase="3"] {
+    --wt-bg: rgba(26, 48, 52, 0.94);
+  }
+  .wt-topbar,
+  .wt-title-card,
+  .glass,
+  .wt-tip,
+  .wt-dialog::backdrop {
+    backdrop-filter: none;
+  }
   .wt-topbar { height: 44px; padding: 0 10px; }
   .wt-brand-main, .wt-brand-sep { display: none; }
   .wt-nav { gap: 2px; }

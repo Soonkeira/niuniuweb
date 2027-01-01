@@ -2,7 +2,7 @@ import {glide} from './glide.js'
 import * as T from 'three'
 const V=(...p)=>new T.Vector3(...p),clamp=T.MathUtils.clamp,$=id=>document.getElementById(id)
 export function explore({reduced,cam,camera,pointer,canvas,render,visit,fly,full,hit,find,yardLife,timber,buds,stop,busy}){
- const {occupants,pool}=yardLife,ray=new T.Raycaster(),badge=$('resident')
+ const {occupants}=yardLife,ray=new T.Raycaster(),badge=$('resident')
  const at=e=>new T.Vector2(e.clientX,e.clientY)
  const mid=()=>{const [a,b]=pointer.values();return a.clone().lerp(b,.5)}
  const gap=()=>{const [a,b]=pointer.values();return Math.max(1,a.distanceTo(b))}
@@ -10,32 +10,51 @@ export function explore({reduced,cam,camera,pointer,canvas,render,visit,fly,full
   ray.setFromCamera({x:2*p.x/innerWidth-1,y:1-2*p.y/innerHeight},camera)
   return ray.ray
  }
- const solids=occupants.map(o=>o.root).concat(pool)
+ const sp=new T.Sphere(),pt=V()
+ const poolCenter=V(0,.34,1.89)
  function creature(p,generous=false){
   const r=aim(p)
   if(r.direction.y>0&&r.origin.y>1.8)return
-  const timberDist=ray.intersectObject(timber)[0]?.distance??Infinity
-  const first=ray.intersectObjects(solids,true)[0]
-  if(first&&first.distance<timberDist){
-   let obj=first.object
-   while(obj.parent&&!obj.parent.isScene)obj=obj.parent
-   return occupants.find(o=>o.root===obj||obj===pool&&o.root===occupants[1].root)
-  }
-  if(!generous)return
-  let best=null,bestDist=timberDist
-  const sp=new T.Sphere(),pt=V()
+  const pool=yardLife.pool
+  // Cheap bounding-sphere pre-filter avoids brute-force triangle raycasting on every tap/hover.
+  const hits=[]
   for(const o of occupants){
-   sp.center.copy(o.point);sp.radius=o.h*.44
+   if(!o.root)continue
+   const isPool=o.kind==='锦鲤'
+   sp.center.copy(isPool?poolCenter:o.point)
+   sp.radius=isPool?1.45:o.h*(generous?.56:.46)
    if(r.intersectSphere(sp,pt)){
-    const d=r.origin.distanceTo(pt)
-    if(d<bestDist){bestDist=d;best=o}
+    hits.push({o,dist:r.origin.distanceTo(pt),isPool})
    }
   }
-  return best
+  if(!hits.length)return
+  hits.sort((a,b)=>a.dist-b.dist)
+  const timberDist=ray.intersectObject(timber)[0]?.distance??Infinity
+  const targets=[]
+  for(const h of hits){
+   if(h.dist>=timberDist)break
+   if(h.isPool&&pool)targets.push(pool)
+   if(h.o.root)targets.push(h.o.root)
+  }
+  if(targets.length){
+   const first=ray.intersectObjects(targets,true)[0]
+   if(first&&first.distance<timberDist){
+    let obj=first.object
+    while(obj.parent&&!obj.parent.isScene)obj=obj.parent
+    return occupants.find(o=>o.root===obj||pool&&obj===pool&&o.root===occupants[1].root)
+   }
+  }
+  if(!generous)return
+  for(const h of hits){
+   if(h.dist<timberDist)return h.o
+  }
  }
  function anchor(p){
   const r=aim(p)
-  const t=ray.intersectObjects([...solids,timber],true)[0]
+  const targets=[timber]
+  for(const o of occupants)if(o.root)targets.push(o.root)
+  if(yardLife.pool)targets.push(yardLife.pool)
+  const t=ray.intersectObjects(targets,true)[0]
   let d=t?.distance??Infinity
   const ground=r.intersectPlane(new T.Plane(V(0,1,0),-.26),V())
   if(ground&&Math.hypot(ground.x,ground.z*1.18)<4.8)d=Math.min(d,ground.distanceTo(r.origin))
@@ -69,6 +88,7 @@ export function explore({reduced,cam,camera,pointer,canvas,render,visit,fly,full
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))quiet(false)})
  function focus(i){
   if(busy())return
+  yardLife.ensureReady?.()
   stop();index=(i+occupants.length)%occupants.length
   const {point:p,h,yaw,name,kind}=occupants[index]
   yardLife.greet(index)
@@ -144,7 +164,8 @@ export function explore({reduced,cam,camera,pointer,canvas,render,visit,fly,full
    return
   }
   const old=pointer.get(e.pointerId),p=at(e)
-  if(p.distanceTo(origin)>5)tap=false
+  const tapSlop=e.pointerType==='touch'?12:5
+  if(p.distanceTo(origin)>tapSlop)tap=false
   if(pointer.size===2){
    const before=gap(),c=mid();pointer.set(e.pointerId,p);let delta=mid().sub(c)
    if(Math.abs(gap()-before)>.15)scale(gap()/before,c)
@@ -156,7 +177,7 @@ export function explore({reduced,cam,camera,pointer,canvas,render,visit,fly,full
    else if(aiming){cam.yaw-=dx*.0045;cam.pitch+=dy*.0036;limit()}
    else{
     if(!started){
-     if(origin.distanceTo(p)<(e.pointerType==='touch'?4:2)){pointer.set(e.pointerId,old);return}
+     if(origin.distanceTo(p)<(e.pointerType==='touch'?8:2)){pointer.set(e.pointerId,old);return}
      started=true;tap=false;previous=null
     }
     motion.drag(dx,dy,e.timeStamp,e.pointerType)

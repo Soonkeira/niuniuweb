@@ -55,24 +55,29 @@ async function create() {
   }
 
   const chromeTop = $('#wtChromeTop')
-  const syncTopOffset = () => {
-    if (!chromeTop) return
-    const h = Math.ceil(chromeTop.getBoundingClientRect().height)
-    document.body.style.setProperty('--wt-top', `${Math.max(44, h)}px`)
-  }
-  syncTopOffset()
   if (typeof ResizeObserver === 'function' && chromeTop) {
-    new ResizeObserver(syncTopOffset).observe(chromeTop)
+    new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect
+      const h = Math.ceil(rect ? rect.height : chromeTop.getBoundingClientRect().height)
+      document.body.style.setProperty('--wt-top', `${Math.max(44, h)}px`)
+    }).observe(chromeTop)
   }
 
+  const isMobile = innerWidth < 760 || matchMedia('(pointer: coarse)').matches
   const atlas = $('#atlas')
-  if (!atlas.complete) {
-    await new Promise((resolve, reject) => {
-      atlas.onload = resolve
-      atlas.onerror = () => reject(new Error('头像图集加载失败'))
-    })
-  }
-  if (atlas.decode) await atlas.decode().catch(() => {})
+  const bgEl = $('#bg')
+  const moonEl = $('#moon')
+  const stepsEl = $('#steps')
+  const levelEl = $('#level')
+  const upBtn = $('#up')
+  const downBtn = $('#down')
+  const tipEl = $('#tip')
+  const residentEl = $('#resident')
+  const spinBtn = $('#spin')
+  const subtitleEl = $('#subtitle')
+  const hangBtn = $('#hang')
+  const meetBtn = $('#meet')
+  const loadingEl = $('#loading')
 
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(36, 1, .045, 100)
@@ -88,19 +93,20 @@ async function create() {
   lanternGlow.position.set(0, 2.35, .55)
   scene.add(hemi, sun, back, lanternGlow)
 
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
-  renderer.shadowMap.autoUpdate = false
-  renderer.shadowMap.needsUpdate = true
-  sun.castShadow = true
-  sun.target.position.set(0, 3.7, 0)
-  scene.add(sun.target)
-  const shadowDim = innerWidth < 760 ? 1024 : 1536
-  sun.shadow.mapSize.set(shadowDim, shadowDim)
-  sun.shadow.bias = -.00024
-  sun.shadow.normalBias = .012
-  Object.assign(sun.shadow.camera, { left: -6.35, right: 6.35, bottom: -5.65, top: 5.65, near: .1, far: 22 })
-  sun.shadow.camera.updateProjectionMatrix()
+  renderer.shadowMap.enabled = !isMobile
+  if (!isMobile) {
+    renderer.shadowMap.type = T.PCFShadowMap
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate = true
+    sun.castShadow = true
+    sun.target.position.set(0, 3.7, 0)
+    scene.add(sun.target)
+    sun.shadow.mapSize.set(1024, 1024)
+    sun.shadow.bias = -.00024
+    sun.shadow.normalBias = .012
+    Object.assign(sun.shadow.camera, { left: -6.35, right: 6.35, bottom: -5.65, top: 5.65, near: .1, far: 22 })
+    sun.shadow.camera.updateProjectionMatrix()
+  }
 
   const mat = (color, opts = {}) => new T.MeshLambertMaterial({ color, ...opts })
   const ball = new T.DodecahedronGeometry(1, 0)
@@ -134,7 +140,9 @@ async function create() {
   ctx.putImageData(im, 0, 0)
   const paper = new T.CanvasTexture(gr)
   paper.wrapS = paper.wrapT = T.RepeatWrapping
-  const bark = new T.MeshStandardMaterial({ vertexColors: true, map: paper, roughness: .9 })
+  const bark = isMobile
+    ? new T.MeshLambertMaterial({ vertexColors: true, map: paper })
+    : new T.MeshStandardMaterial({ vertexColors: true, map: paper, roughness: .9 })
   const leafMat = mat(0xffffff, { side: T.DoubleSide, vertexColors: true, map: paper })
   const rock = mat(0xffffff, { flatShading: true, map: paper })
   const moss = mat(0xffffff, { map: paper, side: T.DoubleSide })
@@ -147,7 +155,7 @@ async function create() {
   })
 
   const wind = breeze(leafMat, moss)
-  const grass = meadow({ scene, put, green: wind.green, ball })
+  const grass = meadow({ scene, put, green: wind.green, ball, isMobile })
   seed = 30691025
   const yardSlots = []
   for (const [base, len] of [[1.47, 3.05]]) {
@@ -184,6 +192,13 @@ async function create() {
   const angle = (p) => Math.atan2(p.x, p.z)
   const radius = (p) => Math.hypot(p.x, p.z)
   const candidates = tops.filter((p) => radius(p) > 1.1).sort((a, b) => radius(b) - radius(a))
+  const surfBuckets = new Map()
+  for (const b of surfaces) {
+    const k = Math.floor(b.y * 2)
+    let arr = surfBuckets.get(k)
+    if (!arr) { arr = []; surfBuckets.set(k, arr) }
+    arr.push(b)
+  }
   const seats = []
   for (const p of candidates) {
     const a = angle(p)
@@ -196,9 +211,18 @@ async function create() {
     let ext = 0
     const dx = Math.sin(a)
     const dz = Math.cos(a)
-    for (const b of surfaces) {
-      if (Math.abs(b.y - v.y) > .17 + size * .42 || Math.abs(b.x * dz - b.z * dx) > .15 + size * .43) continue
-      ext = Math.max(ext, b.x * dx + b.z * dz - r + .085)
+    const yLim = .17 + size * .42
+    const xLim = .15 + size * .43
+    const bLo = Math.floor((v.y - yLim) * 2)
+    const bHi = Math.floor((v.y + yLim) * 2)
+    for (let bk = bLo; bk <= bHi; bk++) {
+      const bucket = surfBuckets.get(bk)
+      if (!bucket) continue
+      for (let bi = 0; bi < bucket.length; bi++) {
+        const b = bucket[bi]
+        if (Math.abs(b.y - v.y) > yLim || Math.abs(b.x * dz - b.z * dx) > xLim) continue
+        ext = Math.max(ext, b.x * dx + b.z * dz - r + .085)
+      }
     }
     if (ext > .7) continue
     v.add(radial(a, Math.max(0, ext - .066)))
@@ -225,15 +249,16 @@ async function create() {
   ]
   const cropY = [10, 222, 435, 637, 842, 1041, 1246]
   const tiles = []
+  const sheetCell = isMobile ? 170 : 256
+  const sheetPad = Math.round(sheetCell * (9 / 256))
+  const sheetInner = sheetCell - sheetPad * 2
   const sheet = document.createElement('canvas')
-  sheet.width = sheet.height = 1536
+  sheet.width = sheet.height = sheetCell * 6
   const painter = sheet.getContext('2d')
+  let atlasPainted = false
   for (let k = 0; k < 36; k++) {
     const i = k % 6
     const j = Math.floor(k / 6)
-    const x = cropX[j]
-    const y = cropY
-    painter.drawImage(atlas, x[i], y[j], x[i + 1] - x[i], y[j + 1] - y[j], 256 * i + 9, 256 * j + 9, 238, 238)
     const g = new T.PlaneGeometry(1, 1)
     const uv = g.attributes.uv
     for (let m = 0; m < 4; m++) uv.setXY(m, (i + uv.getX(m)) / 6, 1 - (j + 1 - uv.getY(m)) / 6)
@@ -241,7 +266,34 @@ async function create() {
   }
   const sheetTex = new T.CanvasTexture(sheet)
   sheetTex.colorSpace = T.SRGBColorSpace
-  sheetTex.anisotropy = 4
+  sheetTex.anisotropy = isMobile ? 2 : 4
+  function paintAtlasSheet() {
+    if (atlasPainted || !atlas.complete || !atlas.naturalWidth) return false
+    atlasPainted = true
+    const sx = atlas.naturalWidth / 1254
+    const sy = atlas.naturalHeight / 1254
+    painter.clearRect(0, 0, sheet.width, sheet.height)
+    for (let k = 0; k < 36; k++) {
+      const i = k % 6
+      const j = Math.floor(k / 6)
+      const x = cropX[j]
+      const y = cropY
+      painter.drawImage(
+        atlas,
+        x[i] * sx,
+        y[j] * sy,
+        (x[i + 1] - x[i]) * sx,
+        (y[j + 1] - y[j]) * sy,
+        sheetCell * i + sheetPad,
+        sheetCell * j + sheetPad,
+        sheetInner,
+        sheetInner
+      )
+    }
+    sheetTex.needsUpdate = true
+    return true
+  }
+  paintAtlasSheet()
   const ink = new T.MeshBasicMaterial({ map: sheetTex, side: T.DoubleSide, alphaTest: .42, alphaToCoverage: true })
 
   // Featured branch twig for personal plaque (seats[0]).
@@ -319,44 +371,61 @@ async function create() {
     end: place.hook,
   }
 
-  const yardLife = courtyard({ scene, put, leaf, grass, timber, moss, R, trunk })
+  const instances = new Map()
+  const foliage = []
+  function flushBatches() {
+    for (const [m, group] of batches) {
+      let list = instances.get(m)
+      if (!list) {
+        list = []
+        instances.set(m, list)
+      }
+      const cast = !isMobile && !m.transparent && !m.userData?.noShadow && m === leafMat
+      for (const [g, parts] of group) {
+        const o = new T.InstancedMesh(g, m, parts.length)
+        parts.forEach(([matrix, col], i) => {
+          o.setMatrixAt(i, matrix)
+          o.setColorAt(i, col)
+        })
+        if (cast) o.castShadow = true
+        if (!isMobile) o.receiveShadow = true
+        scene.add(o)
+        list.push(o)
+        if (g === leaf) foliage.push(o)
+      }
+    }
+    batches.clear()
+  }
+
+  let down = []
+  const yardLife = courtyard({
+    scene,
+    put,
+    flushBatches,
+    leaf,
+    grass,
+    timber,
+    moss,
+    R,
+    trunk,
+    isMobile,
+    onReady: () => {
+      down = yardLife.occupants
+        .filter((o) => typeof o.ensureFuzz === 'function')
+        .map((o) => ({ ensureFuzz: o.ensureFuzz, layers: null, point: o.point, h: o.h }))
+      for (const q of instances.get(yardLife.pondBlossom) || []) q.visible = season !== 3
+      renderer.shadowMap.needsUpdate = true
+      render()
+    },
+  })
   seed = 1203522287
   const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
   const garden = growth({ scene, buds, trunk, radial, R, reduced })
   const drift = seasonalDrift({ scene, reduced })
-
-  const instances = new Map()
-  for (const [m, group] of batches) {
-    const list = []
-    instances.set(m, list)
-    for (const [g, parts] of group) {
-      const o = new T.InstancedMesh(g, m, parts.length)
-      parts.forEach(([matrix, col], i) => {
-        o.setMatrixAt(i, matrix)
-        o.setColorAt(i, col)
-      })
-      if (!m.transparent) o.castShadow = true
-      o.receiveShadow = true
-      scene.add(o)
-      list.push(o)
-    }
-  }
+  flushBatches()
 
   const distant = leaf.clone()
-  const coarse = []
-  for (let j = 0; j < 8; j += 2) {
-    for (let u = 0; u < 4; u += 2) {
-      const i = j * 5 + u
-      coarse.push(i, i + 10, i + 2, i + 10, i + 12, i + 2)
-    }
-  }
-  distant.setIndex(coarse)
-  const foliage = Array.from(instances.values()).flat().filter((m) => m.geometry === leaf)
-  const down = yardLife.occupants.map((o) => {
-    const layers = []
-    o.root.traverse((m) => { if (m.userData.fuzz) layers.push(m) })
-    return { layers, point: o.point, h: o.h }
-  })
+  distant.setIndex([0, 6, 2, 6, 8, 2, 6, 12, 8, 12, 14, 8])
 
   const cam = { x: 0, z: 0, yaw: 0, pitch: .195, height: 3.14, d: 1 }
   const pointer = new Map()
@@ -442,7 +511,7 @@ async function create() {
     for (const m of [snow, lantern, cap]) {
       for (const q of instances.get(m) || []) q.visible = m === snow ? season === 3 : fest === 1
     }
-    $('#moon').hidden = fest !== 2
+    moonEl.hidden = fest !== 2
     hemi.intensity = night ? .96 : 1.44
     hemi.color.set([0xfffae7, 0xe1f1ff, 0xffe5d3, 0x8ab2eb][phase])
     sun.color.set([0xffdda4, 0xfff0d2, 0xffc389, 0x9ec0f5][phase])
@@ -462,9 +531,13 @@ async function create() {
       if (distance > 14.5) m.geometry = distant
       else if (distance < 13.8) m.geometry = leaf
     }
-    for (const { layers, point, h } of down) {
-      const scale = (h * innerHeight) / camera.position.distanceTo(point)
-      for (const f of layers) f.visible = scale > (f.visible ? 105 : 115)
+    for (const item of down) {
+      const scale = (item.h * innerHeight) / camera.position.distanceTo(item.point)
+      if (!item.layers) {
+        if (scale <= 115) continue
+        item.layers = item.ensureFuzz() || []
+      }
+      for (const f of item.layers) f.visible = scale > (f.visible ? 105 : 115)
     }
   }
 
@@ -496,17 +569,23 @@ async function create() {
   }
 
   const stats = (window.treeStats = { frames: 0 })
+  let lastBgYaw = NaN
+  let lastBgPitch = NaN
+  const idleIntervalMs = isMobile ? 50 : 30
   function draw(time) {
     frame = 0
     const moving = controls?.active
-    if (!moving && !flight && !ceremony.busy && !auto && !reduced && time - last < 30 && !pointer.size) {
+    const modalOpen = card.open || edit.open
+    if (modalOpen && !ceremony.busy && !flight) return
+    if (!moving && !flight && !ceremony.busy && !auto && !reduced && time - last < idleIntervalMs && !pointer.size) {
       render()
       return
     }
     controls?.tick(time)
     garden.tick(time)
     drift.tick(time)
-    yardLife.tick(reduced ? 0 : time, phase)
+    const animateFish = !reduced && mode !== 'branch' && cam.d < 16 && cam.height < 3.6
+    yardLife.tick(reduced ? 0 : time, phase, animateFish)
     wind.update(time, season, reduced)
     const dt = Math.min(.08, (time - last) / 1000)
     last = time
@@ -521,10 +600,10 @@ async function create() {
         flight = null
         if (f.done) f.done()
       }
-    } else if (auto && !$('dialog[open]')) {
+    } else if (auto && !modalOpen) {
       cam.yaw += dt * .082
     }
-    if (mode === 'branch' && !flight && !selected && !ceremony.busy && !$('#steps').hidden) {
+    if (mode === 'branch' && !flight && !selected && !ceremony.busy && !stepsEl.hidden) {
       const nearest = heights.reduce((n, h, i) => (Math.abs(h - cam.height) < Math.abs(heights[n] - cam.height) ? i : n), 0)
       if (nearest !== step) {
         step = nearest
@@ -538,7 +617,11 @@ async function create() {
     camera.position.copy(pos)
     camera.lookAt(cam.x, cam.height, cam.z)
     camera.updateMatrixWorld()
-    $('#bg').style.transform = 'translate(' + -18 * Math.sin(cam.yaw) + 'px,' + (cam.pitch - .118) * 15 + 'px)'
+    if (Math.abs(cam.yaw - lastBgYaw) > 1e-4 || Math.abs(cam.pitch - lastBgPitch) > 1e-4) {
+      lastBgYaw = cam.yaw
+      lastBgPitch = cam.pitch
+      bgEl.style.transform = `translate3d(${(-18 * Math.sin(cam.yaw)).toFixed(2)}px,${((cam.pitch - .118) * 15).toFixed(2)}px,0)`
+    }
     ceremony.after(time)
     detail()
     if (time - lastAvatarPump > 240) {
@@ -555,10 +638,11 @@ async function create() {
       treeCount: serverState.tree_count || 1,
       atlasUsed: galleryView.atlasUsed,
       drawn: galleryView.drawn,
+      courtyardReady: yardLife.ready,
       yaw: cam.yaw,
       pose: { ...cam },
     })
-    if (controls?.active || ceremony.busy || flight || ((auto || !reduced) && !$('dialog[open]'))) render()
+    if (controls?.active || ceremony.busy || flight || ((auto || !reduced) && !(card.open || edit.open))) render()
   }
 
   function stop() {
@@ -570,8 +654,8 @@ async function create() {
   function setAuto(on) {
     if (on) controls?.cancel()
     auto = on
-    $('#spin').setAttribute('aria-pressed', String(on))
-    $('#spin').title = on ? '暂停旋转' : '自动旋转'
+    spinBtn.setAttribute('aria-pressed', String(on))
+    spinBtn.title = on ? '暂停旋转' : '自动旋转'
     render()
   }
   function fly(target, done) {
@@ -579,21 +663,22 @@ async function create() {
     manual = true
     const delta = target.yaw - cam.yaw
     if (Number.isFinite(delta)) target.yaw = cam.yaw + Math.atan2(Math.sin(delta), Math.cos(delta))
-    flight = { target, from: { ...cam }, done, start: performance.now(), duration: reduced ? 1 : 690 }
+    flight = { target, from: { ...cam }, done, start: performance.now(), duration: reduced ? 1 : 520 }
     render()
   }
   function visit(next, level = step, reset = false) {
+    if (next === 'yard') yardLife.ensureReady()
     returnPose = null
     stop()
     mode = next
     step = clamp(level, 0, heights.length - 1)
     updateNav()
     fly({ ...pose(mode), yaw: reset || next === 'yard' ? 0 : cam.yaw }, () => { manual = false })
-    $('#resident').hidden = true
-    $('#tip').hidden = false
+    residentEl.hidden = true
+    tipEl.hidden = false
   }
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.35 : 1.75))
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
@@ -636,15 +721,17 @@ async function create() {
 
   function ensurePickerBuilt() {
     if (pickerBuilt) return
+    if (!atlasPainted && !paintAtlasSheet()) return
     pickerBuilt = true
     const frag = document.createDocumentFragment()
+    const cell = sheet.width / 6
     for (let i = 0; i < 36; i++) {
       const b = document.createElement('button')
       b.type = 'button'
       b.title = '手绘纸片 ' + (i + 1)
       const c = document.createElement('canvas')
-      c.width = c.height = 96
-      c.getContext('2d').drawImage(sheet, (i % 6) * 256, Math.floor(i / 6) * 256, 256, 256, 0, 0, 96, 96)
+      c.width = c.height = 64
+      c.getContext('2d').drawImage(sheet, (i % 6) * cell, Math.floor(i / 6) * cell, cell, cell, 0, 0, 64, 64)
       b.append(c)
       b.onclick = () => {
         chosenMode = 'preset'
@@ -654,6 +741,7 @@ async function create() {
       frag.append(b)
     }
     $('#picker').append(frag)
+    updateAvatarChoiceUI()
   }
 
   huyaChoiceBtn.onclick = () => {
@@ -820,7 +908,6 @@ async function create() {
       loadWishTree(selectedYear, 1).then(() => compose())
       return
     }
-    ensurePickerBuilt()
     if (!returnPose) returnPose = { ...cam }
     stop()
     showComposeError('')
@@ -861,30 +948,32 @@ async function create() {
     $('#edit h2').textContent = me ? '修改我的心愿' : '挂个心愿'
     submitBtn.textContent = me ? '保存修改' : '系上红绳'
     edit.showModal()
+    if (!pickerBuilt) requestAnimationFrame(ensurePickerBuilt)
   }
 
   function syncUIState() {
     renderer.shadowMap.needsUpdate = true
     const hasMe = Boolean(serverState.me)
     const meOnThisTree = Boolean(hasMe && (Number(serverState.me.tree_no) || 1) === selectedTree)
+    if (meOnThisTree) ceremony.ensureBuilt()
     personal.visible = meOnThisTree
     galleryView.setWishes(serverState.wishes, meOnThisTree ? serverState.me : null, personalMesh)
     garden.set(serverState.total_count || 0, phase === 3)
-    $('#meet').disabled = galleryView.allActiveWishes().length === 0
+    meetBtn.disabled = galleryView.allActiveWishes().length === 0
 
     const yearReal = Number(serverState.year_real_count ?? serverState.real_count) || 0
     const treeCount = Math.max(1, Number(serverState.tree_count) || 1)
     if (yearReal > 0) {
-      $('#subtitle').textContent = treeCount > 1
+      subtitleEl.textContent = treeCount > 1
         ? `${serverState.year} 年 · 共 ${yearReal} 愿 · 第 ${selectedTree}/${treeCount} 棵树`
         : `${serverState.year} 年 · 已汇聚 ${yearReal} 枚水友心愿`
     } else {
-      $('#subtitle').textContent = `${serverState.year} 年 · 首批主播祝愿已挂上枝头`
+      subtitleEl.textContent = `${serverState.year} 年 · 首批主播祝愿已挂上枝头`
     }
 
     const isCurYear = serverState.year === serverState.current_year
-    $('#hang').textContent = hasMe && isCurYear ? '修改心愿' : '挂个心愿'
-    $('#hang').disabled = false
+    hangBtn.textContent = hasMe && isCurYear ? '修改心愿' : '挂个心愿'
+    hangBtn.disabled = false
 
     // Refresh year dropdown options cleanly.
     const years = Array.isArray(serverState.years) && serverState.years.length ? serverState.years : [serverState.current_year]
@@ -1032,7 +1121,8 @@ async function create() {
   $('#hang').onclick = compose
   $('#rewrite').onclick = () => { card.close(); compose() }
   $('#edit .close').onclick = () => edit.close()
-  edit.onclose = () => { if (!selected) resume() }
+  edit.onclose = () => { if (!selected) resume(); else render() }
+  card.addEventListener('close', render)
 
   controls = explore({
     reduced, cam, camera, pointer, canvas, render, visit, fly, full,
@@ -1088,11 +1178,42 @@ async function create() {
   const reqTree = Math.max(1, Number(params.get('tree')) || 1)
   const reqCode = (params.get('code') || '').trim()
 
+  const onAtlasReady = () => {
+    if (paintAtlasSheet()) {
+      galleryView.invalidateAlphaMask()
+      if (edit.open && !pickerBuilt) ensurePickerBuilt()
+      render()
+    }
+  }
+  if (!atlasPainted) {
+    if (atlas.complete && atlas.naturalWidth > 0) {
+      onAtlasReady()
+    } else {
+      atlas.addEventListener('load', () => {
+        if (atlas.decode) atlas.decode().then(onAtlasReady, onAtlasReady)
+        else onAtlasReady()
+      }, { once: true })
+    }
+  }
+
   resize()
   theme()
   updateNav()
   await loadWishTree(reqYear, reqTree)
-  $('#loading').hidden = true
+  loadingEl.hidden = true
+
+  // Hydrate pond and courtyard companions across idle post-first-paint frames.
+  const pumpCourtyard = () => {
+    if (yardLife.ready) return
+    if (document.hidden || flight || controls?.active || pointer.size || ceremony.busy || card.open || edit.open) {
+      setTimeout(() => requestAnimationFrame(pumpCourtyard), 80)
+      return
+    }
+    const more = yardLife.step()
+    render()
+    if (more) setTimeout(() => requestAnimationFrame(pumpCourtyard), 16)
+  }
+  requestAnimationFrame(() => setTimeout(pumpCourtyard, 24))
 
   if (reqCode) {
     const target = await locateWishByCode(reqCode)

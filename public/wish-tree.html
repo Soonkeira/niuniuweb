@@ -9,8 +9,8 @@
 <meta name="description" content="牛牛宇宙四时祈愿树：四季流转的 3D 立体祈愿庭院，支持水友与会员挂上年度心愿牌、访友互动并珍藏共同记忆。">
 <link rel="icon" type="image/png" href="/assets/logo.png?v=__V_LOGO__">
 <link rel="apple-touch-icon" href="/assets/logo.png?v=__V_LOGO__">
-<link rel="preload" as="image" href="/assets/wish-tree-sky.webp?v=__V_WISH_SKY__">
-<link rel="preload" as="image" href="/assets/wish-tree-avatars.webp?v=__V_WISH_AVATARS__">
+<link rel="preload" as="image" href="/assets/wish-tree-sky.webp?v=__V_WISH_SKY__" fetchpriority="high">
+<link rel="preload" as="script" href="/assets/wish-tree.js?v=__V_WISH_TREE_JS__" fetchpriority="high">
 <script>
 (function(){
   try {
@@ -38,7 +38,7 @@
 <div id="bg" aria-hidden="true"></div>
 <div id="tint" aria-hidden="true"></div>
 <div id="moon" hidden aria-hidden="true"></div>
-<img id="atlas" hidden src="/assets/wish-tree-avatars.webp?v=__V_WISH_AVATARS__" alt="">
+<img id="atlas" hidden fetchpriority="low" decoding="async" src="/assets/wish-tree-avatars.webp?v=__V_WISH_AVATARS__" alt="">
 <canvas id="tree" aria-label="四时祈愿树 3D 庭院，上下拖动浏览高度、左右环绕、双指或滚轮缩放" tabindex="0"></canvas>
 <div id="loading" role="status">正在展开四时画卷…</div>
 

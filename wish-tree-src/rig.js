@@ -7,6 +7,7 @@ const ink=0x2d2122, white=0xfff8e8, pink=0xed9787, honey=0xf4ae39, fur=0x2b2732
 const plush=new T.MeshStandardMaterial({vertexColors:true,roughness:.86})
 const gloss=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.11})
 // The fibre pattern travels with each articulated mesh.
+plush.customProgramCacheKey=()=>'rig-plush'
 plush.onBeforeCompile=s=>{
  s.vertexShader='varying vec3 vFibre;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFibre=position;')
  s.fragmentShader='varying vec3 vFibre;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -49,10 +50,10 @@ function rig(name){
   maps.get(material).push(g)
  }
  function sculpt(target,color,x,y,z,a,b=a,d=a,roll=0,pitch=0,yaw=0,shape=null,n=0,mat=plush){
-  n=n||(a>=16?28:a>=6?18:a>=2?12:8)
+  n=n||(a>=16?20:a>=6?14:a>=2?10:6)
   if(n>=44&&typeof color==='function'){
    // Paint markings on the parametric skin independently of the wireframe.
-   const width=n>=70?768:384,height=width/2,pixels=new Uint8Array(width*height*4)
+   const width=n>=70?256:192,height=width/2,pixels=new Uint8Array(width*height*4)
    for(let j=0;j<height;j++){
     const polar=Math.PI*(1-(j+.5)/height),rad=sin(polar),ny=cos(polar)
     for(let i=0;i<width;i++){
@@ -68,7 +69,9 @@ function rig(name){
    texture.magFilter=T.LinearFilter;texture.colorSpace=T.SRGBColorSpace
    texture.wrapS=T.RepeatWrapping;texture.anisotropy=4;texture.needsUpdate=true
    mat=mat.clone();mat.map=texture
-   color=0xffffff;n=40
+   color=0xffffff;n=28
+  }else if(n>32){
+   n=Math.min(28,Math.round(n*.65))
   }
   const g=new T.SphereGeometry(1,n,n/2+1)
   if(shape){

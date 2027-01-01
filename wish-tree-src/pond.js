@@ -1,15 +1,14 @@
-import {Reflector} from 'three/addons/objects/Reflector.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const V=(...p)=>new T.Vector3(...p), tau=2*Math.PI, clamp=T.MathUtils.clamp
 
 // A tileable, filtered normal field. The surface samples it at independent scales and speeds.
 function currentMap(){
- const n=256, data=new Uint8Array(n*n*4)
+ const n=128, mask=n-1, data=new Uint8Array(n*n*4)
  let seed=2219
  const r=()=>((seed=seed*16807%2147483647)/2147483647)
  const field=new Float32Array(n*n)
- for(let scale=8;scale<=128;scale*=2){
+ for(let scale=8;scale<=64;scale*=2){
   const grid=Float32Array.from({length:scale*scale},r),w=Math.pow(8/scale,1.13)
   const sample=(x,y)=>grid[(x%scale)+(y%scale)*scale]
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -18,7 +17,7 @@ function currentMap(){
    field[i+n*j]+=w*((1-t)*((1-s)*sample(a,b)+s*sample(a+1,b))+t*((1-s)*sample(a,b+1)+s*sample(a+1,b+1)))
   }
  }
- const f=(x,y)=>field[(x&255)+(y&255)*n]
+ const f=(x,y)=>field[(x&mask)+(y&mask)*n]
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const k=(i+n*j)*4
   data[k]=clamp(128+(f(i+1,j)-f(i-1,j))*1220,0,255)
@@ -36,29 +35,16 @@ function surface(geo,px,pz){
   ripple:{value:currentMap()},time:{value:0},night:{value:0},warm:{value:0},
   center:{value:new T.Vector2(px,pz)},wake:{value:new T.Vector4()}
  }
- const edge=innerWidth<760?320:512
- const pool=new Reflector(geo,{textureWidth:edge,textureHeight:edge,multisample:0,clipBias:.001})
- pool.getRenderTarget().texture.type=T.UnsignedByteType
- pool.position.y=.34
- pool.rotation.x=-Math.PI/2
- Object.assign(uniforms,pool.material.uniforms,{mirrorMix:{value:0}})
- pool.material.dispose()
- pool.material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
+ const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
   vertexShader:`
-   uniform mat4 textureMatrix;
-   varying vec4 reflectionPos;
    varying vec3 p;
    varying vec2 uvPool;
    void main(){
     p=(modelMatrix*vec4(position,1.)).xyz;
-    reflectionPos=textureMatrix*vec4(position,1.);
     uvPool=uv*2.-1.;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
   fragmentShader:`
-   uniform float mirrorMix;
-   uniform sampler2D tDiffuse;
-   varying vec4 reflectionPos;
    varying vec3 p;
    varying vec2 uvPool;
    uniform vec2 center;
@@ -86,11 +72,6 @@ function surface(geo,px,pz){
     float crown=texture2D(ripple,skyRay.xz*1.7+x*.23+drift*.39).b;
     float bough=smoothstep(.46,.61,cloud*.7+crown*.30-.25*skyRay.z);
     vec3 reflection=mix(sky,vec3(.039,.118,.076),bough);
-    if(mirrorMix>.001){
-     vec2 tex=reflectionPos.xy/reflectionPos.w+drift*.19;
-     vec4 actual=texture2D(tDiffuse,clamp(tex,.001,.999));
-     reflection=mix(reflection,actual.rgb*vec3(.88,.96,.95),actual.a*mirrorMix);
-    }
     float deep=1.-smoothstep(.38,.97,r);
     float dapple=texture2D(ripple,x*.42+drift*.13).b;
     vec3 bed=mix(vec3(.225,.48,.304),vec3(.014,.158,.16),deep);
@@ -99,7 +80,7 @@ function surface(geo,px,pz){
     bed+=caustic*caustic*(.012+.061*(1.-deep))*vec3(.72,1.,.7);
     vec2 shade=(local-vec2(.02,-.06))*vec2(3.3,8.6);
     bed*=1.-.56*exp(-dot(shade,shade));
-    float fresnel=.14+.093*mirrorMix+.67*pow(1.-max(0.,dot(eye,n)),3.);
+    float fresnel=.17+.67*pow(1.-max(0.,dot(eye,n)),3.);
     vec3 col=mix(bed,reflection,fresnel);
     col*=1.-.56*smoothstep(.81,1.,r);
     col*=mix(vec3(1.),vec3(.20,.33,.51),night);
@@ -113,17 +94,9 @@ function surface(geo,px,pz){
     #include <colorspace_fragment>
    }`
  })
- const reflect=pool.onBeforeRender,center=V(px,.34,pz)
- let last=-Infinity
- pool.onBeforeRender=function(renderer,scene,camera){
-  const d=center.distanceTo(camera.position)
-  uniforms.mirrorMix.value=1-T.MathUtils.smoothstep(d,11,15)
-  if(d>=15)return
-  const now=performance.now()
-  if(now-last<75&&uniforms.time.value!==0)return
-  last=now
-  reflect.call(pool,renderer,scene,camera)
- }
+ const pool=new T.Mesh(geo,mat)
+ pool.position.y=.34
+ pool.rotation.x=-Math.PI/2
  return pool
 }
 
@@ -160,7 +133,7 @@ function koi(){
   append(g)
  }
  const cream=new T.Color(0xfff9e4),red=new T.Color(0xe6340c),gold=new T.Color(0xffb337)
- patch(80,40,(u,v)=>{
+ patch(32,16,(u,v)=>{
   const a=v*tau,cs=Math.cos(a),sn=Math.sin(a)
   const girth=.102*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.56)*(1.53-1.13*u)+.019*u**10+.016*(1-u)**23
   const x=u*.552-.274,z=sn*girth,y=cs*girth*.89
@@ -171,18 +144,18 @@ function koi(){
   col.multiplyScalar((.89+.11*cs)*(1-.36*Math.exp(-gill*gill*4600)*sn*sn))
   return [x,y,z,col]
  },true)
- const mouth=new T.TorusGeometry(.016,.004,6,20).rotateY(Math.PI*.5).scale(1,.65,1).translate(-.274,0,0)
+ const mouth=new T.TorusGeometry(.016,.004,5,12).rotateY(Math.PI*.5).scale(1,.65,1).translate(-.274,0,0)
  append(mouth,0xe9a483)
- append(new T.SphereGeometry(.014,12,8).scale(.35,.62,1).translate(-.273,0,0),0x713e35)
+ append(new T.SphereGeometry(.014,8,6).scale(.35,.62,1).translate(-.273,0,0),0x713e35)
  for(const side of [-1,1]){
-  const spot=(x,y,z,r,col)=>append(new T.SphereGeometry(r,12,8).translate(x,y,z*side),col)
+  const spot=(x,y,z,r,col)=>append(new T.SphereGeometry(r,8,6).translate(x,y,z*side),col)
   spot(-.191,.032,.075,.014,0xa47a46)
   spot(-.194,.034,.079,.011,0x2a2120)
   spot(-.198,.039,.085,.0037,0xfffded)
   const points=[[-.26,.016,.021],[-.284,.015,.047],[-.266,.026,.085]].map(([x,y,z])=>V(x,y,z*side))
-  append(new T.TubeGeometry(new T.CatmullRomCurve3(points),9,.0024,5),0xdca459)
+  append(new T.TubeGeometry(new T.CatmullRomCurve3(points),6,.0024,4),0xdca459)
   // Two lobes on the same vertical plane, with a slight twist along the rays.
-  patch(12,24,(u,v)=>{
+  patch(6,12,(u,v)=>{
    const reach=.114+.092*v-.022*v**7
    const x=.245+u*reach
    const y=.009*u+side*(.023*v+u*(.088*v-.018*v**6))
@@ -191,7 +164,7 @@ function koi(){
    return [x,y,z,col.multiplyScalar(.83+.17*Math.cos(v*tau*8))]
   })
   for(const x0 of [-.089,.085]){
-   patch(12,16,(u,v)=>{
+   patch(6,8,(u,v)=>{
     const l=x0<0?1:.63
     const arc=u*(.81+.2*Math.sin(v*Math.PI))
     const x=x0+l*(arc*(.093+.018*v)+.032*v)
@@ -201,7 +174,7 @@ function koi(){
    })
   }
  }
- patch(36,6,(u,v)=>{
+ patch(16,4,(u,v)=>{
   const x=-.052+u*.244+v*.03
   return [x,.07-.049*u+v*.044*Math.sin(Math.PI*Math.pow(u,.58)),.009*v*Math.sin(4*u),cream.clone().lerp(red,.66*(1-v))]
  })
@@ -242,15 +215,16 @@ export function pond({scene,put,leaf,moss,R,px,pz,rx,rz}){
   const w=(1+.045*Math.sin(3*a+.67)+.027*Math.cos(5*a+.4))*r
   return V(px+rx*w*Math.cos(a),y,pz+rz*w*Math.sin(a))
  }
- const geo=new T.CircleGeometry(1,96)
+ const geo=new T.CircleGeometry(1,56)
  for(let i=0;i<geo.attributes.position.count;i++){
-  const p=edge((i-1)*tau/96,i?1:0,.34)
+  const p=edge((i-1)*tau/56,i?1:0,.34)
   geo.attributes.position.setXYZ(i,p.x,-p.z,0)
  }
  const pool=surface(geo,px,pz)
  const u=pool.material.uniforms
  const {fish,swim}=koi()
  // Keep the highlights on the koi in phase with the surface normal map.
+ fish.material.customProgramCacheKey=()=>'pond-koi'
  fish.material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{current:u.ripple,pondTime:u.time})
   shader.vertexShader='attribute vec2 skinCoord;varying vec2 scaleUv;varying vec3 koiPos;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nscaleUv=skinCoord;koiPos=(modelMatrix*vec4(position,1.)).xyz;')
@@ -272,8 +246,8 @@ export function pond({scene,put,leaf,moss,R,px,pz,rx,rz}){
  }
  scene.add(pool,fish)
 
- const stones=[],pebble=new T.SphereGeometry(1,10,7)
- const stone=new T.SphereGeometry(1,18,12),basalt=stone.attributes.position
+ const stones=[],pebble=new T.SphereGeometry(1,6,5)
+ const stone=new T.SphereGeometry(1,10,7),basalt=stone.attributes.position
  for(let i=0;i<basalt.count;i++){
   const x=basalt.getX(i),y=basalt.getY(i),z=basalt.getZ(i)
   const a=1+.064*Math.sin(6*x-4*z+1.2*y)+.045*Math.sin(5*z+y*4)
@@ -282,6 +256,7 @@ export function pond({scene,put,leaf,moss,R,px,pz,rx,rz}){
  stone.computeVertexNormals()
  const rock=new T.MeshStandardMaterial({roughness:.94})
  const pondWinter={value:0}
+ rock.customProgramCacheKey=()=>'pond-rock'
  rock.onBeforeCompile=s=>{
   s.uniforms.uWinter=pondWinter
   s.vertexShader='varying vec3 riverPos,riverN;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -341,7 +316,7 @@ export function pond({scene,put,leaf,moss,R,px,pz,rx,rz}){
   }
  }
  // Radial ribs follow a shallow cup, with a narrow cleft at the stalk.
- const pad=new T.RingGeometry(.001,1,96,7,.095,tau-.19).rotateX(-Math.PI/2)
+ const pad=new T.RingGeometry(.001,1,32,3,.095,tau-.19).rotateX(-Math.PI/2)
  const pp=pad.attributes.position,vein=[]
  for(let i=0;i<pp.count;i++){
   const x=pp.getX(i),z=pp.getZ(i),a=Math.atan2(z,x),r=Math.hypot(x,z)
@@ -352,6 +327,7 @@ export function pond({scene,put,leaf,moss,R,px,pz,rx,rz}){
  }
  pad.setAttribute('color',new T.Float32BufferAttribute(vein,3));pad.computeVertexNormals()
  const lily=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ lily.customProgramCacheKey=()=>'pond-lily'
  lily.onBeforeCompile=s=>{
   s.vertexShader='varying vec2 lotus;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lotus=position.xz;')
   s.fragmentShader='varying vec2 lotus;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -383,12 +359,16 @@ export function pond({scene,put,leaf,moss,R,px,pz,rx,rz}){
   }
   put(pebble,smooth,p.clone().add(V(0,d*.49,0)),d*.157,d*.158,d*.157,0,0,0,0xf6bb43)
  }
- function tick(ms,phase=1){
+ let lastSwim=-Infinity
+ function tick(ms,phase=1,animateFish=true){
   const t=ms*.001,a=t*.509+.74+.114*Math.sin(t*.98)
   const yaw=Math.atan2(rz*.416*Math.cos(a),rx*.529*Math.sin(a))
   fish.position.set(px+rx*.529*Math.cos(a),.354+.016*Math.sin(t*2.2),pz+rz*.416*Math.sin(a))
   fish.rotation.set(.07*Math.cos(t*2.2),yaw,.08*Math.sin(t*1.6))
-  swim(t)
+  if(ms===0||(animateFish&&ms-lastSwim>=42)){
+   lastSwim=ms
+   swim(t)
+  }
   u.wake.value.set(fish.position.x,fish.position.z,Math.cos(yaw),-Math.sin(yaw))
   u.night.value=phase===3?1:0
   u.warm.value=phase===2?1:phase===0?.32:0

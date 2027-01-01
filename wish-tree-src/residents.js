@@ -88,6 +88,12 @@ function tankard(){
   })
  })
 }
+export function residentsPartA(){
+ return [feline(true),tankard(),bunny()]
+}
+export function residentsPartB(){
+ return [panda(),peanut(),feline(false)]
+}
 export function residents(){
- return [feline(true),tankard(),bunny(),panda(),peanut(),feline(false)]
+ return [...residentsPartA(),...residentsPartB()]
 }

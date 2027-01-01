@@ -4,45 +4,51 @@ const V=(...p)=>new T.Vector3(...p),C=c=>new T.Color(c),A=2*Math.PI,clamp=T.Math
 const radial=(a,r,y=0)=>V(r*Math.sin(a),y,r*Math.cos(a))
 
 function wood(gr,im){
- const g=gr.cloneNode();g.width=1024;g.height=512
+ const W=512,H=256
+ const g=gr.cloneNode();g.width=W;g.height=H
  const ctx=g.getContext('2d')
  let seed=758
  const rand=()=> (seed=seed*16807%2147483647)/2147483647
- for(let i=0;i<4;i++)for(let j=0;j<2;j++)ctx.putImageData(im,i*256,j*256)
+ for(let i=0;i<2;i++)ctx.putImageData(im,i*256,0)
  // Grain follows the length of each limb. Fissures taper, split and turn around knots.
- const eyes=[[159,126,37,12],[565,361,25,9],[880,211,58,18],[319,440,42,11]]
+ const eyes=[[80,63,19,6],[282,180,13,5],[440,106,29,9],[160,220,21,6]]
  const ribbons=[]
- for(let i=0;i<420;i++){
-  const base=rand()*512, x0=rand()*1024,span=25+rand()**2*352
-  const width=i<54?3+rand()*6:.45+rand()*1.55
+ for(let i=0;i<180;i++){
+  const base=rand()*H, x0=rand()*W, span=14+rand()**2*176
+  const width=i<28?1.6+rand()*3:.35+rand()*.9
   const mark=new Path2D(),points=[]
-  for(let j=0;j<=42;j++){
-   const t=j/42,x=x0+t*span,u=x%1024
-   let y=base+7*Math.sin(u*A/256+base*.042)+3*Math.cos(u*A/128+base*.13)+1.8*Math.sin(u*A/64+base)+rand()*1.6
+  let minY=Infinity,maxY=-Infinity
+  for(let j=0;j<=20;j++){
+   const t=j/20,x=x0+t*span,u=x%W
+   let y=base+3.5*Math.sin(u*A/128+base*.084)+1.5*Math.cos(u*A/64+base*.26)+.9*Math.sin(u*A/32+base)+rand()*.8
    for(const [cx,cy,l,w] of eyes){
     const d=y-cy
     if(Math.abs(d)<w*3&&Math.abs(u-cx)<l*2.5)y+=Math.sign(d)*w*1.5*Math.exp(-1*((u-cx)/l)**2*.63-Math.abs(d)/w*.84)
    }
-   let r=width*(.27+.73*rand())*Math.sin(t*Math.PI)
+   const r=width*(.27+.73*rand())*Math.sin(t*Math.PI)
+   if(y-r<minY)minY=y-r
+   if(y+r>maxY)maxY=y+r
    mark.lineTo(x,y-r)
    points.push([x,y+r])
   }
   for(let j=points.length-1;j>=0;j--)mark.lineTo(...points[j])
   mark.closePath()
-  ribbons.push([mark,rand()>.75?'#ffe8b47c':i<54?'#27110a9e':'#1d0f0884'])
+  ribbons.push([mark,rand()>.75?'#ffe8b47c':i<28?'#27110a9e':'#1d0f0884',x0+span>W,minY<0,maxY>H])
  }
- for(let y of [-512,0,512])for(let x of [-1024,0]){
-  ctx.save();ctx.translate(x,y)
-  for(let [p,color] of ribbons){
-   ctx.save();ctx.translate(0,1.8);ctx.fillStyle='#fff6ca8a';ctx.fill(p);ctx.restore()
+ for(const [p,color,wrapX,wrapTop,wrapBot] of ribbons){
+  const xs=wrapX?[0,-W]:[0]
+  const ys=wrapTop?[0,H]:wrapBot?[0,-H]:[0]
+  for(const y of ys)for(const x of xs){
+   ctx.save();ctx.translate(x,y)
+   ctx.save();ctx.translate(0,1);ctx.fillStyle='#fff6ca8a';ctx.fill(p);ctx.restore()
    ctx.fillStyle=color;ctx.fill(p)
+   ctx.restore()
   }
-  ctx.restore()
  }
- for(let [x,y,l,w] of eyes){
-  for(let i=6;i>=1;i--){
+ for(const [x,y,l,w] of eyes){
+  for(let i=5;i>=1;i--){
    ctx.fillStyle=i===1?'#3a1a13bd':i%2?'#76483088':'#ffdf9b75'
-   ctx.beginPath();ctx.ellipse(x+i*1.2,y,l*i/6,w*i/6,-.05,0,A);ctx.fill()
+   ctx.beginPath();ctx.ellipse(x+i*.7,y,l*i/5,w*i/5,-.05,0,A);ctx.fill()
   }
  }
  const tex=new T.CanvasTexture(g)
@@ -53,11 +59,11 @@ function wood(gr,im){
 // The silhouette, branching veins and pigment share physical blade coordinates.
 // Leave RGB outside the silhouette intact so downsampled edges stay green.
 function bladeTexture(gr,im){
- const sheet=gr.cloneNode(),W=256,H=512
+ const sheet=gr.cloneNode(),W=128,H=256
  sheet.width=W;sheet.height=H
  const ctx=sheet.getContext('2d')
- const rib=t=>128+4*Math.sin(t*A)*Math.sin(t*Math.PI)
- const breadth=t=>102*Math.sin(Math.PI*t)**.73*(1.34-.7*t)
+ const rib=t=>64+2*Math.sin(t*A)*Math.sin(t*Math.PI)
+ const breadth=t=>51*Math.sin(Math.PI*t)**.73*(1.34-.7*t)
  const pixel=t=>H*.945*(1-t)
  const color=ctx.createLinearGradient(0,H,0,0)
  color.addColorStop(0,'#788e80');color.addColorStop(.42,'#accdcc');color.addColorStop(.85,'#dfeca9');color.addColorStop(1,'#ffeab1')
@@ -66,8 +72,8 @@ function bladeTexture(gr,im){
  for(let j=0;j<H;j++){
   const t=1-j/pixel(0),center=rib(t)
   for(let i=0;i<W;i++){
-   const x=i-center,k=(j*W+i)*4
-   const d=(im.data[k%im.data.length]-216)*.48+7*Math.sin(.084*x+j*.027)+6*Math.cos(.11*j-.079*Math.abs(x))
+   const x=(i-center)*2,k=(j*W+i)*4
+   const d=(im.data[(k*2)%im.data.length]-216)*.48+7*Math.sin(.084*x+j*.054)+6*Math.cos(.22*j-.079*Math.abs(x))
    const val=d+(x<0?-17:7)-34*Math.exp(-Math.abs(x)*.081)
    for(let b=0;b<3;b++)grain.data[k+b]+=val
   }
@@ -82,33 +88,33 @@ function bladeTexture(gr,im){
    return [rib(t)+sign*breadth(end)*q,pixel(t)]
   }
   for(let k=1;k<5;k++){
-   const q=.17*k,[x,y]=point(q),len=18*(1-root)*(1.4-q)
-   ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+sign*len*.44,y-13,x+sign*len*.54,y-1.94*len)
-   ctx.lineWidth=1.65;ctx.strokeStyle='#fffabe82';ctx.stroke()
+   const q=.17*k,[x,y]=point(q),len=9*(1-root)*(1.4-q)
+   ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+sign*len*.44,y-6.5,x+sign*len*.54,y-1.94*len)
+   ctx.lineWidth=1;ctx.strokeStyle='#fffabe82';ctx.stroke()
   }
-  for(const offset of [3,0]){
+  for(const offset of [1.5,0]){
    ctx.beginPath()
-   for(let k=0;k<=10;k++){const [x,y]=point(k/10);ctx.lineTo(x,y+offset)}
+   for(let k=0;k<=8;k++){const [x,y]=point(k/8);ctx.lineTo(x,y+offset)}
    ctx.strokeStyle=offset?'#43592e54':'#fffbbddc'
-   ctx.lineWidth=(offset?4.2:3.1)*(1-root*.68);ctx.stroke()
+   ctx.lineWidth=(offset?2.2:1.6)*(1-root*.68);ctx.stroke()
   }
  }
  ctx.beginPath()
- for(const side of [1,-1])for(let j=0;j<=48;j++){
-  const t=(side>0?j:48-j)/48
-  ctx.lineTo(rib(t)+side*(3.3-3*t),pixel(t))
+ for(const side of [1,-1])for(let j=0;j<=32;j++){
+  const t=(side>0?j:32-j)/32
+  ctx.lineTo(rib(t)+side*(1.7-1.5*t),pixel(t))
  }
- ctx.lineTo(124,H);ctx.lineTo(132,H);ctx.fillStyle='#fff3a6';ctx.fill()
+ ctx.lineTo(62,H);ctx.lineTo(66,H);ctx.fillStyle='#fff3a6';ctx.fill()
  const data=ctx.getImageData(0,0,W,H).data
  for(let j=0;j<H;j++){
   const t=1-j/pixel(0)
   for(const side of [1,-1]){
    const tooth=(t*26+.19*Math.sin(t*39+side)+side*.31)%1
-   const rim=t<0?3.6:breadth(t)*(1+.028*side*Math.sin(11*t)+.018*Math.sin(t*32+side)-.032*tooth)
-   for(let i=side===1?128:127;i>=0&&i<W;i+=side){
+   const rim=t<0?1.8:breadth(t)*(1+.028*side*Math.sin(11*t)+.018*Math.sin(t*32+side)-.032*tooth)
+   for(let i=side===1?64:63;i>=0&&i<W;i+=side){
     const k=(j*W+i)*4,gap=rim-Math.abs(i-rib(t))
     data[k+3]=255*clamp(gap+.5,0,1)
-    if(gap<5&&gap>-2){data[k]+=36;data[k+1]+=23;data[k+2]-=19}
+    if(gap<2.5&&gap>-1){data[k]+=36;data[k+1]+=23;data[k+2]-=19}
    }
   }
  }
@@ -151,7 +157,7 @@ export function grow({gr,im,bark,leafMat,branches,buds,tops,surfaces,put,ball,mo
  leafMat.emissive.set(0x101906);leafMat.emissiveIntensity=.25
  function branch(points,r,end=.014){
   const path=new T.CatmullRomCurve3(points)
-  const n=r>.55?72:r>.24?24:r>.1?16:r>.05?7:4,sides=r>.55?48:r>.24?18:r>.1?12:r>.05?7:5
+  const n=r>.55?44:r>.24?15:r>.1?10:r>.05?5:3,sides=r>.55?24:r>.24?12:r>.1?8:r>.05?5:4
   const g=new T.TubeGeometry(path,n,1,sides,false),{position:pos,uv}=g.attributes,colors=[]
   const phase=R(0,A),stretch=clamp(path.getLength()/(2+r*7),.17,1.3)
   for(let j=0;j<=n;j++){
@@ -224,17 +230,17 @@ export function grow({gr,im,bark,leafMat,branches,buds,tops,surfaces,put,ball,mo
  const timber=new T.Mesh(mergeGeometries(branches),bark)
  timber.castShadow=timber.receiveShadow=true;scene.add(timber)
  const leaf=new T.BufferGeometry(),verts=[],shades=[],uv=[],idx=[]
- const rows=8
+ const rows=4
  for(let j=0;j<=rows;j++){
   const k=j/rows,arc=Math.sin(Math.PI*k),w=.212*arc**.72*(1.17-.43*k)+.002
-  for(let i=0;i<5;i++){
-   const n=(i-2)/2
+  for(let i=0;i<3;i++){
+   const n=i-1
    const edge=w*n*(1+.06*n+.036*Math.cos(19*k+2*n))
    verts.push(edge+.035*arc,.141*arc-k*k*.41-(.051*n*n+.023*Math.abs(n))*arc+n*k*.078*arc+.012*arc*Math.sin(18*k+n)*n*n,k)
    const shade=(.71+.43*k)*(1-.09*n+.065*n*n)
    shades.push(shade,shade,shade);uv.push(.5+n*(.069+1.97*w),k)
   }
-  if(j<rows)for(let i=j*5;i<j*5+4;i++)idx.push(i,i+5,i+1,i+5,i+6,i+1)
+  if(j<rows)for(let i=j*3;i<j*3+2;i++)idx.push(i,i+3,i+1,i+3,i+4,i+1)
  }
  leaf.setAttribute('position',new T.Float32BufferAttribute(verts,3));leaf.setAttribute('color',new T.Float32BufferAttribute(shades,3));leaf.setAttribute('uv',new T.Float32BufferAttribute(uv,2));leaf.setIndex(idx);leaf.computeVertexNormals()
  const leaves=[],snow=mat(0xfffaf2)

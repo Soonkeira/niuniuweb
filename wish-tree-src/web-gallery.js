@@ -165,6 +165,7 @@ export function createWebGallery({
   g.setAttribute('isGold', goldAttr)
 
   const mat = new T.MeshBasicMaterial({ map: sheetTex, side: T.DoubleSide, alphaTest: .42, alphaToCoverage: true })
+  mat.customProgramCacheKey = () => 'wish-gallery-card'
   mat.onBeforeCompile = (shader) => {
     shaderRef = shader
     shader.uniforms.customTex = { value: customTex }
@@ -222,13 +223,16 @@ export function createWebGallery({
   let personalWish = null
   let personalSlotObj = slotMeta[0]
   let dirty = true
-  let lastKey = ''
+  const lastMat = new Float32Array(16)
+  let lastW = 0
+  let lastH = 0
   const buckets = new Map()
   const vp = new T.Matrix4()
   const clip = V()
   const ray = new T.Raycaster()
   const point = V()
   const plane = new T.Plane()
+  const planeNormal = V()
 
   function touchImgCache(url, img) {
     if (imgCache.has(url)) imgCache.delete(url)
@@ -542,8 +546,9 @@ export function createWebGallery({
   function previewPortrait(wish, ctx) {
     ctx.clearRect(0, 0, 256, 256)
     const iconIdx = Math.max(0, Math.min(35, Number(wish && wish.icon_idx) || 0))
+    const cell = sheet.width / 6
     const drawPreset = () => {
-      ctx.drawImage(sheet, (iconIdx % 6) * 256, Math.floor(iconIdx / 6) * 256, 256, 256, 0, 0, 256, 256)
+      ctx.drawImage(sheet, (iconIdx % 6) * cell, Math.floor(iconIdx / 6) * cell, cell, cell, 0, 0, 256, 256)
     }
     if (wish && wish.avatar_mode === 'huya' && wish.avatar_url) {
       const cached = imgCache.get(wish.avatar_url)
@@ -563,11 +568,14 @@ export function createWebGallery({
     drawPreset()
   }
 
-  // Lazily build a lightweight 384x384 hit-test alpha mask on first pointer hover/tap
+  // Lazily build a lightweight 288x288 hit-test alpha mask on first preset-card hit
   // instead of stalling startup with a 9.4 MB 1536x1536 getImageData readback.
-  const MASK_TILE = 64
+  const MASK_TILE = 48
   const MASK_SIDE = MASK_TILE * 6
   let sheetAlphaMask = null
+  function invalidateAlphaMask() {
+    sheetAlphaMask = null
+  }
   function getSheetAlphaMask() {
     if (sheetAlphaMask) return sheetAlphaMask
     const mc = document.createElement('canvas')
@@ -585,12 +593,23 @@ export function createWebGallery({
     return personalWish ? [personalWish, ...publicWishes] : publicWishes
   }
 
+  function cameraMoved() {
+    if (lastW !== innerWidth || lastH !== innerHeight) return true
+    const el = camera.matrixWorld.elements
+    for (let i = 0; i < 16; i++) {
+      if (Math.abs(el[i] - lastMat[i]) > 1e-5) return true
+    }
+    return false
+  }
+
   function lookup(e) {
-    const key = camera.matrixWorld.elements.join(',') + '/' + innerWidth + '/' + innerHeight
     const listAll = allActiveWishes()
-    if (dirty || key !== lastKey) {
+    if (dirty || cameraMoved()) {
       buckets.clear()
-      lastKey = key
+      const el = camera.matrixWorld.elements
+      for (let i = 0; i < 16; i++) lastMat[i] = el[i]
+      lastW = innerWidth
+      lastH = innerHeight
       dirty = false
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       const coef = innerHeight * camera.projectionMatrix.elements[5] * .5
@@ -601,7 +620,7 @@ export function createWebGallery({
         const x = (1 + clip.x) * innerWidth * .5
         const y = (1 - clip.y) * innerHeight * .5
         const depth = camera.position.distanceTo(v)
-        const r = Math.min(innerHeight * .66, Math.max(22, (coef * w.s * .85) / depth))
+        const r = Math.min(innerHeight * .66, Math.max(24, (coef * w.s * .88) / depth))
         const entry = { w, x, y, depth, r }
         for (let j = Math.floor((x - r) / 64); j <= Math.floor((x + r) / 64); j++) {
           for (let k = Math.floor((y - r) / 64); k <= Math.floor((y + r) / 64); k++) {
@@ -624,7 +643,7 @@ export function createWebGallery({
       if (dist > r) continue
       const s = Math.sin(w.yaw)
       const c = Math.cos(w.yaw)
-      plane.setFromNormalAndCoplanarPoint(V(s, 0, c), w.v)
+      plane.setFromNormalAndCoplanarPoint(planeNormal.set(s, 0, c), w.v)
       if (!ray.ray.intersectPlane(plane, point)) continue
       point.sub(w.v)
       const dx = (point.x * c - point.z * s) / w.s
@@ -633,13 +652,17 @@ export function createWebGallery({
       const si = Math.sin(w.tilt)
       const u = .5 + dx * co + dy * si
       const vv = .5 + dx * si - dy * co
-      const iconIdx = Math.max(0, Math.min(35, Number(w.icon_idx) || 0))
-      const mask = getSheetAlphaMask()
-      const pixel = Math.floor(u * MASK_TILE) + (iconIdx % 6) * MASK_TILE + (Math.floor(vv * MASK_TILE) + Math.floor(iconIdx / 6) * MASK_TILE) * MASK_SIDE
-      const exact = w.avatar_mode === 'huya' && w.avatar_url
-        ? Math.hypot(u - .5, vv - .5) < .46
-        : u >= 0 && vv >= 0 && u < 1 && vv < 1 && mask[pixel] > 109
-      if (!exact && dist > (e.pointerType === 'touch' ? 20 : 8)) continue
+      const isHuya = w.avatar_mode === 'huya' && w.avatar_url
+      let exact = false
+      if (isHuya) {
+        exact = Math.hypot(u - .5, vv - .5) < .46
+      } else if (u >= 0 && vv >= 0 && u < 1 && vv < 1) {
+        const iconIdx = Math.max(0, Math.min(35, Number(w.icon_idx) || 0))
+        const mask = getSheetAlphaMask()
+        const pixel = Math.floor(u * MASK_TILE) + (iconIdx % 6) * MASK_TILE + (Math.floor(vv * MASK_TILE) + Math.floor(iconIdx / 6) * MASK_TILE) * MASK_SIDE
+        exact = mask[pixel] > 109
+      }
+      if (!exact && dist > (e.pointerType === 'touch' ? 24 : 8)) continue
       const score = exact ? depth : 100 + dist + depth * .07
       if (score < best) {
         result = w
@@ -647,9 +670,14 @@ export function createWebGallery({
       }
     }
     if (result && e.type === 'pointerup') {
-      ray.set(camera.position, point.subVectors(result.v, camera.position).normalize())
-      ray.far = camera.position.distanceTo(result.v) - .14
-      if (ray.intersectObject(timber).length) return null
+      const distToPlaque = camera.position.distanceTo(result.v)
+      const camCenterDist = Math.hypot(camera.position.x, camera.position.z)
+      // Only run full trunk occlusion raycast when the plaque sits past the near canopy shell.
+      if (distToPlaque > Math.max(1.5, camCenterDist - 2.6)) {
+        ray.set(camera.position, point.subVectors(result.v, camera.position).normalize())
+        ray.far = distToPlaque - .14
+        if (ray.intersectObject(timber).length) return null
+      }
     }
     return result
   }
@@ -659,6 +687,7 @@ export function createWebGallery({
     pumpVisibleAvatars,
     previewPortrait,
     lookup,
+    invalidateAlphaMask,
     allActiveWishes,
     get personalWish() { return personalWish },
     material: mat,
