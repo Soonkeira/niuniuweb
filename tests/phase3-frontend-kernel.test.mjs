@@ -773,12 +773,12 @@ test('home preloads only the active sky, omits removed planet atlas preload, and
         createElement: () => ({}),
         head: { appendChild: link => preloads.push(link.href) },
       },
-      location: { hash: '' }, window: {}, fetch: () => {},
+      location: { hash: '', search: '?festival=off' }, window: {}, fetch: () => {},
     });
     assert.equal(classes.has('night'), night);
     assert.equal(dataset.skyPhase, expectedPhase);
     assert.equal(preloads.length, 1);
-    assert.match(preloads[0], night ? /deep-space-/ : /cloud-sky-/);
+    assert.match(preloads[0], night ? /deep-space-/ : /orbit-day-/);
     assert.ok(fs.existsSync(path.join(ROOT, 'public', preloads[0])));
   }
 });
@@ -793,7 +793,7 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
   // (A) initial failure -> shows NNCore.showNetError retry banner, retry succeeds
   // (B) 30s background tick with identical payload -> 0 extra DOM writes on buildersList, claimRoster, wallFeed, cinemaStage, worldsShowcase
   const ids = [
-    'cosmosStage', 'cosmosBgWrap', 'cosmosCanvas', 'orreryWrap', 'orreryNodes', 'starPopover', 'mobCosmos', 'liveBubbleLayer',
+    'cosmosStage', 'cosmosBgWrap', 'cosmosCanvas', 'orreryWrap', 'orreryNodes', 'starPopover', 'orbitPilot', 'orbitNames', 'recentClips', 'liveBubbleLayer',
     'feedToggle', 'feedHistory', 'feedList', 'homeHighlights', 'highlightToggle', 'stagePulseDock', 'pulseDockTrack', 'feedLabel',
     'motionToggle', 'motionIcon', 'motionLabel', 'worldsShowcase', 'ringStage', 'ringRot', 'ringReadout', 'ringCaption',
     'builderSky', 'builderExpand', 'buildersList', 'buildersCountHint', 'claimProgressBadge', 'claimBarFill', 'claimRoster', 'wallFeed', 'wallCountHint',
@@ -909,6 +909,24 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(win.__COSMOS_HOME_STATE, 'loaded');
 
+  await t.test('recent clips use distinct original links, escape titles and refresh when withdrawn', async () => {
+    const recent = elMap.get('recentClips');
+    const clips = samplePayload.highlights.clips;
+    assert.match(recent.innerHTML, /选片 &lt;test&gt;/);
+    samplePayload.highlights.clips = [clips[0], { ...clips[0], star_slug: 'other' }, clips[1]];
+    pollFn();
+    await new Promise(setImmediate);
+    assert.equal(recent.innerHTML.match(/<a /g).length, 2);
+    assert.equal(elMap.get('cinemaStage').innerHTML.match(/data-pick=/g).length, 2);
+    samplePayload.highlights.clips = [];
+    pollFn();
+    await new Promise(setImmediate);
+    assert.doesNotMatch(recent.innerHTML, /<a /);
+    samplePayload.highlights.clips = clips;
+    pollFn();
+    await new Promise(setImmediate);
+  });
+
   const expand = elMap.get('builderExpand');
   assert.match(elMap.get('builderSky').innerHTML, /@builderA/);
   assert.equal(expand.getAttribute('aria-expanded'), 'false');
@@ -922,7 +940,7 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
   cinema.onclick({ target: { closest: () => ({ dataset: { pick: '1' } }) } });
   assert.match(screen.innerHTML, /video\/BV1/);
 
-  const watchedIds = ['feedList', 'builderSky', 'buildersList', 'claimRoster', 'wallFeed', 'cinemaStage', 'cinemaGalStrip', 'worldsShowcase'];
+  const watchedIds = ['recentClips', 'orbitNames', 'feedList', 'builderSky', 'buildersList', 'claimRoster', 'wallFeed', 'cinemaStage', 'cinemaGalStrip', 'worldsShowcase'];
   const writesBeforeTick = Object.fromEntries(watchedIds.map((id) => [id, elMap.get(id)._innerHtmlWrites]));
   for (const id of watchedIds) {
     assert.ok(writesBeforeTick[id] >= 1, `${id} should have rendered initially`);
@@ -977,6 +995,19 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
     const qiaoNode = nodes[1];
     assert.equal(qiaoNode.querySelector('.star-orb img').src, '/api/avatar?u=2');
 
+    const panel = elMap.get('starPopover');
+    const quick = elMap.get('orbitNames').children[1];
+    // The mock DOM does not parse innerHTML.
+    const close = panel.appendChild(makeDomNode('button'));
+    panel.getBoundingClientRect = () => ({ top: 300 });
+    qiaoNode.dispatch('click', { currentTarget: qiaoNode, detail: 1 });
+    assert.equal(quick.getAttribute('aria-expanded'), 'true');
+    assert.equal(quick.classList.contains('is-live'), true);
+    assert.match(panel.innerHTML, /奶油猫咖/);
+    assert.match(panel.innerHTML, /进直播间/);
+    assert.match(panel.innerHTML, /https:\/\/www\.huya\.com\/20001/);
+    assert.match(panel.innerHTML, /\/star\/qiaoqiao/);
+
     // Simulate 30s poll where qiaoqiao goes offline
     samplePayload.stars = samplePayload.stars.map((s) => (
       s.slug === 'qiaoqiao' ? { ...s, live: { ...s.live, live_status: 'OFF' } } : s
@@ -984,10 +1015,23 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
     pollFn();
     await new Promise(setImmediate);
     assert.equal(qiaoNode.classList.contains('is-live'), false);
+    assert.equal(quick.classList.contains('is-live'), false);
+    assert.match(panel.innerHTML, /\/star\/qiaoqiao#\/clips/);
+    assert.doesNotMatch(panel.innerHTML, /进直播间/);
     assert.equal(qiaoNode.querySelectorAll('.star-live-ring').length, 0);
     assert.equal(qiaoNode.querySelector('.star-live-tag'), null);
     assert.equal(nodes[0].classList.contains('is-live'), true);
     assert.equal(nodes[0].querySelectorAll('.star-live-ring').length, 1);
+
+    const pilot = elMap.get('orbitPilot');
+    assert.equal(pilot.disabled, false);
+    pilot.dispatch('click', { detail: 1 });
+    assert.match(panel.innerHTML, /黑心大老板/);
+    pilot.dispatch('click', { detail: 1 });
+    assert.equal(panel.hidden, false, 'retain the only live star on a second pilot click');
+    assert.equal(nodes[0].getAttribute('aria-expanded'), 'true');
+    assert.equal(quick.getAttribute('aria-expanded'), 'false');
+    quick.dispatch('click', { detail: 1, currentTarget: quick });
 
     // Simulate 30s poll where qiaoqiao comes back online
     samplePayload.stars = samplePayload.stars.map((s) => (
@@ -999,6 +1043,46 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
     assert.equal(qiaoNode.querySelectorAll('.star-live-ring').length, 1);
     assert.equal(qiaoNode.querySelector('.star-live-tag'), null);
     assert.equal(qiaoNode.querySelector('.planet-surface'), null);
+    assert.match(panel.innerHTML, /进直播间/);
+    quick.dispatch('click', { currentTarget: quick, detail: 1 });
+    assert.equal(panel.hidden, true);
+    assert.equal(qiaoNode.getAttribute('aria-expanded'), 'false');
+    let restored = false;
+    quick.focus = () => { restored = true; };
+    quick.dispatch('click', { currentTarget: quick, detail: 1 });
+    assert.equal(qiaoNode.getAttribute('aria-expanded'), 'true');
+    close.onclick();
+    assert.ok(restored);
+    assert.equal(panel.hidden, true);
+
+    quick.dispatch('click', { currentTarget: quick, detail: 1 });
+    elMap.get('motionToggle').click();
+    assert.equal(panel.hidden, true, 'resuming the orbit releases the selected star');
+    assert.equal(quick.getAttribute('aria-expanded'), 'false');
+    elMap.get('motionToggle').click();
+  });
+
+  await t.test('pilot also recommends a distinct host when all rooms are offline', async () => {
+    const saved = samplePayload.stars;
+    samplePayload.stars = saved.map(star => ({ ...star, live: { live_status: 'OFF' } }));
+    pollFn();
+    await new Promise(setImmediate);
+    const pilot = elMap.get('orbitPilot');
+    const panel = elMap.get('starPopover');
+    const selected = () => elMap.get('orbitNames').children.findIndex(n => n.getAttribute('aria-expanded') === 'true');
+    pilot.dispatch('click', { detail: 1 });
+    const first = selected();
+    assert.ok(first >= 0);
+    assert.match(panel.innerHTML, /休息中/);
+    pilot.dispatch('click', { detail: 1 });
+    assert.equal(selected(), 1 - first);
+    let restored = false;
+    pilot.focus = () => { restored = true; };
+    panel.querySelector('button').onclick();
+    assert.ok(restored);
+    samplePayload.stars = saved;
+    pollFn();
+    await new Promise(setImmediate);
   });
 
   await t.test('mobile planets orbit tilted tiers at distinct speeds and hold still during touch', () => {
@@ -1049,6 +1133,47 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
     bubbleTick();
     bubbleTick();
     assert.equal(bubbles.length, 2);
+  });
+
+  await t.test('ten planets remain separated over the full orbit on desktop and mobile', async () => {
+    const original = samplePayload.stars;
+    samplePayload.stars = Array.from({length: 10}, (_, i) => ({
+      ...original[i < 2 ? 0 : 1], slug: 'test' + i, room_id: String(10000 + i),
+    }));
+    pollFn();
+    await new Promise(setImmediate);
+    const nodes = elMap.get('orreryNodes').children;
+    assert.equal(nodes.length, 10);
+    for (const width of [320, 360, 390, 420, 768, 861, 1024, 1440, 1920]) {
+      const mobile = width < 861;
+      win.innerWidth = width;
+      const w = mobile ? Math.floor((width - 15) * .97) : Math.floor((width - 15) * .81);
+      const h = mobile ? 431 : Math.floor(.95 * Math.min(790, Math.max(550, width * .43)));
+      const sizes = nodes.map((node, i) => {
+        const size = mobile ? (i < 2 ? 58 : 46) :
+          Math.ceil(i < 2 ? Math.min(188, width * .106) : Math.min(124, Math.max(62, width * .07)));
+        node.offsetWidth = size;
+        const label = node.querySelector('.star-label');
+        label.offsetWidth = mobile ? 68 : 112;
+        label.offsetHeight = mobile ? 15 : 30;
+        return size;
+      });
+      Object.assign(elMap.get('orreryWrap'), {clientWidth:w, clientHeight:h});
+      windowEvents.dispatch('resize');
+      for (let step = 0; step < 2400; step++) {
+        frame(now += 50);
+        if (step % 5) continue;
+        const points = nodes.map(n => n.style.transform.match(/-?[\d.]+(?=px)/g).map(Number));
+        for (const [i, [x,y]] of points.entries()) {
+          const r = sizes[i] / 2;
+          assert.ok(x >= r && x <= w-r && y >= r && y <= h-r, 'off stage at ' + width);
+          for (let k = 0; k < i; k++) {
+            const [a,b] = points[k];
+            assert.ok(Math.hypot(x-a,y-b) >= r + sizes[k]/2, 'overlap at ' + [width,step,i,k]);
+          }
+        }
+      }
+    }
   });
 });
 

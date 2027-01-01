@@ -187,7 +187,7 @@
   window.addEventListener('load', function () { movePill(activeLink); });
 
   if ('IntersectionObserver' in window && navLinks.length) {
-    var secMap = { cosmosStage: 'star', worlds: 'worlds', cinema: 'cinema', builders: 'builders' };
+    var secMap = { cosmosStage: 'star', worlds: 'worlds', cinema: 'cinema', supportWall: 'wall', builders: 'builders' };
     var secObs = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
         if (en.isIntersecting) {
@@ -876,15 +876,10 @@
     if (!isNewYear) {
       return { shouldAutoOpen: false, showReplay: false, reason: 'inactive' };
     }
-    var hashStr = typeof cfg.hash === 'string' ? cfg.hash.trim() : '';
-    var hasHash = !!(hashStr && hashStr !== '#');
-    var shouldAuto = !cfg.seen && !hasHash;
-    return {
-      shouldAutoOpen: shouldAuto,
-      showReplay: true,
-      reason: shouldAuto ? 'auto' : 'none',
-    };
+    // 首页始终先显示星图，寄语从元旦入口或显式预览链接打开。
+    return { shouldAutoOpen: false, showReplay: true, reason: 'none' };
   }
+
   (function initNewYearSplash() {
     var splashDialog = document.getElementById('ny2027SplashDialog');
     var splashCanvas = document.getElementById('ny2027SplashCanvas');
@@ -1624,13 +1619,6 @@
 
     var fireworks = createSplashFireworks(splashCanvas);
 
-    function readSeen() {
-      try {
-        return typeof localStorage !== 'undefined' && localStorage && localStorage.getItem(SPLASH_SEEN_KEY) === '1';
-      } catch (e) {
-        return false;
-      }
-    }
     function persistSeen() {
       try {
         if (typeof localStorage !== 'undefined' && localStorage) {
@@ -1649,13 +1637,10 @@
         : (root && root.dataset && root.dataset.festival ? root.dataset.festival : 'default');
       var optedOut = !!(fest && fest.optedOut);
       var search = typeof location !== 'undefined' && location && typeof location.search === 'string' ? location.search : '';
-      var hash = typeof location !== 'undefined' && location && typeof location.hash === 'string' ? location.hash : '';
       return {
         festivalId: festivalId,
         optedOut: optedOut,
-        seen: readSeen(),
         search: search,
-        hash: hash,
       };
     }
     function hydratePhotoOnce() {

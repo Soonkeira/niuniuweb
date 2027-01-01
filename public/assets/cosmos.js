@@ -4,7 +4,7 @@
 
   /* ---------- 四时段光照 + 北京时间节日天象（纯表驱动） ---------- */
   var SKY_IMAGES = {
-    light: '/assets/cloud-sky-a1de18b3.webp',
+    light: '/assets/orbit-day-970d4d55.webp',
     night: '/assets/deep-space-0a1cd4fd.webp',
     newyearLight: '/assets/newyear-day-ea1409b8.webp',
     newyearNight: '/assets/newyear-night-1a67300c.webp',
@@ -480,7 +480,6 @@
       img.src = '/stars/liaoliao/assets/photo-noon-1-640.webp';
     }
   }, true);
-  var mobCosmos = document.getElementById('mobCosmos');
   var motionToggle = document.getElementById('motionToggle');
   var motionIcon = document.getElementById('motionIcon');
   var motionLabel = document.getElementById('motionLabel');
@@ -496,7 +495,10 @@
     history.replaceState(Object.assign({}, history.state, {homeOrbit: orbitOffset}), '');
   });
   var lastFrameMs = performance.now();
-  var popoverHideTimer = null;
+  var chosenStar = null;
+  var selectionTrigger = null;
+  var orbitNames = document.getElementById('orbitNames');
+  var orbitLine = document.getElementById('orbitLine');
 
   var worldFilter = 'all';
   var worldQuery = '';
@@ -568,12 +570,13 @@
     stage.classList.toggle('is-paused', motionPaused);
     document.documentElement.classList.toggle('space-paused', motionPaused);
     motionIcon.innerHTML = motionPaused ? ICO_PLAY : ICO_PAUSE;
-    motionLabel.textContent = motionPaused ? '恢复动效' : '暂停动效';
+    motionLabel.textContent = motionPaused ? '恢复公转' : '暂停公转';
     if (motionToggle) motionToggle.setAttribute('aria-label', motionLabel.textContent);
   }
   if (motionToggle) {
     motionToggle.addEventListener('click', function () {
       motionPaused = !motionPaused;
+      if (!motionPaused && chosenStar) hidePopoverNow();
       if (motionPaused) activeBubbles.forEach(function (bubble) {
         if (bubble.flash) bubble.flash.cancel();
       });
@@ -721,10 +724,11 @@
   }
 
   /* ---------- GPU 椭圆公转星环 ---------- */
+  // 与 1000 × 580 星图的三条椭圆同步，外两圈锁相避免互相追越。
   var TIERS = {
-    1: { rx: 0.205, ry: 0.197, speed: 0.00018 },
-    2: { rx: 0.318, ry: 0.300, speed: -0.00012 },
-    3: { rx: 0.420, ry: 0.393, speed: 0.00009 },
+    1: { rx: 0.124, ry: 85 / 580 },
+    2: { rx: 0.352, ry: 171 / 580 },
+    3: { rx: 0.420, ry: 228 / 580, speed: Math.PI * 2 / 120000 },
   };
   var ow = 1000, oh = 520;
   var orrerySvg = orreryWrap ? orreryWrap.querySelector('.orrery-svg') : null;
@@ -773,6 +777,9 @@
       item.el.style.setProperty('--orbit-scale', (1 + y * 0.12).toFixed(2));
       item.el.style.setProperty('--orbit-z', String(Math.round((item.isCore ? 12 : 4) + (y + 1) * 3)));
     }
+  }
+
+  function separatePlanets() {
     // Separate approaching labels using anisotropic rounded boxes before painting,
     // including close passes where several planets line up at once.
     for (var pass = 0; pass < 16; pass++) {
@@ -822,38 +829,40 @@
     titleRight = title.right - wrap.left + 72;
     titleBottom = title.bottom - wrap.top + 56;
     if (orrerySvg) {
-      orrerySvg.setAttribute('preserveAspectRatio', isMobView() ? 'none' : 'xMidYMid meet');
+      orrerySvg.setAttribute('preserveAspectRatio', 'none');
+    }
+    if (!isMobView()) {
+      nodeEls.forEach(function (item) {
+        var radius = (item.el.offsetWidth || 80) / 2;
+        var label = item.el.querySelector('.star-label');
+        item.hx = Math.max(radius * (item.isCore ? 1.5 : 1), label.offsetWidth / 2 || 0) + 5;
+        item.top = radius + 6;
+        item.bot = radius + (label.offsetHeight || 22) + 12;
+      });
     }
     if (nodeEls.length) positionNodes(0);
+    if (chosenStar) { syncSelection(); linkSelection(); }
   }
   measureOrrery();
   window.addEventListener('resize', measureOrrery);
   window.addEventListener('load', measureOrrery);
+  if (document.fonts) document.fonts.ready.then(measureOrrery);
 
   function positionNodes(dt) {
     if (!nodeEls.length) return;
     var mob = isMobView();
     if (!motionPaused && !hoverSlowdown && (!mob || heldPointer === null)) orbitOffset += dt;
     if (mob) positionMobileNodes();
-    var corePhase = orbitOffset * 0.00024;
+    else {
+      nodeEls.forEach(function (item) {
+        var angle = item.baseAngle + orbitOffset * (item.isCore ? Math.PI * 2 / 60000 : TIERS[3].speed);
+        item.px = ow * (0.5 + Math.cos(angle) * TIERS[item.tier].rx);
+        item.py = oh * (0.5 + Math.sin(angle) * TIERS[item.tier].ry);
+      });
+    }
+    separatePlanets();
     for (var i = 0; i < nodeEls.length; i++) {
-      var item = nodeEls[i], x, y;
-      if (mob) {
-        x = item.px;
-        y = item.py;
-      } else {
-        if (!item.isCore) item.tier = ow < 1160 ? 3 : 3 - item.slot % 2;
-        var a = item.baseAngle + (item.isCore ? corePhase : orbitOffset * TIERS[3].speed);
-        x = ow * (0.5 + Math.cos(a) * (item.isCore ? 0.094 : TIERS[item.tier].rx));
-        y = oh * (0.5 + Math.sin(a) * (item.isCore ? 0.128 : TIERS[item.tier].ry));
-        // Bend the upper-left arc around the title without snapping at its edge.
-        if (!item.isCore && x < titleRight + 40 && y < titleBottom) {
-          var blend = Math.min(1, (titleRight + 40 - x) / 40);
-          if (ow < 970) x -= Math.min(44, (titleBottom - y) * 0.5) * blend;
-          y += (titleBottom - y) * blend;
-        }
-      }
-      item.px = x; item.py = y;
+      var item = nodeEls[i], x = item.px, y = item.py;
       var transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(-50%,-50%)';
       if (item.transform !== transform) {
         item.el.style.transform = transform;
@@ -871,8 +880,6 @@
           n.py > bubble.y - 74 && n.py < bubble.y + 78;
       })) bubble.el.remove();
     });
-    /* 有焦点时每帧重算景深：星体在公转，离焦程度会随之变化 */
-    if (focusSlug) applyDepth();
   }
 
   function highlightOrbit(tier) {
@@ -881,162 +888,142 @@
     });
   }
 
-  /* ---------- 景深（Focus Pull） ----------
-     每个星体到焦点的屏幕距离 d 决定三层变化：缩放、压暗、轻微模糊。
-     全部由 CSS 变量驱动，transform/opacity 仍是合成层属性，不新增每帧 JS 计算。
-     blur 只给离焦的少数星体用，且是静态值（不是逐帧插值），避免滤镜重绘。 */
-  var focusSlug = '';
-  var FOCUS_SPAN = 0.36;   // 归一化距离（占舞台宽）达到此值时完全离焦
-  var BLUR_MAX = 2;        // 同时最多给几个星体加模糊滤镜（filter 在合成层上代价高）
-  function setFocusSlug(slug) {
-    if (focusSlug === slug) return;
-    focusSlug = slug;
-    if (orreryWrap) orreryWrap.classList.toggle('has-focus', !!slug);
-    applyDepth();
-  }
-  function applyDepth() {
-    if (!nodeEls.length) return;
-    var span = Math.max(ow, 1) * FOCUS_SPAN;
-    var focus = null;
-    if (focusSlug) {
-      for (var j = 0; j < nodeEls.length; j++) if (nodeEls[j].star.slug === focusSlug) { focus = nodeEls[j]; break; }
+  // 星球与固定名单共用同一个选中项；只在选中和尺寸变化时测量连线。
+  function linkSelection() {
+    if (!orbitLine) return;
+    if (!chosenStar || isMobView()) {
+      orbitLine.removeAttribute('points');
+      return;
     }
-    var ranked = [];
-    for (var i = 0; i < nodeEls.length; i++) {
-      var it = nodeEls[i], u;
-      if (!focus || it === focus) u = 0;
-      else {
-        var dx = (it.px - focus.px) / span, dy = (it.py - focus.py) / span;
-        u = Math.min(1, Math.sqrt(dx * dx + dy * dy));
-      }
-      var e = u * u * (3 - 2 * u);              // smoothstep
-      it.depth = e;
-      /* 焦点星放大到 1.18，其余按距离退到 0.82 */
-      var sc = focus ? (it === focus ? 1.18 : 1 - 0.18 * e) : 1;
-      it.el.style.setProperty('--fd-scale', sc.toFixed(3));
-      it.el.style.setProperty('--fd-dim', (0.55 * e).toFixed(3));
-      it.el.classList.toggle('is-focus', !!focus && it === focus);
-      if (focus && it !== focus && e > 0.5) ranked.push({ it: it, e: e });
-    }
-    /* 无焦点时 ranked 为空，之前带模糊的星体不会经过下面的循环，必须先清掉 */
-    for (var c = 0; c < nodeEls.length; c++) {
-      if (nodeEls[c].blurred) { nodeEls[c].blurred = false; nodeEls[c].el.classList.remove('is-blur'); }
-    }
-    /* 只给离焦最远的 BLUR_MAX 个星体加模糊，其余只用缩放+压暗表达景深。
-       filter: blur 会让该合成层逐帧重绘，10 个星体全挂会明显掉帧。 */
-    ranked.sort(function (a, b) { return b.e - a.e; });
-    for (var r = 0; r < ranked.length; r++) {
-      var q = ranked[r], on = r < BLUR_MAX;
-      if (on) {
-        q.it.blurred = true; q.it.el.classList.add('is-blur');
-        q.it.el.style.setProperty('--fd-blur', ((q.e - 0.5) * 4).toFixed(2) + 'px');
-      }
-    }
+    var base = stage.getBoundingClientRect();
+    var target = chosenStar.el.querySelector('.star-orb').getBoundingClientRect();
+    var action = starPopover.querySelector('.orbit-action').getBoundingClientRect();
+    var x = action.right - base.left, y = action.bottom - base.top;
+    var endX = target.left + target.width / 2 - base.left;
+    var endY = target.top + target.height / 2 - base.top;
+    var bend = Math.min(64, Math.abs(endY - y), Math.max(0, (endX - x) / 2));
+    orbitLine.setAttribute('points', [x,y,x+bend,y+Math.sign(endY-y)*bend,endX,endY].join(' '));
   }
 
-  function showStarPopover(item) {
-    if (!starPopover || !orreryWrap) return;
-    if (popoverHideTimer) { clearTimeout(popoverHideTimer); popoverHideTimer = null; }
-    var s = item.star;
-    hoverSlowdown = true;
-    highlightOrbit(isMobView() ? item.mobileTier : item.tier);
-    if (!motionPaused && !isMobView()) {
-      orreryWrap.style.setProperty('--pan-x', (0.5 - item.px / ow) * 32 + 'px');
-      orreryWrap.style.setProperty('--pan-y', (0.5 - item.py / oh) * 22 + 'px');
-    }
-    setFocusSlug(s.slug);
-    nodeEls.forEach(function (n) { n.el.classList.toggle('is-active', n.star.slug === s.slug); });
+  function orbitName(s) {
+    return s.name.replace(/【牛牛】|Karsamzing/g, '');
+  }
 
-    var liveOn = s.live && s.live.live_status === 'ON';
-    var isHomeStar = !!(currentHomeStarSlug && s.slug === currentHomeStarSlug);
-    var ctaText = s.is_core ? '直达虎牙现场<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>' : '进入专属主页<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>';
-    var ctaAttr = s.is_core ? ' target="_blank" rel="noopener noreferrer"' : '';
-    var showCategory = s.category && !(s.slug === 'liaoliao' && s.role === '虎牙户外主播' && s.category === '户外');
-    var subText = (s.role || '') + (showCategory ? ' · ' + s.category : '') + (s.badge_name ? ' · 粉丝牌 ' + s.badge_name : '');
+  // Short introductions drawn from each public star profile and fan badge.
+  var crewLines = {
+    sudi: '指挥舰长，今天谁带队？', dank1ng: '黑心大老板来巡星了',
+    liaoliao: '和了了一起去吹风', qiaoqiao: '奶油猫咖，等大王开门',
+    huashengmi: '米崽集合，翻开毛绒手账', xiaowei: '豆奶星，今天也是樱花味',
+    bangbang: '玫瑰花园，给你留了座', liyuxuan: '电饭煲小队，开饭啦！',
+    kevin: '凯文主场，准备开局', xiaoshuang: '来一口夏日汽水'
+  };
 
+  function paintSelection() {
+    var s = chosenStar.star;
+    var live = s.live && s.live.live_status === 'ON';
+    var name = esc(orbitName(s));
+    var room = encodeURIComponent(s.room_id);
+    var isHome = s.slug === currentHomeStarSlug;
+    var line = Object.prototype.hasOwnProperty.call(crewLines, s.slug) ? crewLines[s.slug] : '';
+    var main = live || s.is_core
+      ? '<a class="orbit-action" target="_blank" rel="noopener noreferrer" href="https://www.huya.com/' + room + '">' + ICO_PLAY + '进直播间' + ICO_UR + '</a>'
+      : '<a class="orbit-action" href="' + esc(starHref(s)) + '#/clips">' + ICO_PLAY + '看看切片' + ICO_UR + '</a>';
+    var other = s.is_core ? '' : '<a class="orbit-home" href="' + esc(starHref(s)) + '">去' + name + '站' + ICO_UR + '</a>';
     starPopover.innerHTML =
-      '<div class="sc-core">' +
-        '<div class="sc-top">' +
-          '<img src="' + esc(s.avatar_proxy) + '" alt="' + esc(s.name) + '">' +
-          '<div style="flex:1;min-width:0">' +
-            '<div class="sc-name">' + esc(s.name.replace(/【牛牛】/g, '')) + (liveOn ? '<span class="badge badge-ok"><span class="dot"></span>LIVE</span>' : '') + (isHomeStar ? '<span class="badge badge-accent">' + ICO_STAR + '我的主星</span>' : '') + '</div>' +
-            '<div class="sc-role">虎牙房间 ' + esc(s.room_id) + '</div>' +
-          '</div>' +
-          (isMobView() ? '<button type="button" class="btn btn-outline" id="scMobClose" style="padding:3px 8px;font-size:12px" aria-label="关闭">' + ICO_CLOSE + '</button>' : '') +
-        '</div>' +
-        '<div class="sc-tag">' + esc(subText) + '</div>' +
-        '<div class="sc-metrics">' +
-          '<div><div class="sc-mk">今日直播时长</div><div class="sc-mv">' + fmtDur(s.live ? s.live.live_seconds : 0) + '</div></div>' +
-          '<div><div class="sc-mk">今日弹幕</div><div class="sc-mv">' + fmtInt(s.live ? s.live.chats : 0) + '</div></div>' +
-        '</div>' +
-        '<div class="sc-acts">' +
-          '<a class="btn btn-cta" href="' + esc(starHref(s)) + '"' + ctaAttr + '>' + ctaText + '</a>' +
-          '<a class="btn btn-outline" href="/live-wall?rooms=' + encodeURIComponent(s.room_id) + '&amp;layout=1">同屏</a>' +
-          '<a class="btn btn-outline" href="/data#/room/' + encodeURIComponent(s.room_id) + '">数据</a>' +
-        '</div>' +
-      '</div>';
-
-    if (!item.isCore) {
-      starPopover.querySelector('.btn-cta').addEventListener('click', function (e) {
-        if (e.button || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
-        e.preventDefault();
-        zoomInto(item, this.href);
-      });
-    }
+      '<div class="orbit-selected"><strong>' + name + '</strong><button type="button" aria-label="关闭主播信息">' + ICO_CLOSE + '</button></div>' +
+      '<div class="orbit-status' + (live ? ' is-live' : '') + '">' + (live ? '直播中' : '休息中') + (isHome ? ' · 我的主星' : '') + '</div>' +
+      (line ? '<p class="crew-line">' + esc(line) + '</p>' : '') +
+      main + other +
+      '<div class="orbit-more"><a href="/live-wall?rooms=' + encodeURIComponent(s.room_id) + '&amp;layout=1">同屏</a>' +
+      '<a href="/data#/room/' + room + '">数据</a></div>';
     starPopover.hidden = false;
-    var popW = starPopover.offsetWidth || 296, popH = starPopover.offsetHeight || 200;
-    var left, top;
+    starPopover.querySelector('button').onclick = function () { hidePopoverNow(true); };
+    var home = starPopover.querySelector('.orbit-home');
+    if (home) home.onclick = function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      zoomInto(chosenStar, home.href);
+    };
+    linkSelection();
+  }
+
+  function syncSelection() {
+    hoverSlowdown = !!chosenStar;
+    orreryWrap.classList.toggle('has-focus', !!chosenStar);
+    stage.classList.toggle('has-selection', !!chosenStar);
+    highlightOrbit(chosenStar ? (isMobView() ? chosenStar.mobileTier : chosenStar.tier) : -1);
+    nodeEls.forEach(function (item) {
+      var active = item === chosenStar;
+      item.el.classList.toggle('is-active', active);
+      item.el.setAttribute('aria-expanded', String(active));
+      if (item.quick) item.quick.setAttribute('aria-expanded', String(active));
+    });
+  }
+
+  function selectStar(item, trigger, keyboard) {
+    if (chosenStar === item) { hidePopoverNow(); return; }
+    chosenStar = item;
+    selectionTrigger = trigger;
+    syncSelection();
+    paintSelection();
+    if (keyboard) starPopover.querySelector('.orbit-action').focus({ preventScroll: true });
     if (isMobView()) {
-      starPopover.style.transform = '';
-      var covered = item.el.getBoundingClientRect().bottom - starPopover.getBoundingClientRect().top + 16;
-      if (covered > 0) window.scrollBy({ top: covered, behavior: motionPaused ? 'instant' : 'smooth' });
-      var cBtn = document.getElementById('scMobClose');
-      if (cBtn) cBtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); hidePopoverNow(); };
-    } else {
-      left = 8;
-      top = item.py - popH * 0.45;
-      var best = Infinity;
-      [item.px + 55, item.px - popW - 55].forEach(function (x) {
-        if (x < 8 || x + popW > ow - 8) return;
-        [0.5, 0.2, 0.8].forEach(function (ratio) {
-          var y = Math.max(8, Math.min(oh - popH - 8, item.py - popH * ratio));
-          var score = nodeEls.filter(function (n) {
-            return n !== item && n.px > x - 50 && n.px < x + popW + 50 &&
-              n.py > y - 54 && n.py < y + popH + 54;
-          }).length;
-          if (score < best) { best = score; left = x; top = y; }
-        });
-      });
-      left = Math.max(8, Math.min(ow - popW - 8, left));
-      top = Math.max(8, Math.min(oh - popH - 8, top));
-      starPopover.style.transform = 'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0)';
+      var node = item.el.querySelector('.star-label').getBoundingClientRect();
+      var covered = node.bottom + 16 - starPopover.getBoundingClientRect().top;
+      if (covered > 0) window.scrollBy({top: covered, behavior: motionPaused ? 'instant' : 'smooth'});
+      else if (node.top < 144) item.el.scrollIntoView({block:'center', behavior: motionPaused ? 'instant' : 'smooth'});
+    } else if (starPopover.getBoundingClientRect().top < 70) {
+      stage.scrollIntoView({block:'start', behavior: motionPaused ? 'instant' : 'smooth'});
     }
   }
 
-  function hidePopoverNow() {
-    if (popoverHideTimer) { clearTimeout(popoverHideTimer); popoverHideTimer = null; }
-    if (starPopover) starPopover.hidden = true;
-    hoverSlowdown = false;
-    highlightOrbit(-1);
-    setFocusSlug('');
-    nodeEls.forEach(function (n) { n.el.classList.remove('is-active'); });
+  var pilot = document.getElementById('orbitPilot');
+  if (pilot) {
+    // Vary the sky on each visit without adding a second animation loop.
+    stage.style.setProperty('--sky-phase', (-Math.random() * 24).toFixed(2) + 's');
+    pilot.addEventListener('click', function (e) {
+      var live = nodeEls.filter(function (n) { return n.star.live && n.star.live.live_status === 'ON'; });
+      var pool = live.length ? live : nodeEls;
+      if (pool.length > 1) pool = pool.filter(function (n) { return n !== chosenStar; });
+      if (!pool.length) return;
+      var next = pool[Math.floor(Math.random() * pool.length)];
+      if (next !== chosenStar) selectStar(next, pilot, e.detail === 0);
+      else if (e.detail === 0) starPopover.querySelector('.orbit-action').focus({ preventScroll: true });
+    });
   }
 
-  function scheduleHidePopover() {
-    if (isMobView()) return;
-    if (popoverHideTimer) clearTimeout(popoverHideTimer);
-    popoverHideTimer = setTimeout(hidePopoverNow, 220);
+  function hidePopoverNow(restoreFocus) {
+    if (!chosenStar) return;
+    chosenStar = null;
+    starPopover.hidden = true;
+    syncSelection();
+    linkSelection();
+    if (restoreFocus && selectionTrigger) selectionTrigger.focus({ preventScroll: true });
+    selectionTrigger = null;
   }
+
   document.addEventListener('click', function (e) {
-    if (!starPopover || starPopover.hidden) return;
-    if (!starPopover.contains(e.target) && !e.target.closest('.star-node')) hidePopoverNow();
+    if (!chosenStar) return;
+    if (!starPopover.contains(e.target) && !e.target.closest('.star-node, #orbitNames, #orbitPilot, .stage-corner-right')) hidePopoverNow();
   });
-  if (starPopover) {
-    starPopover.addEventListener('pointerenter', function () {
-      if (popoverHideTimer) { clearTimeout(popoverHideTimer); popoverHideTimer = null; }
-      hoverSlowdown = true;
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && chosenStar && !document.querySelector('dialog[open]')) hidePopoverNow(true);
+  });
+
+  var expand = document.getElementById('orbitExpand');
+  if (expand) {
+    expand.hidden = !document.fullscreenEnabled;
+    expand.onclick = function () {
+      var change = document.fullscreenElement === stage ? document.exitFullscreen() : stage.requestFullscreen();
+      change.catch(function () { expand.textContent = '全屏不可用'; });
+    };
+    document.addEventListener('fullscreenchange', function () {
+      var full = document.fullscreenElement === stage;
+      expand.setAttribute('aria-pressed', String(full));
+      expand.textContent = full ? '退出全屏' : '全屏';
+      measureOrrery();
+      resizeCanvas();
     });
-    starPopover.addEventListener('pointerleave', scheduleHidePopover);
   }
 
   /* ---------- 景深转场（Zoom Into） ----------
@@ -1094,14 +1081,18 @@
 
   function buildOrrery(stars) {
     if (!orreryNodes) return;
-    orreryNodes.innerHTML = ''; nodeEls = []; measureOrrery();
+    hidePopoverNow();
+    if (orbitNames) orbitNames.innerHTML = '';
+    orreryNodes.innerHTML = ''; nodeEls = [];
     stars.forEach(function (s) {
-      var a = document.createElement('a');
+      var a = document.createElement('button');
       var liveOn = !!(s.live && s.live.live_status === 'ON');
+      a.type = 'button';
       a.className = 'star-node' + (s.is_core ? ' is-core' : '') + (liveOn ? ' is-live' : '');
       a.dataset.planet = s.slug;
-      a.href = starHref(s);
-      if (s.is_core) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      a.setAttribute('aria-controls', 'starPopover');
+      a.setAttribute('aria-expanded', 'false');
+      a.setAttribute('aria-label', orbitName(s) + (liveOn ? '，直播中' : '，休息中'));
       a.style.setProperty('--star-col', s.accent_color || '#FF6A1A');
       var orb = document.createElement('div');
       orb.className = 'star-orb';
@@ -1114,14 +1105,10 @@
         front.className = 'planet-belt belt-front';
         front.setAttribute('aria-hidden', 'true');
         orb.appendChild(front);
-        var badge = document.createElement('span');
-        badge.className = 'star-core-badge';
-        badge.innerHTML = esc(s.role) + '<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>';
-        orb.appendChild(badge);
       }
       var img = document.createElement('img');
-      img.src = s.avatar_proxy || '';
-      img.alt = s.name || '';
+      img.src = safeHomeUrl(s.avatar_proxy) || '/assets/logo.png';
+      img.alt = '';
       img.width = s.is_core ? 84 : 62;
       img.height = s.is_core ? 84 : 62;
       orb.appendChild(img);
@@ -1133,29 +1120,28 @@
       }
       var label = document.createElement('span');
       label.className = 'star-label';
-      label.innerHTML = '<i class="dot" aria-hidden="true"></i><span>' + esc(s.name.replace(/【牛牛】/g, '')) + '</span>';
+      label.innerHTML = '<i class="dot" aria-hidden="true"></i><span>' + esc(orbitName(s)) + '</span>';
       a.appendChild(orb);
       a.appendChild(label);
       var item = { star: s, el: a, isCore: !!s.is_core, baseAngle: (Number(s.orbit_angle) || 0) * Math.PI / 180, px: ow * 0.5, py: oh * 0.5 };
-      a.addEventListener('pointerenter', function (ev) { if (ev.pointerType !== 'touch') showStarPopover(item); });
-      a.addEventListener('click', function (ev) {
-        if (isMobView()) {
-          ev.preventDefault();
-          showStarPopover(item);
-          return;
-        }
-        /* 桌面：非核心星走景深转场。新标签页/新窗口/下载一律不拦截，保持原生行为。 */
-        if (item.isCore) return;
-        if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-        if (ev.defaultPrevented) return;
-        ev.preventDefault();
-        zoomInto(item, a.href);
-      });
-      a.addEventListener('focus', function () { if (!isMobView()) showStarPopover(item); });
-      a.addEventListener('pointerleave', scheduleHidePopover);
-      a.addEventListener('blur', scheduleHidePopover);
+      function choose(e) { selectStar(item, e.currentTarget, e.detail === 0); }
+      a.addEventListener('click', choose);
+      a.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'mouse') hoverSlowdown = true; });
+      a.addEventListener('pointerleave', function () { hoverSlowdown = !!chosenStar; });
+      if (orbitNames) {
+        var quick = document.createElement('button');
+        quick.type = 'button';
+        quick.textContent = orbitName(s);
+        quick.classList.toggle('is-live', !!liveOn);
+        quick.setAttribute('aria-controls', 'starPopover');
+        quick.setAttribute('aria-expanded', 'false');
+        quick.addEventListener('click', choose);
+        orbitNames.appendChild(quick);
+        item.quick = quick;
+      }
       orreryNodes.appendChild(a); nodeEls.push(item);
     });
+    if (pilot) pilot.disabled = !nodeEls.length;
     // Phase-lock adjacent orbits to prevent overtaking and overlap.
     [true, false].forEach(function (core) {
       var group = nodeEls.filter(function (n) { return n.isCore === core; });
@@ -1167,25 +1153,7 @@
         n.tier = core ? 1 : 3 - i % 2;
       });
     });
-    positionNodes(0);
-    applyDepth();
-  }
-
-  function buildMobileCosmos(stars) {
-    if (!mobCosmos) return;
-    var cores = stars.filter(function (s) { return s.is_core; });
-    var planets = stars.filter(function (s) { return !s.is_core; });
-    mobCosmos.innerHTML =
-      '<div class="mob-cores">' + cores.map(function (s) {
-        return '<a class="mob-core-card" href="' + esc(s.huya_url) + '" target="_blank" rel="noopener noreferrer">' +
-          '<img src="' + esc(s.avatar_proxy) + '" alt="' + esc(s.name) + '">' +
-          '<div><div class="mob-p-name">' + esc(s.name) + '<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></div><div class="mob-p-sub">' + esc(fmtDur(s.live ? s.live.live_seconds : 0)) + '</div></div></a>';
-      }).join('') + '</div>' +
-      '<div class="mob-planets">' + planets.map(function (s) {
-        return '<a class="mob-p-card" href="/star/' + encodeURIComponent(s.slug) + '">' +
-          '<img src="' + esc(s.avatar_proxy) + '" alt="' + esc(s.name) + '">' +
-          '<div><div class="mob-p-name">' + esc(s.name.replace(/【牛牛】/g, '')) + '</div><div class="mob-p-sub">' + esc(fmtDur(s.live ? s.live.live_seconds : 0)) + '</div></div></a>';
-      }).join('') + '</div>';
+    measureOrrery();
   }
 
   /* ---------- 主播专区：固定展示顺序 + 实时筛选 ---------- */
@@ -1213,6 +1181,7 @@
     var nextSlug = m && m.home_star_slug ? String(m.home_star_slug) : '';
     var changed = nextSlug !== currentHomeStarSlug;
     currentHomeStarSlug = nextSlug;
+    if (changed && chosenStar) paintSelection();
     var sel = document.getElementById('wqfStar');
     if (sel && nextSlug && !sel.dataset.userPicked) {
       for (var i = 0; i < sel.options.length; i++) {
@@ -1384,7 +1353,7 @@
           '<span class="poster-live ' + (live ? 'is-live' : '') + '"><i></i>' + (live ? '直播中' : '休息中') + '</span>' +
           '<span class="poster-room mono">房间 ' + esc(s.room_id) + '</span>' +
         '</span>' +
-        '<span class="ring-no mono">' + no + '</span>' +
+        '<span class="ring-no mono">档案 ' + no + '</span>' +
         '<span class="ring-meta">' +
           '<span class="ring-name">' + esc(cleanName) + '</span>' +
           '<span class="ring-tag">' + esc(s.category || 'CS2') + (s.badge_name ? ' · ' + esc(s.badge_name) : '') + '</span>' +
@@ -1956,7 +1925,7 @@
     }
     if (feedQueue.length || !currentEvent || !events.has(currentEvent.key) || !fresh(currentEvent.d.ts) || !liveNow) renderNextPulseItem();
     if (!pulseTimer) pulseTimer = setInterval(function () {
-      if (!document.hidden && stageVisible && feedHistory.hidden && !dock.contains(document.activeElement)) renderNextPulseItem();
+      if (!document.hidden && dockVisible && feedHistory.hidden && !dock.contains(document.activeElement)) renderNextPulseItem();
     },4200);
     if (!bubbleTimer) bubbleTimer = setInterval(function () {
       if (liveNow && !document.hidden && feedHistory.hidden) spawnLiveBubble();
@@ -2203,6 +2172,37 @@
     '</a>';
   }
 
+  // Cross-posts share a URL. Filter by host first, then pick distinct originals.
+  function distinctClips(clips, limit) {
+    var items = [], seen = new Set();
+    for (var i = 0; i < clips.length && items.length < limit; i++) {
+      var url = safeHomeUrl(clips[i].url);
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      items.push(clips[i]);
+    }
+    return items;
+  }
+
+  var recentSig = '';
+  function renderRecent(clips) {
+    var box = document.getElementById('recentClips');
+    if (!box) return;
+    var items = distinctClips(clips, 3);
+    var sig = sigOf(items.map(function (c) {
+      return [c.url, c.title, c.star_slug, c.cover_thumb_url || c.cover_preview_url || c.cover_url];
+    }));
+    if (recentSig === sig) return;
+    recentSig = sig;
+    box.innerHTML = items.map(function (c) {
+      var cover = safeHomeUrl(c.cover_thumb_url || c.cover_preview_url || c.cover_url) ||
+        '/stars/' + encodeURIComponent(c.star_slug) + '/cover.jpg';
+      return '<a href="' + esc(safeHomeUrl(c.url)) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span><img src="' + esc(cover) + '" alt="" loading="lazy" decoding="async">' + ICO_PLAY + '</span>' +
+        '<strong>' + esc(c.title) + '</strong></a>';
+    }).join('') || '<p>暂时还没有切片</p>';
+  }
+
   var selectedClipUrl = '';
   function renderBiliShareCards() {
     var stageEl = document.getElementById('cinemaStage');
@@ -2218,7 +2218,8 @@
       ? cinemaClips
       : cinemaClips.filter(function (c) { return c.star_slug === biliFilterSlug; });
 
-    var clipsSig = sigOf([biliFilterSlug, cinemaTotalCount, list.slice(0, 6).map(function (c) {
+    var picks = distinctClips(list, 6);
+    var clipsSig = sigOf([biliFilterSlug, cinemaTotalCount, picks.map(function (c) {
       return [c.id || c.bvid || c.url, c.title, c.description, c.star_slug, c.url, c.play_count, c.cover_thumb_url || c.cover_preview_url || c.cover_url, c.duration, c.author_nick];
     })]);
     if (clipsSig && clipsSig === lastClipsSig) return;
@@ -2254,13 +2255,12 @@
       badgeEl.innerHTML = '<span class="dot"></span>全站已收录 ' + (cinemaTotalCount || cinemaClips.length) + ' 条切片';
     }
 
-    if (!list.length) {
+    if (!picks.length) {
       stageEl.onclick = null;
       stageEl.innerHTML = '<div class="ef-empty" style="grid-column:1/-1">正在自动同步 B站最新切片，稍候刷新即可看到。</div>';
       return;
     }
 
-    var picks = list.slice(0, 6);
     var index = Math.max(0, picks.findIndex(function (clip) { return clip.url === selectedClipUrl; }));
     var strip = picks.length > 1 ? '<div class="clip-strip" role="group" aria-label="切换精选切片">' +
       picks.map(function (clip, i) {
@@ -2382,6 +2382,14 @@
   });
 
   function renderHubAndFeed(stars, hl, tel, duel) {
+    var date = document.getElementById('dailyDate');
+    if (date) {
+      var issue = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+      if (date.dateTime !== issue) {
+        date.dateTime = issue;
+        date.textContent = issue.replace(/-/g, ' . ');
+      }
+    }
     /* 0. 老板 vs 员工 KPI 实时拉锯战 */
     var duelHead = document.getElementById('duelHeadline');
     var duelBox = document.getElementById('bossDuelBox');
@@ -2473,6 +2481,7 @@
     var gal = (hl && hl.gallery) || [];
     var notes = (hl && hl.notes) || [];
 
+    renderRecent(clips);
     cinemaClips = clips;
     cinemaTotalCount = (hl && hl.clips_total) ? Number(hl.clips_total) : clips.length;
     renderBiliShareCards();
@@ -2649,7 +2658,7 @@
     if (elChats) elChats.textContent = fmtInt(t.chats);
     if (elActive) elActive.textContent = fmtInt(t.active_users || 0);
     if (elChamp) elChamp.textContent = (t.top_room && t.top_room.share_pct > 0) ? (t.top_room.nick.replace(/【牛牛】/g, '') + ' · 占比 ' + Number(t.top_room.share_pct).toFixed(1) + '%') : '蓄力中';
-    if (elSum) elSum.textContent = '当前 ' + (t.live_rooms || 0) + ' 位直播中 · 今日弹幕 ' + fmtInt(t.chats) + ' 条';
+    if (elSum) elSum.textContent = t.live_rooms ? t.live_rooms + ' 人正在直播' : '大家都下播了';
     if (elBadgeTxt) elBadgeTxt.textContent = (t.live_rooms || 0) + ' / ' + (t.total_rooms || 10) + ' 直播中';
     if (elSub) elSub.textContent = '10 间直播间累计开播 ' + durStr + ' · 活跃水友 ' + fmtInt(t.active_users || 0) + ' 人 · 进度条仅展示相对占比';
   }
@@ -2659,14 +2668,8 @@
     var uv = Math.max(0, Number(st.total_uv) || 0);
     var todayUv = Math.max(0, Number(st.today_uv) || 0);
     var pv = Math.max(0, Number(st.total_pv) || 0);
-    var elChip = document.getElementById('stageVisitTxt');
     var elVal = document.getElementById('tbVisitors');
     var elSub = document.getElementById('tbVisitorsSub');
-    if (elChip) {
-      elChip.textContent = uv > 0
-        ? ('已有 ' + fmtInt(uv) + ' 人来过 · 今日 ' + fmtInt(todayUv) + ' 人')
-        : '全站访客统计已开启';
-    }
     if (elVal) elVal.textContent = fmtInt(uv) + ' 人';
     if (elSub) {
       elSub.textContent = '今日 +' + fmtInt(todayUv) + ' 位 · 累计 ' + fmtInt(pv) + ' 次访问';
@@ -2784,6 +2787,8 @@
     fetchAllClips(true);
   }
 
+  var recentAll = document.getElementById('recentAll');
+  if (recentAll) recentAll.addEventListener('click', function () { openAllClipsModal('all'); });
   var openClipsBtn = document.getElementById('openAllClipsBtn');
   if (openClipsBtn) {
     openClipsBtn.addEventListener('click', function () { openAllClipsModal(biliFilterSlug); });
@@ -3046,7 +3051,7 @@
 
   // Cap background draws independently from pointer input and card physics.
   var lastSkyDraw = 0;
-  var stageVisible = true;
+  var stageVisible = true, dockVisible = true;
   var rafId = 0;
   function canRunLoop() {
     return !document.hidden && stageVisible && !motionPaused;
@@ -3071,11 +3076,19 @@
   if (stage && 'IntersectionObserver' in window) {
     try {
       var stageIo = new IntersectionObserver(function (entries) {
-        stageVisible = !!(entries[0] && entries[0].isIntersecting);
-        stage.classList.toggle('offscreen', !stageVisible);
-        ensureLoop();
+        entries.forEach(function (entry) {
+          if (entry.target === dock) {
+            dockVisible = entry.isIntersecting;
+            return;
+          }
+          stageVisible = entry.isIntersecting;
+          stage.classList.toggle('offscreen', !stageVisible);
+          if (!stageVisible && isMobView() && chosenStar) hidePopoverNow();
+          ensureLoop();
+        });
       }, { threshold: 0.02 });
       stageIo.observe(stage);
+      if (dock) stageIo.observe(dock);
     } catch (e) {}
   }
   document.addEventListener('visibilitychange', ensureLoop);
@@ -3257,9 +3270,9 @@
   }
 
   var SITE_NOTICE_DISMISS_KEY = 'nncm_site_notice_dismissed_v1';
-  function safeNoticeUrl(raw) {
+  function safeHomeUrl(raw) {
     var s = String(raw || '').trim();
-    return /^(#|\/(?!\/)|https?:\/\/)/i.test(s) ? s : '';
+    return !/[\\\x00-\x1f]/.test(s) && /^(#|\/(?!\/)|https?:\/\/)/i.test(s) ? s : '';
   }
   function isSameNoticeTarget(href) {
     if (!href || href.charAt(0) !== '/' || href.charAt(1) === '/') return false;
@@ -3288,7 +3301,7 @@
       } catch (e) {}
     }
     var tone = notice.tone === 'warn' || notice.tone === 'alert' ? notice.tone : 'info';
-    var href = safeNoticeUrl(notice.link);
+    var href = safeHomeUrl(notice.link);
     var showLink = !!(href && !isSameNoticeTarget(href));
     var isExt = /^https?:\/\//i.test(href);
     el.className = 'site-notice-bar is-' + tone;
@@ -3378,20 +3391,22 @@
         renderTelemetry(d.telemetry);
         renderSiteStats(d.site_stats);
         renderSiteNotice(d.site_notice);
-        if (initial || !nodeEls.length) {
+        var rosterChanged = starsData.length !== nodeEls.length || starsData.some(function (s, i) {
+          var prev = nodeEls[i].star;
+          return s.slug !== prev.slug || s.is_core !== prev.is_core || s.room_id !== prev.room_id ||
+            s.name !== prev.name || s.avatar_proxy !== prev.avatar_proxy;
+        });
+        if (initial || rosterChanged) {
           buildOrrery(starsData);
-          buildMobileCosmos(starsData);
         } else {
-          var bySlug = {};
-          starsData.forEach(function (s) { bySlug[s.slug] = s; });
-          nodeEls.forEach(function (item) {
-            var next = bySlug[item.star.slug];
-            if (!next) return;
+          nodeEls.forEach(function (item, i) {
+            var next = starsData[i];
             var wasLive = !!(item.star.live && item.star.live.live_status === 'ON');
             var nowLive = !!(next.live && next.live.live_status === 'ON');
             item.star = next;
             if (wasLive === nowLive) return;
             item.el.classList.toggle('is-live', nowLive);
+            if (item.quick) item.quick.classList.toggle('is-live', nowLive);
             var orb = item.el.querySelector('.star-orb');
             if (orb) {
               if (nowLive) {
@@ -3405,7 +3420,8 @@
                 orb.querySelectorAll('.star-live-ring').forEach(function (el) { el.remove(); });
               }
             }
-            if (focusSlug === next.slug) showStarPopover(item);
+            item.el.setAttribute('aria-label', orbitName(next) + (nowLive ? '，直播中' : '，休息中'));
+            if (chosenStar === item) paintSelection();
           });
         }
         renderHubAndFeed(starsData, highlightsData, d.telemetry, d.boss_duel);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -258,7 +259,7 @@ test('resolveSkyPhase maps all local hour boundaries accurately', () => {
 
 test('resolveThemeState enforces mode precedence and preload alignment', () => {
   const { NNHomeSky } = bootCosmosVm();
-  const CLOUD = '/assets/cloud-sky-a1de18b3.webp';
+  const CLOUD = '/assets/orbit-day-970d4d55.webp';
   const SPACE = '/assets/deep-space-0a1cd4fd.webp';
 
   const dateAtHour = (hour) => new Date(2026, 5, 15, hour, 30, 0);
@@ -387,7 +388,7 @@ test('cosmos.js applies festival dataset/chip, wraps upward and downward particl
 });
 
 test('cosmos.html inline head script sets theme/skyPhase/night and preloads only active sky WebP', () => {
-  const CLOUD = '/assets/cloud-sky-a1de18b3.webp';
+  const CLOUD = '/assets/orbit-day-970d4d55.webp';
   const SPACE = '/assets/deep-space-0a1cd4fd.webp';
 
   const cases = [
@@ -559,4 +560,21 @@ test('cosmos.html #hub upgrades /data#/digest to 每日宇宙记忆 without dupl
   const stageLeftMatch = html.match(/<div class="stage-corner-left">([\s\S]*?)<div class="stage-corner-right">/);
   assert.ok(stageLeftMatch, '.stage-corner-left must exist');
   assert.match(stageLeftMatch[1], /<div class="stage-chips-row">[\s\S]*<div class="stage-festival-chip" id="stageFestivalChip" hidden><\/div>/);
+});
+
+test('homepage art and lettering are local, content-versioned and licensed', () => {
+  const html = readRepo('public/cosmos.html');
+  const css = readRepo('public/assets/home-pro.css');
+  for (const asset of ['day', 'cow', 'title', 'stickers', 'floats', 'round']) {
+    const ext = asset === 'round' ? 'woff2' : 'webp';
+    const prefix = '/assets/orbit-' + asset + '-';
+    const source = ['stickers', 'floats'].includes(asset) ? css : html;
+    const url = source.match(new RegExp(prefix + '[a-f0-9]{8}[.]' + ext))?.[0];
+    assert.ok(url, asset);
+    const file = fs.readFileSync(path.join(ROOT, 'public', url));
+    const digest = createHash('sha256').update(file).digest('hex').slice(0, 8);
+    assert.equal(url, prefix + digest + '.' + ext);
+    if (asset === 'round' || asset === 'day') assert.ok(css.includes(url));
+  }
+  assert.match(readRepo('public/assets/orbit-round.LICENSE.txt'), /SIL OPEN FONT LICENSE Version 1.1/);
 });

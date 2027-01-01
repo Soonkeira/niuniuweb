@@ -586,7 +586,7 @@ body.hp-lock { overflow: hidden; }
    5. 全家福 · 云端纪念册
    ========================================================================== */
 .scroll-stage {
-  --album-sky: url("/assets/cloud-sky-a1de18b3.webp");
+  --album-sky: url("/assets/orbit-day-970d4d55.webp");
   --album-glass: #ffffffce;
   --album-text: #142e5a;
   --album-rim: #ffffffed;
@@ -696,9 +696,7 @@ body.hp-lock { overflow: hidden; }
    ========================================================================== */
 .hp-wall-board {
   position: relative; overflow: hidden; border-radius: 20px; color: #f4f1ff;
-  background: linear-gradient(158deg, #0c1026 0%, #161233 48%, #1c1230 100%) !important;
   border: 1px solid rgba(255, 255, 255, .09);
-  box-shadow: 0 28px 54px -34px rgba(10, 10, 40, .75), inset 0 1px 0 rgba(255, 255, 255, .08) !important;
 }
 .hp-wall-board::before {
   content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .8;
@@ -1072,7 +1070,7 @@ a.arch-planet:hover { transform: translateY(-2px); box-shadow: 0 7px 14px -7px c
   --space-ease: cubic-bezier(.2,.76,.24,1);
 }
 .cosmos-stage { background: var(--space-night); border: 0; }
-.cosmos-bg-img { opacity: .97; background: center / cover no-repeat url("/assets/cloud-sky-a1de18b3.webp"); }
+.cosmos-bg-img { opacity: .97; background: center / cover no-repeat url("/assets/orbit-day-970d4d55.webp"); }
 .night .cosmos-bg-img { background-image: url("/assets/deep-space-0a1cd4fd.webp"); }
 .cosmos-scrim {
   background:
@@ -1473,7 +1471,7 @@ html:not(.night) :is(.stage-corner-left,.stage-visit-chip,.pulse-dock-track,#fee
   .ring-num,.ring-of,.ring-hint,.ring-cap) {
   color: var(--sky-ink); text-shadow: none;
 }
-html:not(.night) :is(.star-node .star-label,.stage-scroll-cue,.motion-pill,#stagePulseDock,#feedHistory) {
+html:not(.night) :is(#stagePulseDock,#feedHistory) {
   color: var(--sky-ink); background: #ffffffde; border: var(--sky-rim);
   box-shadow: var(--sky-shadow); text-shadow: none;
 }
@@ -1545,10 +1543,7 @@ html:not(.night) .ring-glass {
 html:not(.night) :is(.pulse-band,.cinema-bento,.builders-bento,.claim-bento,.architect-card) {
   background:#ffffffbd; border:var(--sky-rim); box-shadow:var(--sky-shadow);
 }
-html:not(.night) .hp-wall-board {
-  background:linear-gradient(135deg,#d8ecff,#eef0ff 60%,#ffebf1) !important;
-  border:var(--sky-rim); box-shadow:var(--sky-shadow) !important; color:var(--sky-ink);
-}
+html:not(.night) .hp-wall-board {color:var(--sky-ink)}
 html:not(.night) .hp-wall-board :is(.bento-kicker,.wqf-title,.wqf-msg,.we-msg,.we-sub,.wc-n,.wc-star,.wc-all) { color:var(--sky-ink); }
 html:not(.night) .hp-wall-board .bento-kicker .mono { color:#345782 !important; }
 html:not(.night) .hp-wall-board :is(.wc-star,.wc-all,.wall-quick-form) { background:#ffffff96; border:var(--sky-rim); }
@@ -1664,7 +1659,7 @@ html:not(.night) #cinema .wc-n { background:#dfedff; }
 .builder-sky:not([hidden]) {
   display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:15px 0;
   padding:25px 10px; border-radius:20px; isolation:isolate;
-  background:linear-gradient(#eaf5ff38,#ecf7ff52),url("/assets/cloud-sky-a1de18b3.webp") center/cover;
+  background:linear-gradient(#eaf5ff38,#ecf7ff52),url("/assets/orbit-day-970d4d55.webp") center/cover;
 }
 .night .builder-sky:not([hidden]) { background:#0e1b31 url("/assets/deep-space-0a1cd4fd.webp") center/cover; }
 .builder-sky button {
@@ -1958,7 +1953,9 @@ html.night[data-festival="newyear"] .orbit-track.is-hot {
 html:not(.night)[data-festival="newyear"] .cosmos-stage {
   background: #e9eef6;
 }
-html:not(.night)[data-festival="newyear"] .cosmos-bg-img {
+html:not(.night)[data-festival="newyear"] #orbitTools {
+  background-size:cover;
+  background-position:center 75%;
   background-image: url("/assets/newyear-day-ea1409b8.webp");
   opacity: 1;
 }
@@ -2244,6 +2241,354 @@ html[data-festival="newyear"] #scrollStamp.is-stamped {
 }
 .poster-card.is-home-star {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--th, #ed6816) 76%, #ffd28a), 0 18px 38px -20px rgba(237, 104, 22, .52);
+}
+
+/* Display subset derived from ChillRoundGothic Heavy. See orbit-round.LICENSE.txt. */
+@font-face {
+  font-family:"Orbit Round";
+  src:url("/assets/orbit-round-877b10e8.woff2") format("woff2");
+  font-weight:900;
+  font-display:swap;
+}
+/* 首页星图：常驻姓名索引，选中前后保持同一组轨道。 */
+:root {
+  --orbit-font:"Orbit Round","Microsoft YaHei",system-ui,sans-serif;
+  --orbit-ink:#0a2d86; --orbit-blue:#103dc2; --orbit-accent:#ff7014;
+  --orbit-paper:#fff; --orbit-label:#cce6ff; --orbit-edge:#ccdcf1;
+  --orbit-pad:max(3vw, (100vw - 1660px)/2);
+}
+html.night {
+  --orbit-ink:#ffefd2; --orbit-blue:#ffc45e; --orbit-paper:#10192b;
+  --orbit-label:#0f1d35; --orbit-edge:#334869;
+}
+#topBar {
+  padding-inline:var(--orbit-pad); background:var(--orbit-paper); box-shadow:none;
+  color:var(--orbit-ink); border-bottom:1px solid var(--orbit-edge);
+}
+#topBar .tb-brand {font-size:clamp(22px,2vw,32px);font-weight:950;color:var(--orbit-ink);letter-spacing:-.04em}
+#topBar .tb-brand::after, #topBar .hp-live-badge, #topBar .hp-livewall-btn,
+#topBar .hp-cmd-txt,#topBar .kbd {display:none}
+#topBar .tb-logo {width:40px;height:40px;box-shadow:none}
+#hpNav {background:none;border:0;padding:0;margin-left:2vw;gap:1vw}
+#hpNav .hp-link {font-size:clamp(15px,1.2vw,19px);font-weight:750;color:var(--orbit-ink);padding:10px .65vw}
+#hpNavPill {top:auto;bottom:-3px;height:3px;background:var(--orbit-accent);box-shadow:none}
+#topBar :is(.hp-cmd,.theme-cycle,.hp-center-btn,.nnm-trigger,#nnmLoginBtn,.mob-search-btn,.hp-burger) {
+  border:0;background:none;box-shadow:none;color:var(--orbit-ink);font-size:15px;font-weight:700;
+}
+#topBar .hp-cmd svg,#topBar .theme-cycle svg {width:21px;height:21px}
+#topBar :is(.hp-link,.hp-cmd,.theme-cycle,.hp-center-btn,#nnmLoginBtn):hover {color:var(--orbit-blue);text-decoration:underline}
+#cosmosStage {
+  --hero:clamp(550px,43vw,790px);
+  display:block; height:var(--hero); min-height:0; padding:0; isolation:isolate;
+  color:var(--orbit-ink); background:var(--orbit-label);border:0;
+}
+#cosmosStage:fullscreen {height:100dvh;--hero:100dvh}
+#cosmosStage .cosmos-bg-wrap {inset:-8px}
+#cosmosStage .cosmos-scrim,#cosmosStage .stage-lead {display:none}
+html:not(.night) #cosmosStage .cosmos-bg-img {
+  background:center / 100% 100% no-repeat url('/assets/orbit-day-970d4d55.webp');opacity:1;transform:none;
+}
+.night #cosmosStage .cosmos-bg-img {opacity:.55;transform:none}
+.night .orbit-title img {filter:brightness(0) invert(1)}
+html[data-sky-phase=dawn] #cosmosStage .cosmos-bg-img {filter:sepia(.13)}
+html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
+#cosmosStage .stage-corner-left {
+  position:absolute;left:var(--orbit-pad);top:4%;width:18%;max-width:316px;
+  margin:0;text-shadow:none;color:var(--orbit-ink);text-align:left;pointer-events:none;
+}
+.orbit-title {margin:0;line-height:1}
+.orbit-title img {display:block;width:100%;height:auto}
+#cosmosStage .stage-chips-row {margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#cosmosStage .stage-live-chip {flex:1 0 100%;font-size:clamp(16px,1.5vw,25px);line-height:1.4;font-weight:850}
+#cosmosStage .pulse-dot {width:.65em;height:.65em;background:var(--orbit-accent);box-shadow:none;animation:none}
+#cosmosStage .pulse-dot::after {display:none}
+#cosmosStage :is(.stage-festival-chip,.stage-splash-replay) {pointer-events:auto;box-shadow:none}
+#cosmosStage.has-selection :is(.stage-festival-chip,.stage-splash-replay) {display:none}
+.orbit-cow {
+  position:absolute;top:2%;right:1.9%;z-index:3;width:min(13vw,220px);height:auto;pointer-events:none;
+  padding:0;border:0;background:none;color:var(--orbit-ink);
+}
+.orbit-cow:enabled {pointer-events:auto;cursor:pointer}
+.orbit-cow img {display:block;width:100%;height:auto;animation:drift-cow 5s ease-in-out infinite alternate}
+.orbit-cow span {
+  position:absolute;bottom:0;left:0;padding:3px 9px;border-radius:10px;
+  color:var(--orbit-ink);background:var(--orbit-paper);font-weight:800;opacity:0;
+}
+.orbit-cow:is(:focus-visible,:hover) span {opacity:1}
+.orbit-cow:is(:focus-visible,:hover) img {animation-play-state:paused}
+.sky-doodles {position:absolute;inset:0;pointer-events:none;overflow:hidden;color:var(--orbit-blue)}
+.orbit-sticker,#mainStart :is(.h1,#supportWall h3)::before {
+  content:"";display:block;aspect-ratio:1;flex:none;
+  background:url("/assets/orbit-stickers-59732743.webp") var(--sprite) / 300% 300% no-repeat;
+}
+.sky-doodles > * {position:absolute;animation-delay:var(--sky-phase,0s);animation-iteration-count:infinite}
+/* Keep the ornaments in the outer margins of the orbit. */
+.sky-object {
+  aspect-ratio:1;
+  background:url("/assets/orbit-floats-e5325609.webp") var(--sprite) / 200% 200% no-repeat;
+  animation-name:sky-bob;
+  animation-timing-function:ease-in-out;
+  animation-direction:alternate;
+}
+.sky-saturn {
+  --sprite:0 0;left:24%;top:5%;width:clamp(48px,5.4vw,90px);
+  animation-duration:7.6s;
+}
+.sky-saucer {
+  --sprite:100% 0;left:21%;bottom:8%;width:clamp(55px,5.6vw,96px);
+  animation-name:sky-cruise;animation-duration:9.5s;
+}
+.sky-plane {
+  --sprite:0 100%;right:20%;bottom:6%;width:clamp(37px,3.8vw,68px);
+  animation-duration:6.2s;
+}
+.sky-plane svg {position:absolute;right:83%;top:56%;width:190%;opacity:.75}
+.sky-satellite {
+  --sprite:100% 100%;right:1.4%;top:32%;width:clamp(40px,4.4vw,76px);
+  animation-duration:10.3s;animation-direction:alternate-reverse;
+}
+.sky-twinkle {width:clamp(22px,2.4vw,42px);animation-name:sky-glint;animation-duration:4.7s}
+.sky-twinkle-left {left:15%;top:46%}
+.sky-twinkle-low {left:36%;bottom:7%;animation-duration:6.4s}
+.has-selection .sky-twinkle-left {visibility:hidden}
+@keyframes sky-bob {
+  from {transform:translateY(-9%) rotate(-7deg)}
+  to {transform:translateY(12%) rotate(9deg)}
+}
+@keyframes sky-cruise {
+  0% {transform:translate(-20%,9%) rotate(-6deg)}
+  55% {transform:translate(2%,-14%) rotate(7deg)}
+  100% {transform:translate(29%,5%) rotate(14deg)}
+}
+@keyframes sky-glint {
+  0%,100% {opacity:.48;transform:scale(.76)}
+  45% {opacity:1;transform:scale(1.05) rotate(10deg)}
+}
+.sky-milk {--sprite:0 0;width:clamp(40px,4.5vw,80px);left:8%;top:55%;animation-name:milk;animation-duration:18s}
+.sky-ship {--sprite:50% 0;width:clamp(36px,3.7vw,68px);left:34%;top:5%;animation-name:takeoff;animation-duration:24s}
+.sky-peek {--sprite:100% 0;width:clamp(76px,8vw,146px);left:7%;bottom:0;animation-name:peek;animation-duration:26s}
+.sky-comet {width:clamp(50px,6vw,100px);right:34%;top:2%;animation-name:comet;animation-duration:15s}
+.has-selection :is(.sky-milk,.sky-peek) {visibility:hidden}
+@keyframes milk {
+  0%,100% {transform:translate(-6%,12%) rotate(-22deg)}
+  50% {transform:translate(14%,-20%) rotate(7deg)}
+}
+@keyframes takeoff {
+  0%,65%,100% {opacity:0;transform:translate(-80%,54%)}
+  70%,89% {opacity:1}
+  95% {opacity:0;transform:translate(210%,-125%)}
+}
+@keyframes peek {
+  0%,65%,100% {transform:translateY(105%)}
+  69%,82% {transform:translateY(6%) rotate(-6deg)}
+  76% {transform:translateY(10%) rotate(3deg)}
+  87% {transform:translateY(105%)}
+}
+@keyframes comet {
+  0%,88% {opacity:0;transform:translate(160%,-90%)}
+  90%,94% {opacity:1}
+  97%,100% {opacity:0;transform:translate(-320%,230%)}
+}
+@media(max-width:860px) {
+  .sky-saturn {left:7%;top:29%;width:clamp(37px,9vw,54px)}
+  .sky-saucer {left:auto;right:6%;bottom:12%;width:clamp(43px,10vw,64px)}
+  .sky-satellite,.sky-plane,.sky-twinkle-low {display:none}
+  .sky-twinkle-left {left:auto;right:12%;top:20%}
+  .sky-milk {left:53%;top:7%;width:36px}
+  .sky-peek {width:60px;left:2%}
+  .sky-ship {left:26%;top:29%;width:30px}
+  .sky-comet {right:38%;width:35px}
+
+}
+@keyframes drift-cow { to {transform:translate(-5%,5%) rotate(-7deg)} }
+:is(.offscreen,.is-paused) :is(.orbit-cow img,.sky-doodles > *,.star-orb) {animation-play-state:paused}
+#cosmosStage .stage-corner-right {
+  position:absolute;inset:auto 2.6% 2% auto;display:flex;align-items:center;gap:12px;margin:0;
+}
+#cosmosStage .stage-corner-right button,#cosmosStage #motionToggle.motion-pill {
+  width:auto;height:auto;white-space:nowrap;
+  background:none;backdrop-filter:none;border:0;box-shadow:none;color:var(--orbit-ink);
+  font:inherit;font-size:15px;font-weight:750;padding:6px;cursor:pointer;min-height:38px;
+}
+#cosmosStage .stage-corner-right button:hover {text-decoration:underline}
+#cosmosStage .stage-corner-right #motionLabel {display:inline}
+/* Let clicks in empty space reach the pilot, while planets stay on top. */
+#orreryWrap {pointer-events:none;position:absolute;inset:1% 3% 4% 16%;width:auto;height:auto;min-height:0;aspect-ratio:auto;margin:0;translate:none}
+#orreryWrap .orrery-svg {translate:0 0}
+#orreryWrap .orbit-track {stroke:var(--orbit-blue);stroke-width:1.6;stroke-opacity:.9;vector-effect:non-scaling-stroke}
+#orreryWrap .orbit-track[data-tier="1"] {stroke-dasharray:4 8;stroke-opacity:.4}
+#orreryWrap .orbit-track.is-hot {stroke-opacity:1;stroke-width:2}
+#orreryWrap .star-node {
+  pointer-events:auto;background:none;border:none;cursor:pointer;gap:0;padding:0;color:inherit;font:inherit;touch-action:manipulation;
+}
+#orreryWrap .star-orb::after,
+#orreryWrap .star-node:not(.is-core) .planet-belt,#orreryWrap .planet-belt::before {display:none}
+#orreryWrap .star-orb {
+  --size:clamp(62px,7vw,124px);
+  width:var(--size);height:var(--size);padding:0;border:4px solid var(--orbit-paper);background:var(--orbit-paper);
+  box-shadow:none;transition:transform .18s ease;transform:scale(1);
+}
+#orreryWrap .is-core .star-orb {--size:clamp(88px,10.6vw,188px);outline:3px solid var(--orbit-accent)}
+#orreryWrap .is-core .planet-belt {
+  opacity:1;inset:34% -27% 24%;border:clamp(3px,.36vw,6px) solid var(--orbit-blue);
+  transform:rotate(-15deg);box-shadow:0 0 0 2px var(--orbit-paper),inset 0 0 0 2px var(--orbit-paper);
+}
+#orreryWrap .star-node .star-orb img {filter:none}
+#orreryWrap .star-label {
+  position:absolute;top:calc(100% + 6px);margin:0;line-height:1.25;font-weight:850;
+  background:transparent;padding:0;border:none;color:var(--orbit-ink);box-shadow:none;
+  text-shadow:0 0 4px var(--orbit-label),0 0 6px var(--orbit-label);font-size:clamp(14px,1.35vw,24px);
+}
+#orreryWrap .is-core .star-label {font-size:clamp(17px,1.7vw,30px)}
+#orreryWrap .star-node:not(.is-live) .dot {display:none}
+#orreryWrap .is-live .dot {background:var(--orbit-accent);box-shadow:none;width:10px;height:10px;animation:none}
+#orreryWrap .star-live-ring {--live-ring-col:var(--orbit-accent)}
+#orreryWrap .star-node:is(:focus-visible,:hover,.is-active) .star-orb {
+  outline:4px solid var(--orbit-accent);outline-offset:2px;transform:scale(1.06)
+}
+/* Live signal stays visible when motion is paused. */
+#orreryWrap .is-live .star-orb {
+  border-color:#ff7014;outline:3px solid white;outline-offset:0;
+}
+#orreryWrap :is(.is-core,.is-active,.is-live) .star-orb::after {
+  display:block;content:"";position:absolute;inset:-8% -14% auto auto;z-index:4;
+  width:29%;aspect-ratio:1;border-radius:0;box-shadow:none;
+  background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath stroke='%23ff7014' fill='none' stroke-width='5' stroke-linecap='round' d='M6 20 12 5M17 24 31 10M23 34 36 29'/%3E%3C/svg%3E");
+}
+#orreryWrap .star-node.is-live .star-orb::after {
+  width:39%;inset:-12% -15% auto auto;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath fill='white' stroke='white' stroke-width='10' stroke-linecap='round' d='M7 9Q37 11 35 37L7 37Z'/%3E%3Cpath d='M7 7Q37 8 37 37M7 17Q27 18 27 37' stroke='%23ee5607' stroke-width='5.5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='10' cy='34' r='7' fill='%23ee5607'/%3E%3C/svg%3E");
+}
+#orbitNames button.is-live {position:relative}
+#orbitNames button.is-live::after {
+  content:"";position:absolute;top:10%;right:-6px;width:7px;height:7px;background:var(--orbit-accent);border-radius:50%;
+}
+@keyframes signal-hop {0%,10%,22%,100% {translate:0 0} 5% {translate:0 -5%} 16% {translate:0 -2%}}
+@media(prefers-reduced-motion:no-preference) {
+  #cosmosStage:not(.offscreen,.is-paused,.has-selection) .is-live:not(:hover) .star-orb {animation:signal-hop 4.2s ease-out infinite}
+}
+#orreryWrap .star-node:focus-visible .star-label {text-decoration:underline}
+.orbit-link {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;color:var(--orbit-accent)}
+#starPopover {
+  position:absolute;top:44%;left:var(--orbit-pad);width:16%;z-index:10;transform:none;
+  border:0;border-radius:0;padding:0;box-shadow:none;background:none;backdrop-filter:none;color:var(--orbit-ink);
+}
+#starPopover[hidden] {display:none}
+.orbit-selected {display:flex;align-items:center;gap:10px;line-height:1.2;font-size:clamp(23px,2.5vw,46px)}
+.orbit-selected button {width:34px;height:34px;background:none;border:0;color:inherit;cursor:pointer}
+.orbit-selected svg {width:20px;height:20px}
+.orbit-selected strong {overflow-wrap:anywhere}
+#cosmosStage.has-selection #starPopover::before {content:"";display:block;width:42px;border-top:4px solid var(--orbit-blue);margin-bottom:12px}
+#cosmosStage.has-selection #starPopover {top:42%}
+.orbit-status.is-live {color:#ac3b04}
+.night .orbit-status.is-live {color:var(--orbit-blue)}
+#starPopover .crew-line {margin:-7px 0 12px;line-height:1.4;font-size:clamp(12px,1vw,16px);font-weight:650}
+.orbit-status {font-weight:750;margin:6px 0 14px;font-size:clamp(15px,1.35vw,24px)}
+.orbit-action {
+  display:inline-flex;justify-content:center;align-items:center;gap:.35em;
+  padding:.6em .9em;background:var(--orbit-blue);color:var(--orbit-paper);font-weight:800;
+  font-size:clamp(16px,1.55vw,24px);border-radius:5px;white-space:nowrap;
+}
+.orbit-action:hover {filter:brightness(1.14)}
+.orbit-action svg,.orbit-home svg {width:1em;height:1em}
+.orbit-home {display:flex;align-items:center;gap:6px;font-size:clamp(15px,1.25vw,20px);font-weight:800;margin-top:10px}
+.orbit-more {display:flex;gap:18px;margin-top:10px;font-size:14px;font-weight:650}
+@media(min-width:861px) {
+  #starPopover .orbit-more {margin-top:6px;width:fit-content;text-shadow:0 0 4px var(--orbit-label),0 0 5px var(--orbit-label)}
+  #starPopover .orbit-selected {font-size:clamp(17px,2.23vw,42px);gap:4px}
+  #starPopover .orbit-selected strong {font-size:min(1em,calc(3vw - 9px))}
+  #starPopover .orbit-selected button {flex:none;width:clamp(27px,3vw,34px);padding:0}
+}
+.orbit-more a:hover,.orbit-home:hover {text-decoration:underline}
+.orbit-index,.orbit-recent,#orbitTools {
+  display:flex;align-items:center;padding-inline:var(--orbit-pad);gap:2vw;
+  background:var(--orbit-paper);color:var(--orbit-ink);
+}
+.orbit-index {min-height:76px;border-block:1px solid var(--orbit-edge)}
+.orbit-index strong,.orbit-heading h2 {font-size:clamp(22px,2vw,34px);font-weight:900}
+#orbitNames {display:flex;justify-content:space-between;gap:8px;flex:1;min-width:0}
+#orbitNames button,#recentAll {
+  font:inherit;font-weight:750;font-size:clamp(14px,1.2vw,21px);white-space:nowrap;
+  color:inherit;cursor:pointer;background:none;padding:10px 0;border:0;border-bottom:3px solid transparent;
+}
+#orbitNames button:is(:hover,[aria-expanded=true]),#recentAll:hover {border-bottom-color:var(--orbit-accent)}
+.orbit-index .orbit-action {font-size:clamp(15px,1.2vw,21px)}
+.orbit-recent {display:block;padding-block:16px}
+.orbit-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+#recentClips {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4vw}
+#recentClips span {display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;border-radius:5px;background:var(--orbit-label)}
+#recentClips span>* {grid-area:1/1}
+#recentClips img {display:block;width:100%;height:100%;min-height:0;object-fit:cover;transition:transform .3s}
+#recentClips a:hover img {transform:scale(1.035)}
+#recentClips svg {width:54px;height:54px;color:white;filter:drop-shadow(0 2px 6px #0007)}
+#recentClips strong {display:block;margin-top:9px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px}
+#orbitTools {justify-content:space-between;padding-block:16px;position:relative;z-index:14}
+#orbitTools .pulse-dock {position:relative;overflow:visible}
+#orbitTools .stage-wishtree-cta {flex:none}
+#mainStart {background:var(--orbit-paper)}
+@media (max-width:1100px) {
+  #topBar .hp-link[data-hp=builders],#topBar .hp-link[data-hp=wall] {display:none}
+  .orbit-index {gap:12px}
+  #orbitNames {overflow-x:auto;gap:16px}
+}
+@media (max-width:860px) {
+  #topBar .tb-logo {width:30px;height:30px}
+  #topBar .tb-brand {font-size:19px}
+  #topBar :is(#nnmLoginBtn,.nnm-trigger) {font-size:13px}
+  #cosmosStage {--hero:clamp(620px,76svh,800px)}
+  #cosmosStage .stage-corner-left {top:12px;left:4%;width:65%;max-width:none}
+  .orbit-title {width:min(35vw,185px)}
+  .orbit-cow {width:min(25vw,148px);right:4%;top:8px}
+  #cosmosStage .stage-chips-row {margin-top:0;gap:4px}
+  #cosmosStage .stage-live-chip {font-size:16px}
+  #cosmosStage .stage-corner-right {bottom:0;right:3%;gap:6px}
+  #cosmosStage .stage-corner-right button,#cosmosStage #motionToggle.motion-pill {font-size:13px;min-height:40px}
+  html:not(.night) #cosmosStage .cosmos-bg-img {background-color:#c2e7ff;background-size:100% auto;background-position:center bottom}
+  #cosmosStage .stage-chips-row {width:92vw}
+  #cosmosStage .stage-chips-row :is(.stage-festival-chip,.stage-splash-replay) {font-size:11px;padding:2px 5px;min-height:22px}
+  #cosmosStage .stage-corner-left .stage-live-chip {flex-basis:100%}
+  #cosmosStage.has-selection .stage-chips-row .stage-live-chip {flex-basis:auto}
+  #orreryWrap {inset:clamp(145px,calc(21vw + 67px),187px) 1.5% 44px}
+  #orreryWrap .orrery-svg {translate:0 -10px}
+  #orreryWrap .star-node .star-orb {--size:46px;border-width:2px}
+  #orreryWrap .is-core .star-orb {--size:58px;outline-width:2px}
+  #orreryWrap .is-core .planet-belt {border-width:2px;inset:30% -19%;box-shadow:0 0 0 1px var(--orbit-paper)}
+  #orreryWrap .star-node .star-label {font-size:12px;top:calc(100% + 3px)}
+  #orreryWrap .orbit-track {stroke-width:1.05}
+  #cosmosStage.has-selection {z-index:15}
+  #cosmosStage #starPopover {
+    position:fixed;inset:auto 0 0;width:100%;padding:14px 5vw max(16px,env(safe-area-inset-bottom));
+    background:var(--orbit-paper);box-shadow:0 -8px 26px #06275b24;border-radius:16px 16px 0 0;
+    max-height:60dvh;overflow:auto;
+  }
+  #cosmosStage.has-selection #starPopover {top:auto}
+  #starPopover .crew-line {margin:3px 0 7px;display:block}
+  #orreryWrap .star-node.is-live .star-orb {outline-width:2px}
+  #cosmosStage.has-selection #starPopover::before {display:none}
+  .orbit-selected {justify-content:space-between;font-size:22px}
+  .orbit-status {margin:0 0 10px}
+  .orbit-home,.orbit-more {display:inline-flex;margin:0 0 0 4vw;vertical-align:middle;min-height:42px;align-items:center}
+  .orbit-more {gap:12px}
+  #starPopover .orbit-home,#starPopover .orbit-more {vertical-align:middle}
+  #starPopover .orbit-action {vertical-align:middle}
+  #orbitTools #feedHistory {max-width:100%}
+  .orbit-index {display:grid;grid-template-columns:1fr auto;gap:0;padding-block:10px}
+  .orbit-index strong,.orbit-heading h2 {font-size:20px}
+  .orbit-index .orbit-action {font-size:14px}
+  #orbitNames {grid-row:2;grid-column:1/-1;gap:15px}
+  #recentClips {display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x mandatory}
+  #recentClips a {flex:none;width:78vw;scroll-snap-align:start}
+  #orbitTools {flex-wrap:wrap;gap:10px}
+  #orbitTools .pulse-dock {flex:1 0 100%;width:100%}
+  #cosmosStage:fullscreen {overflow:auto}
+  #cosmosStage:fullscreen #orreryWrap {min-height:390px}
+  #cosmosStage:fullscreen .stage-corner-right {position:fixed}
+  #cosmosStage:fullscreen.has-selection #orreryWrap {bottom:148px;top:100px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .orbit-cow img,.sky-doodles > * {animation:none}
+  .sky-peek,.sky-comet,.sky-ship {display:none}
+  #recentClips img,#orreryWrap .star-orb {transition:none}
 }
 
 /* ---------- 2027 元旦开屏纪念寄语与重播入口 ---------- */
@@ -2776,4 +3121,197 @@ html:not(.night) .stage-splash-replay:focus-visible {
     transform: none;
     animation: none;
   }
+}
+
+/* Shared ink and lettering for the map and the chapters below. */
+#topBar :is(.tb-brand,.hp-link,.hp-center-btn,#nnmLoginBtn),
+#cosmosStage :is(.star-label,.stage-live-chip,.orbit-selected strong,.orbit-status),
+.orbit-index strong,#orbitNames button,.orbit-action,.orbit-heading h2,#recentAll,
+#mainStart :is(.h1,.pb-eyebrow,.pb-big,.pb-v,.ring-name,.poster-name,.bento-kicker > :first-child,.wqf-title) {
+  font-family:var(--orbit-font);font-weight:900;letter-spacing:.01em;
+}
+
+/* Fields of paper, printed with the same ink as the map. */
+#mainStart {
+  --page:#fffaf0; --sheet:#fff; --rule:#c1d3ea; --tape:#ffbd64cc; --wash:#eaf6ff;
+  --home-action:var(--orbit-blue);--home-hover:#092f9d;--home-soft:var(--wash);--home-line:var(--rule);
+  --ink:var(--orbit-ink);--home-corner:12px;
+}
+.night #mainStart {
+  --page:#262638;--sheet:#172538;--rule:#49546c;--tape:#ce7837dd;--wash:#1e314b;
+  --home-action:#b7490c;--home-hover:#a23b04;
+}
+#mainStart::before {display:none}
+#mainStart .sec {margin-bottom:clamp(44px,5vw,86px)}
+#mainStart .sec .head-row {align-items:center;border-bottom:2px solid var(--orbit-ink);padding-bottom:14px;margin-bottom:22px}
+#mainStart .h1,#supportWall h3 {
+  display:flex;align-items:center;gap:.35em;color:var(--orbit-ink);font-size:clamp(26px,2.5vw,42px);
+  line-height:1.2;margin:0;letter-spacing:.015em;font-weight:900;
+}
+#mainStart :is(.h1,#supportWall h3)::before {width:1.65em;transform:rotate(-7deg)}
+#mainStart .head-row .eyebrow {margin:.1em 0 0 clamp(50px,5vw,84px);font-weight:600}
+#mainStart .chapter-no {color:var(--orbit-ink)}
+#mainStart .sec :is(.head-acts,.pb-links,.wall-quick-form,.claim-bento) .btn,
+#builderExpand {border-radius:7px;font-weight:800}
+#mainStart .sec :is(.head-acts,.pb-links,.wall-quick-form,.claim-bento) .btn-cta {
+  background:var(--orbit-blue);color:var(--orbit-paper);box-shadow:none;
+}
+#mainStart .sec :is(.head-acts,.pb-links,.wall-quick-form,.claim-bento) .btn-cta:hover {filter:brightness(1.13)}
+#mainStart .sec .bento-kicker > :first-child {color:var(--orbit-ink);font-size:20px;letter-spacing:0}
+#mainStart .sec .bento {background:var(--sheet);border:1px solid var(--rule);box-shadow:none}
+#mainStart .sec .bento::before {display:none}
+
+/* Daily front page */
+#hub {
+  --sprite:0 50%;background:var(--page);padding:clamp(14px,2vw,32px);color:var(--orbit-ink);
+  border:1px solid var(--orbit-ink);box-shadow:4px 4px var(--page),5px 5px var(--orbit-ink);
+}
+.daily-mast {
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;
+  border-block:2px solid currentColor;border-bottom:5px double currentColor;padding:9px 0 11px;
+  font:900 clamp(14px,1.2vw,20px) var(--orbit-font);letter-spacing:.1em;
+}
+.daily-mast span {grid-area:1/1}
+.daily-mast time {text-align:right;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+#hub .h1 {font-size:clamp(32px,3.3vw,54px);letter-spacing:.06em}
+#mainStart #hub .pulse-band {
+  background:none;box-shadow:none;border:0;padding:24px 0 0;border-radius:0;
+  grid-template-columns:minmax(0,1.1fr) minmax(0,1.8fr) minmax(235px,1fr);
+}
+#hub .pulse-band::before,#hub .pulse-band::after {display:none}
+#hub .pb-big {font-size:clamp(23px,2.1vw,35px);overflow-wrap:anywhere}
+#hub .duel-quote-pill {
+  white-space:normal;font-size:14px;padding:0 0 1px;line-height:1.5;border:0;
+  color:var(--orbit-ink);background:none;border-radius:0;box-shadow:inset 0 -6px 0 var(--tape);
+}
+#hub .pb-cells {grid-template-columns:repeat(6,1fr);gap:16px 0;border-color:var(--rule)}
+#hub .pb-cell {grid-column:span 2;text-align:center;padding:0 6px;border-color:var(--rule)}
+#hub .pb-cell:nth-child(n+4) {grid-column:span 3}
+#hub .pb-cell:nth-child(4) {border-left:none}
+#hub .pb-v {font-size:clamp(16px,1.3vw,23px);white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+#hub .pb-v-sm {font-size:15px}
+#hub :is(.pb-vsub,.pb-sub,.pb-k,.pb-eyebrow) {color:var(--ink-2)}
+#hub .pb-links .btn {padding-inline:10px}
+#hub .pb-mini-links a {color:var(--orbit-ink)}
+
+/* Crew files */
+#worlds {--sprite:50% 50%}
+#mainStart #worldsShowcase:has(.ring-stage) {
+  background:radial-gradient(circle at 1px 1px,var(--rule) 1px,transparent 1.4px) 0 0/18px 18px,var(--wash);
+  box-shadow:none;border:1px solid var(--rule);border-radius:8px;
+}
+#worlds .ring-hud {color:var(--orbit-ink);background:var(--sheet);border-bottom:1px solid var(--rule);padding:12px 18px}
+#worlds .ring-cap,#worlds .ring-num,#worlds .ring-of {color:inherit}
+#worlds .ring-glass,#worlds .poster-card {border:4px solid white;border-radius:10px;box-shadow:0 4px 0 #102c7050}
+#worlds .ring-reflection {opacity:.18}
+#worlds .ring-meta {bottom:0;left:0;right:0;padding:10px;background:white;color:#102f79;text-shadow:none}
+#worlds .ring-name,#worlds .ring-tag {color:inherit;text-shadow:none}
+#worlds .ring-tag {font-size:11px;opacity:1}
+#worlds .ring-no {z-index:6;bottom:10px;right:8px;font-size:10px;color:#1547ac;letter-spacing:0}
+#worlds .ring-hint {color:var(--ink-2);font-weight:650}
+#worlds .ring-card.is-hover .ring-meta {transform:none}
+#worlds .ring-stage::before {border:2px solid var(--rule);background:none;box-shadow:none}
+#worlds .ring-edge {border-radius:7px}
+
+/* Souvenir print */
+#family {--sprite:100% 50%}
+#mainStart #family .scroll-stage {
+  background:repeating-linear-gradient(transparent 0 29px,var(--rule) 29px 30px),var(--page);
+  color:var(--orbit-ink);border:1px solid var(--rule);border-radius:6px;box-shadow:none;padding-top:38px;
+}
+#family .scroll-photo {
+  border:0;border-radius:2px;background:#fff;box-shadow:1px 5px 14px #192f5e38;padding:11px;
+}
+#family .scroll-photo > img {border-radius:0}
+#family .scroll-photo::before,#cinema .wall-feed .star-note::before {
+  content:"";display:block;position:absolute;inset:-11px auto auto 32%;width:36%;height:24px;
+  z-index:2;background:var(--tape);transform:rotate(-5deg);border:0;border-radius:0;box-shadow:none;pointer-events:none;
+}
+.album-signature,#family .sm-name {
+  display:block;font:700 16px/1.4 "STKaiti","KaiTi","Kaiti SC",cursive;
+  background:none;color:inherit;border:none;box-shadow:none;padding:1px 4px;
+}
+.album-signature {color:#14367f;font-size:20px;transform:rotate(-3deg);margin:10px 0 4px}
+#family .album-lines {display:none}
+#family .scroll-member {rotate:-5deg;background:white;padding:6px;color:#142f78;box-shadow:0 3px 8px #18366d30}
+#family .scroll-member:nth-child(even) {rotate:5deg}
+#family .sm-avatar,#family .sm-avatar img {border-radius:1px;border:0;box-shadow:none;padding:0}
+#family .sm-name {line-height:1.25;font-size:14px}
+#family .scroll-stamp {border-style:dashed;border-width:2px}
+
+/* Cinema and fan letters */
+#cinema {--sprite:0 100%}
+#mainStart #cinema .cinema-bento {
+  border:2px solid var(--orbit-ink);border-radius:12px;position:relative;
+  padding-block:30px;background:var(--sheet);
+}
+#mainStart #cinema .cinema-bento::before,#mainStart #cinema .cinema-bento::after {
+  content:"";display:block;position:absolute;inset:0 0 auto;height:14px;opacity:1;pointer-events:none;
+  background:repeating-linear-gradient(90deg,var(--orbit-ink) 0 8px,transparent 8px 18px) var(--page);
+  border-block:3px solid var(--orbit-ink);
+}
+#mainStart #cinema .cinema-bento::after {top:auto;bottom:0}
+#cinemaStage .screen .bc-thumb {border-radius:5px;box-shadow:0 0 0 4px #10204b}
+#cinema .cinema-gal-head {border-top:2px dashed var(--rule);padding-top:14px}
+#mainStart #supportWall {
+  --sprite:50% 100%;background:var(--page);border:1px solid var(--rule);border-radius:8px;
+  scroll-margin-top:0;
+}
+#mainStart #supportWall::after {display:none}
+#mainStart #supportWall h3 {font-size:clamp(21px,1.8vw,28px);font-family:var(--orbit-font)}
+#supportWall .wall-feed {padding:12px 5px 7px;gap:19px}
+#mainStart #supportWall .wall-feed .star-note {
+  background:color-mix(in srgb,var(--wn-col) 12%,var(--sheet));border-radius:2px;
+  border:none;box-shadow:0 3px 5px #13254c16;padding:17px 12px 11px;transform:rotate(var(--wn-rot));
+}
+#mainStart #supportWall .wall-feed .star-note::before {
+  top:-6px;width:24%;height:13px;left:38%;background:color-mix(in srgb,var(--wn-col) 36%,#fff9);
+}
+.night #supportWall :is(.wn-by,.nnc-wall-nick) {color:#dfebff}
+.night #supportWall .wall-note-star em {color:color-mix(in srgb,var(--wn-col) 26%,white)}
+#supportWall .wall-note-txt {font:600 16px/1.55 "STKaiti","KaiTi","Kaiti SC",system-ui,sans-serif;color:var(--orbit-ink)}
+#supportWall .wall-quick-form {background:var(--sheet);border:1px dashed var(--rule);border-radius:6px}
+#supportWall .wqf-title {color:var(--orbit-ink)}
+#mainStart #supportWall .wall-feed .star-note:is(:hover,:focus-within) {transform:rotate(0);outline:2px solid var(--wn-col)}
+
+/* Honour roll */
+#builders {--sprite:100% 100%}
+#mainStart #builders .builders-bento {border:4px double var(--orbit-ink);border-radius:5px;background:var(--page)}
+#mainStart #builders .claim-bento {border-radius:5px;background:var(--wash)}
+#builders .builder-sky:not([hidden]) {border-block:1px solid var(--rule);border-radius:0;background:none;gap:16px 0}
+#builders .builder-sky button {transform:none;translate:none;color:var(--orbit-ink)}
+#builders .builder-sky button::before {display:none}
+#builders .builder-sky button img {border:3px solid var(--sheet);box-shadow:0 0 0 1px var(--rule)}
+#builders .builder-sky button[aria-pressed=true] img {box-shadow:0 0 0 3px var(--orbit-accent)}
+#builders .builder-sky span {background:var(--sheet);color:var(--orbit-ink);text-shadow:none}
+#builders .builder-sky button[aria-pressed=true] span {color:var(--orbit-paper);background:var(--orbit-blue)}
+#builders .architect-card {border:1px solid var(--rule);border-radius:6px;box-shadow:none;background:var(--sheet)}
+#builders .claim-item {border-bottom:1px dashed var(--rule)}
+
+@media(max-width:1100px) {
+  #mainStart #hub .pulse-band {grid-template-columns:1fr 1fr}
+  #hub .pb-cells {grid-template-columns:repeat(5,minmax(0,1fr))}
+  #hub .pb-cells .pb-cell:nth-child(n) {grid-column:auto}
+}
+@media(max-width:900px) {
+  #family .scroll-member {padding:3px;gap:3px}
+  #family .sm-name {font-size:10px;padding:0;overflow-wrap:anywhere}
+  #family .sm-avatar {width:clamp(40px,11vw,65px)}
+  #family .scroll-members {gap:12px 7px;padding:20px 10px 8px}
+}
+@media(max-width:700px) {
+  #mainStart .sec .head-row {align-items:flex-start;gap:14px}
+  #mainStart .head-row .eyebrow {margin-left:0}
+  #mainStart #hub .pulse-band {grid-template-columns:minmax(0,1fr);gap:17px;padding-top:16px}
+  #hub .pb-side {grid-area:auto}
+  #hub .pb-cells {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 0;border-block:1px solid var(--rule);grid-column:1;grid-row:2}
+  #hub .pb-cells .pb-cell:nth-child(5) {grid-column:span 2}
+  #hub .daily-mast {grid-template-columns:1fr auto;font-size:12px}
+  #hub .daily-mast span {display:none}
+  #hub .h1 {font-size:clamp(21px,6.2vw,32px)}
+  #worlds .ring-no {display:none}
+  #worlds .ring-meta {padding:6px}
+  #worlds .ring-hud {padding:8px}
+  #family .scroll-photo {padding:8px}
+  #mainStart #supportWall h3 {font-size:19px}
 }

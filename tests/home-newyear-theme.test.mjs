@@ -732,10 +732,10 @@ test('New Year art-directed sky WebP assets, CSS wiring, and clean cosmos.html b
   );
   assert.ok(
     rules.some((rule) => (
-      /html(?::not\(\s*\.night\s*\)\[data-festival=["']newyear["']\]|\[data-festival=["']newyear["']\]:not\(\s*\.night\s*\))[^,]*\.cosmos-bg-img(?![a-zA-Z0-9_-])/.test(rule.selector)
+      /html(?::not\(\s*\.night\s*\)\[data-festival=["']newyear["']\]|\[data-festival=["']newyear["']\]:not\(\s*\.night\s*\))[^,]*#orbitTools(?![a-zA-Z0-9_-])/.test(rule.selector)
       && rule.body.includes('/assets/newyear-day-ea1409b8.webp')
     )),
-    'home-pro.css must wire /assets/newyear-day-ea1409b8.webp under html:not(.night)[data-festival="newyear"] .cosmos-bg-img',
+    'home-pro.css must wire /assets/newyear-day-ea1409b8.webp under html:not(.night)[data-festival="newyear"] #orbitTools',
   );
   assert.ok(
     rules.some((rule) => /\.stage-festival-chip\.is-opted-out(?![a-zA-Z0-9_-])/.test(rule.selector)),
@@ -946,7 +946,7 @@ test('home-pro.js syncs #scrollStamp label with New Year festival state without 
   assert.equal(vmRun.getIntervalCalls(), 0);
 });
 
-test('cosmos.html inline head script preloads New Year sky WebPs pre-paint on New Year dates or ?festival=newyear and respects opt-out', () => {
+test('cosmos.html inline head script preloads the active orbit sky pre-paint on New Year dates or ?festival=newyear and respects opt-out', () => {
   const html = readRepo('public/cosmos.html');
   const headMatch = html.match(/<head>([\s\S]*?)<\/head>/i);
   assert.ok(headMatch, 'cosmos.html should have a <head>');
@@ -1005,7 +1005,7 @@ test('cosmos.html inline head script preloads New Year sky WebPs pre-paint on Ne
 
   const nyDay = runHead({ nowIso: '2027-01-01T04:00:00Z', localHour: 12 });
   assert.equal(nyDay.rootEl.dataset.festival, 'newyear');
-  assert.deepEqual(nyDay.preloads, ['/assets/newyear-day-ea1409b8.webp']);
+  assert.deepEqual(nyDay.preloads, ['/assets/orbit-day-970d4d55.webp']);
 
   const previewDay = runHead({
     nowIso: '2026-06-15T04:00:00Z',
@@ -1013,7 +1013,7 @@ test('cosmos.html inline head script preloads New Year sky WebPs pre-paint on Ne
     locationSearch: '?festival=newyear',
   });
   assert.equal(previewDay.rootEl.dataset.festival, 'newyear');
-  assert.deepEqual(previewDay.preloads, ['/assets/newyear-day-ea1409b8.webp']);
+  assert.deepEqual(previewDay.preloads, ['/assets/orbit-day-970d4d55.webp']);
 
   const optedOutDay = runHead({
     nowIso: '2027-01-01T04:00:00Z',
@@ -1022,7 +1022,7 @@ test('cosmos.html inline head script preloads New Year sky WebPs pre-paint on Ne
     initialStorage: { 'nn-festival-optout': '1' },
   });
   assert.equal(optedOutDay.rootEl.dataset.festival, undefined);
-  assert.deepEqual(optedOutDay.preloads, ['/assets/cloud-sky-a1de18b3.webp']);
+  assert.deepEqual(optedOutDay.preloads, ['/assets/orbit-day-970d4d55.webp']);
 
   const previewOverOptOut = runHead({
     nowIso: '2027-01-01T04:00:00Z',
@@ -1031,7 +1031,7 @@ test('cosmos.html inline head script preloads New Year sky WebPs pre-paint on Ne
     initialStorage: { 'nn-festival-optout': '1' },
   });
   assert.equal(previewOverOptOut.rootEl.dataset.festival, 'newyear');
-  assert.deepEqual(previewOverOptOut.preloads, ['/assets/newyear-day-ea1409b8.webp']);
+  assert.deepEqual(previewOverOptOut.preloads, ['/assets/orbit-day-970d4d55.webp']);
 });
 
 function findOpeningTagById(html, id) {
@@ -1450,7 +1450,7 @@ test('NNNewYearSplash.resolveSplashPolicy covers New Year, seen, opt-out, ordina
 
   assert.deepEqual(
     { ...resolveSplashPolicy({ festivalId: 'newyear', optedOut: false, seen: false, search: '', hash: '' }) },
-    { shouldAutoOpen: true, showReplay: true, reason: 'auto' },
+    { shouldAutoOpen: false, showReplay: true, reason: 'none' },
   );
   assert.deepEqual(
     { ...resolveSplashPolicy({ festivalId: 'newyear', optedOut: false, seen: true, search: '', hash: '' }) },
@@ -1478,9 +1478,14 @@ test('NNNewYearSplash.resolveSplashPolicy covers New Year, seen, opt-out, ordina
   );
 });
 
-test('home-pro.js 2027 splash auto-opens, runs Canvas 2D fireworks with interactive click/button launch, visibility pause, and bounded caps', () => {
+test('home-pro.js 2027 splash leaves the map visible until requested, runs Canvas 2D fireworks with interactive click/button launch, visibility pause, and bounded caps', () => {
   const firstVisit = bootHomeProSplashVm({ festivalId: 'newyear', innerWidth: 1440, innerHeight: 900 });
   assert.equal(firstVisit.getIntervalCalls(), 0, 'splash controller must keep zero setInterval calls');
+  assert.equal(firstVisit.splash.getState(), 'closed');
+  firstVisit.stepFrame(16.67);
+  assert.equal(firstVisit.getPendingRafCount(), 0);
+  assert.equal(firstVisit.splashPhoto.getAttribute('src'), null);
+  fireClick(firstVisit.replayBtn);
   assert.equal(firstVisit.splash.getState(), 'open');
   assert.equal(firstVisit.getShowModalCalls(), 1);
   assert.equal(firstVisit.getCtaFocusCalls(), 1);
@@ -1554,6 +1559,7 @@ test('home-pro.js 2027 splash auto-opens, runs Canvas 2D fireworks with interact
 
   // Mobile viewport enforces tighter mobile spark cap (<= 110 sparks + small overhead)
   const mobile = bootHomeProSplashVm({ festivalId: 'newyear', innerWidth: 390, innerHeight: 844 });
+  fireClick(mobile.replayBtn);
   for (let i = 0; i < 12; i++) {
     assert.equal(mobile.splash.launchFirework(80 + i * 8, 90, true), true);
   }
@@ -1563,6 +1569,7 @@ test('home-pro.js 2027 splash auto-opens, runs Canvas 2D fireworks with interact
 
   // Reduced motion skips splash Canvas rAF completely
   const reduced = bootHomeProSplashVm({ festivalId: 'newyear', prefersReducedMotion: true });
+  fireClick(reduced.replayBtn);
   assert.equal(reduced.splash.getState(), 'open');
   reduced.stepFrame(16.67);
   assert.equal(reduced.getPendingRafCount(), 0, 'prefers-reduced-motion must not schedule splash Canvas rAF');
@@ -1683,6 +1690,7 @@ test('cosmos.html, photo asset, and home-pro.css satisfy 2027 New Year splash co
 test('2027 splash renders photo-top curling ribbons within caps and fires CTA confetti fan burst before smooth fade-out', async () => {
   // Desktop: verify photo-top streamers spawn above photo, never cover mid-photo, and stay capped <= 10
   const desktop = bootHomeProSplashVm({
+    locationSearch: '?splash=2027',
     festivalId: 'newyear',
     innerWidth: 1440,
     innerHeight: 900,
@@ -1704,6 +1712,7 @@ test('2027 splash renders photo-top curling ribbons within caps and fires CTA co
 
   // Mobile: streamers stay within tighter mobile cap <= 6
   const mobile = bootHomeProSplashVm({
+    locationSearch: '?splash=2027',
     festivalId: 'newyear',
     innerWidth: 390,
     innerHeight: 844,
@@ -1717,6 +1726,7 @@ test('2027 splash renders photo-top curling ribbons within caps and fires CTA co
   let resolveFade;
   const fadePromise = new Promise((r) => { resolveFade = r; });
   const animated = bootHomeProSplashVm({
+    locationSearch: '?splash=2027',
     festivalId: 'newyear',
     innerWidth: 1440,
     innerHeight: 900,
@@ -1781,6 +1791,7 @@ test('2027 splash renders photo-top curling ribbons within caps and fires CTA co
 
   // Minimal VM stub without getAnimations and no-op setTimeout must still burst and close synchronously without hanging
   const stub = bootHomeProSplashVm({
+    locationSearch: '?splash=2027',
     festivalId: 'newyear',
     hasGetAnimations: false,
     deferTimeouts: false,
@@ -1793,6 +1804,7 @@ test('2027 splash renders photo-top curling ribbons within caps and fires CTA co
 
   // Reduced motion skips CTA confetti burst and delay, closing immediately
   const reduced = bootHomeProSplashVm({
+    locationSearch: '?splash=2027',
     festivalId: 'newyear',
     prefersReducedMotion: true,
     deferTimeouts: true,
