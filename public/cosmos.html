@@ -93,6 +93,7 @@
     <nav class="hp-nav" id="hpNav" aria-label="页面导览">
       <span class="hp-nav-pill" id="hpNavPill" aria-hidden="true"></span>
       <a class="hp-link is-on" href="#cosmosStage" data-hp="star">星图</a>
+      <a class="hp-link" href="/wish-tree">祈愿树</a>
       <a class="hp-link" href="#worlds" data-hp="worlds">主播</a>
       <a class="hp-link" href="#cinema" data-hp="cinema">切片</a>
       <a class="hp-link" href="/data">数据中心</a>
@@ -258,6 +259,18 @@
         <span class="pulse-dot" aria-hidden="true"></span>
         <span id="stageLiveSummary">正在获取直播状态…</span>
       </div>
+      <a class="stage-wishtree-cta" href="/wish-tree">
+        <svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#0a2877" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 36C1 36 1 19 12 18Q10 9 20 10C26-2 41 4 40 14C52 12 56 28 46 32Q43 40 31 35Q21 42 14 36Z" fill="#85e3ae"/>
+          <path d="M12 19Q13 14 19 15M24 11Q27 7 31 9" stroke="#fff" stroke-width="3"/>
+          <path d="M20 50Q29 42 24 34L17 26L27 31L30 19L32 31L40 26L33 35Q31 45 37 50Z" fill="#ffac65"/>
+          <path d="M12 30V37M45 27V34"/><path d="M8 36L16 37L15 47L7 46ZM42 33L50 31L52 42L44 44Z" fill="#ff6947"/>
+          <path d="M21 18L26 15L31 18L28 23L23 23Z" fill="#ffed89" stroke-width="1.5"/>
+          <path d="M14 51Q28 48 42 51" stroke-width="3"/>
+        </svg>
+        <span>四时祈愿树</span>
+        <span class="stage-livewall-arrow" aria-hidden="true">↗</span>
+      </a>
       <div class="stage-festival-chip" id="stageFestivalChip" hidden></div>
       <button type="button" class="stage-splash-replay" id="nySplashReplayBtn" hidden>
         <svg class="ni-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2l1.65 5.15L14.8 8l-5.15 1.65L8 14.8l-1.65-5.15L1.2 8l5.15-1.65L8 1.2z"/></svg>
@@ -295,6 +308,17 @@
     <img src="/assets/orbit-cow-814ecf52.webp" width="400" height="320" alt="">
     <span>小牛带路</span>
   </button>
+  <div id="stagePulseDock">
+    <button type="button" class="pulse-dock-tag" id="feedToggle" aria-expanded="false" aria-controls="feedHistory">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4H19Q22 4 22 8V15Q22 18 19 18H11L6 22V18H5Q2 18 2 15V8Q2 4 5 4ZM7 9H17M7 13H13"/></svg>
+      弹幕记录
+    </button>
+    <div hidden id="feedHistory" aria-label="最近动态">
+      <div class="feed-tools"><button type="button" id="highlightToggle" aria-controls="homeHighlights" aria-pressed="false">今日高光</button><a href="/data#/highlights">打开高光雷达 ↗</a></div>
+      <div id="feedList"></div>
+      <div id="homeHighlights" hidden aria-live="polite"></div>
+    </div>
+  </div>
   <div class="stage-corner-right">
     <button type="button" class="motion-pill" id="motionToggle">
       <span id="motionIcon" aria-hidden="true"><svg class="ni-ico motion-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.8" width="3.2" height="10.4" rx="1"/><rect x="9.3" y="2.8" width="3.2" height="10.4" rx="1"/></svg></span>
@@ -328,25 +352,6 @@
   </div>
   <div id="recentClips"></div>
 </section>
-<div id="orbitTools">
-  <div class="pulse-dock" id="stagePulseDock" aria-label="牛牛宇宙实时快讯">
-      <button type="button" class="pulse-dock-tag" id="feedToggle" aria-expanded="false" aria-controls="feedHistory"><span class="pulse-dot"></span><span id="feedLabel">最近动态</span><svg class="ni-ico feed-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
-      <div hidden id="feedHistory" aria-label="最近动态">
-        <div class="feed-tools"><button type="button" id="highlightToggle" aria-controls="homeHighlights" aria-pressed="false">今日高光</button><a href="/data#/highlights">打开高光雷达 ↗</a></div>
-        <div id="feedList"></div>
-        <div id="homeHighlights" hidden aria-live="polite"></div>
-      </div>
-      <div class="pulse-dock-track" id="pulseDockTrack">
-        <span class="pulse-dock-item">正在同步全公会最新弹幕与高能礼物…</span>
-      </div>
-    </div>
-  <a class="stage-livewall-cta stage-wishtree-cta" href="/wish-tree">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20v-7"/><path d="M12 13c-3.5 0-6-2.4-6-5.5C6 4.8 8.7 3 12 3s6 1.8 6 4.5c0 3.1-2.5 5.5-6 5.5z"/><path d="M8 20h8"/></svg>
-          <span>进入四时祈愿树</span>
-          <span class="stage-livewall-arrow" aria-hidden="true">↗</span>
-        </a>
-</div>
-
 <!-- ==================== 主站内容 ==================== -->
 <main class="main-canvas" id="mainStart">
   <div class="wrap">

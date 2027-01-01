@@ -6,7 +6,6 @@
   var SKY_IMAGES = {
     light: '/assets/orbit-day-970d4d55.webp',
     night: '/assets/deep-space-0a1cd4fd.webp',
-    newyearLight: '/assets/newyear-day-ea1409b8.webp',
     newyearNight: '/assets/newyear-night-1a67300c.webp',
   };
 
@@ -76,7 +75,7 @@
       meteorInterval: [2400, 4400],
       meteorMax: 2,
       lead: '你好 {year}，十颗星与你一起跨入新一年。',
-      wishCta: '挂一枚新年心愿牌',
+      wishCta: '新年祈愿树',
       wallPlaceholder: '写下新年想对主播说的话…',
     },
     spring: {
@@ -1798,12 +1797,10 @@
     if (ring.mode !== 'idle') { ring.mode = 'idle'; ring.omega = 0; }
   }
 
-  /* ---------- 实时脉搏气泡（星体旁） + 底部高能快讯轨 ---------- */
-  var pulseItems = [];
+  /* ---------- 星球弹幕气泡与按需展开的历史记录 ---------- */
   var pulseChats = [];
   var bubbleIdx = 0;
   var displayedChats = new Set();
-  var pulseTimer = null;
   var bubbleTimer = null;
   var activeBubbles = [];
   var MAX_CONCURRENT_BUBBLES = 4;
@@ -1811,10 +1808,9 @@
 
   var feedButton = document.getElementById('feedToggle');
   var feedHistory = document.getElementById('feedHistory');
-  var feedLabel = document.getElementById('feedLabel');
   var dock = document.getElementById('stagePulseDock');
-  var previousLive = new Map(), shown = new Set(), feedQueue = [];
-  var currentEvent, liveNow = false, historySignature;
+  var previousLive = new Map();
+  var liveNow = false, historySignature;
   var feedList = document.getElementById('feedList');
   var highlightList = document.getElementById('homeHighlights');
   var highlightBtn = document.getElementById('highlightToggle');
@@ -1823,7 +1819,7 @@
     feedList.hidden = open;
     highlightList.hidden = !open;
     highlightBtn.setAttribute('aria-pressed', String(open));
-    highlightBtn.textContent = open ? '返回快讯' : '今日高光';
+    highlightBtn.textContent = open ? '返回记录' : '今日高光';
   }
   if (highlightBtn) highlightBtn.onclick = async function () {
     var open = highlightList.hidden;
@@ -1884,10 +1880,10 @@
   function updatePulseFeed(pulse, home) {
     if (!feedButton) return;
     var events = new Map();
-    function add(kind, d, priority, href) {
+    function add(kind, d, href) {
       if (!Number.isFinite(d.ts) || d.ts <= 0) return;
       var key = JSON.stringify([kind,d.ts,d.room_id,d.nick,d.item_name,d.count,d.content]);
-      events.set(key, {key:key,kind:kind,d:d,priority:priority,href:href});
+      events.set(key, {key:key,kind:kind,d:d,href:href});
     }
     liveNow = false;
     starsData.forEach(function (star) {
@@ -1897,73 +1893,33 @@
       liveNow = liveNow || on;
       if (previousLive.has(star.slug) && previousLive.get(star.slug) !== on && fresh(home.generated_at)) {
         add('status', {room_id:star.room_id,star_name:star.name,ts:home.generated_at,
-          content:on ? '检测到开播' : '检测到下播'}, 3);
+          content:on ? '检测到开播' : '检测到下播'});
       }
       previousLive.set(star.slug,on);
     });
     var notice = home.site_notice;
     if (notice && notice.enabled && fresh(notice.updated_at)) {
-      add('notice',{ts:notice.updated_at,star_name:'全站公告',content:notice.text},4,'#cosmosStage');
+      add('notice',{ts:notice.updated_at,star_name:'全站公告',content:notice.text},'#cosmosStage');
     }
     ((home.highlights && home.highlights.clips) || []).slice(0,3).forEach(function (clip) {
-      if (fresh(clip.created_at)) add('clip',{ts:clip.created_at,star_name:'新切片',content:clip.title},2,'#cinema');
+      if (fresh(clip.created_at)) add('clip',{ts:clip.created_at,star_name:'新切片',content:clip.title},'#cinema');
     });
-    ((pulse && pulse.gifts) || []).slice(0,32).forEach(function (d) { add('gift',d,2); });
-    ((pulse && pulse.chats) || []).slice(0,48).forEach(function (d) { add('chat',d,1); });
-    pulseItems = Array.from(events.values()).sort(function (a,b) { return b.d.ts-a.d.ts; });
+    ((pulse && pulse.gifts) || []).slice(0,32).forEach(function (d) { add('gift',d); });
+    ((pulse && pulse.chats) || []).slice(0,48).forEach(function (d) { add('chat',d); });
+    var pulseItems = Array.from(events.values()).sort(function (a,b) { return b.d.ts-a.d.ts; });
     displayedChats.forEach(function (key) { if (!events.has(key)) displayedChats.delete(key); });
     pulseChats = pulseItems.filter(function (e) {
       return e.kind === 'chat' && fresh(e.d.ts) && !displayedChats.has(e.key);
     });
     bubbleIdx = 0;
-    feedQueue = pulseItems.filter(function (e) { return fresh(e.d.ts) && !shown.has(e.key); })
-      .sort(function (a,b) { return b.priority-a.priority; }).slice(0,12);
     var historyHtml = pulseItems.slice(0,12).map(eventLine).join('') || '暂无消息';
     if (historySignature !== historyHtml) {
       feedList.innerHTML = historyHtml;
       historySignature = historyHtml;
     }
-    if (feedQueue.length || !currentEvent || !events.has(currentEvent.key) || !fresh(currentEvent.d.ts) || !liveNow) renderNextPulseItem();
-    if (!pulseTimer) pulseTimer = setInterval(function () {
-      if (!document.hidden && dockVisible && feedHistory.hidden && !dock.contains(document.activeElement)) renderNextPulseItem();
-    },4200);
     if (!bubbleTimer) bubbleTimer = setInterval(function () {
       if (liveNow && !document.hidden && feedHistory.hidden) spawnLiveBubble();
     },1350);
-  }
-
-  function renderNextPulseItem() {
-    var track = document.getElementById('pulseDockTrack');
-    var next;
-    while (feedQueue.length && !next) {
-      var candidate = feedQueue.shift();
-      if (fresh(candidate.d.ts) && (liveNow || candidate.priority >= 3)) next = candidate;
-    }
-    var firstDisplay = !!next;
-    if (next) {
-      shown.add(next.key);
-      if (shown.size > 128) shown.delete(shown.values().next().value);
-    } else next = pulseItems[0];
-    var recent = next && fresh(next.d.ts) && liveNow;
-    var label = !liveNow ? '休眠中' : recent ? '此刻现场' : '最近动态';
-    var line = next ? eventLine(next) : '<span>暂无新消息</span>';
-    if (feedLabel.textContent === label && track._lastLine === line) return;
-    track._lastLine = line;
-    currentEvent = next;
-    feedLabel.textContent = label;
-    dock.dataset.kind = recent ? next.kind : 'rest';
-    track.innerHTML = line;
-    if (recent && next.kind === 'gift' && !motionPaused && stageVisible && !document.hidden && firstDisplay) {
-      var target = nodeEls.find(function (n) { return n.star.slug === next.d.star_slug; });
-      if (!target || !dock.animate) return;
-      var from = dock.getBoundingClientRect(), to = target.el.getBoundingClientRect();
-      var spark = document.createElement('i');
-      spark.className = 'feed-spark';
-      dock.appendChild(spark);
-      spark.animate([{opacity:0},{opacity:1,offset:0.2},{opacity:0,transform:'translate(' +
-        (to.left+to.width/2-from.left-32) + 'px,' + (to.top-from.top) + 'px) scale(2)'}],
-        {duration:850,easing:'ease-out'}).onfinish = function () { spark.remove(); };
-    }
   }
 
   // Include the badge and label in the clearance without reading layout on each frame.
@@ -3051,7 +3007,7 @@
 
   // Cap background draws independently from pointer input and card physics.
   var lastSkyDraw = 0;
-  var stageVisible = true, dockVisible = true;
+  var stageVisible = true;
   var rafId = 0;
   function canRunLoop() {
     return !document.hidden && stageVisible && !motionPaused;
@@ -3077,10 +3033,6 @@
     try {
       var stageIo = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-          if (entry.target === dock) {
-            dockVisible = entry.isIntersecting;
-            return;
-          }
           stageVisible = entry.isIntersecting;
           stage.classList.toggle('offscreen', !stageVisible);
           if (!stageVisible && isMobView() && chosenStar) hidePopoverNow();
@@ -3088,7 +3040,6 @@
         });
       }, { threshold: 0.02 });
       stageIo.observe(stage);
-      if (dock) stageIo.observe(dock);
     } catch (e) {}
   }
   document.addEventListener('visibilitychange', ensureLoop);

@@ -1198,28 +1198,22 @@ a.arch-planet:hover { transform: translateY(-2px); box-shadow: 0 7px 14px -7px c
 
 /* Activity and recent history */
 #stagePulseDock {
-  position:relative; overflow:visible; max-width:640px; min-height:46px;
-  background:#0d1b36ed; border-color:#badaff45; box-shadow:0 10px 28px #01081c3d;
-  transition:max-width .36s var(--space-ease), border-radius .35s, background .3s;
+  position:absolute;left:var(--orbit-pad);bottom:2%;z-index:11;color:var(--orbit-ink);
 }
-#stagePulseDock[data-kind=gift] { background:#37233eee; max-width:680px; border-color:#ffd59185; }
-#stagePulseDock[data-kind=status], #stagePulseDock[data-kind=notice] { background:#123649f5; max-width:720px; }
-#feedToggle { color:white; border:none; min-height:30px; cursor:pointer; }
-#feedToggle[aria-expanded=true] { background:#d5e6ff; color:#132546; }
-#stagePulseDock:has([aria-expanded=true]) { border-radius:12px 12px 22px 22px; }
+#feedToggle {
+  color:inherit;min-height:38px;cursor:pointer;border:0;background:var(--orbit-paper);
+  font:900 15px var(--orbit-font);
+}
+#feedToggle:is(:hover,[aria-expanded=true]) {background:var(--orbit-ink);color:var(--orbit-paper)}
 #feedHistory {
-  position:absolute; bottom:calc(100% + 6px); inset-inline:0; max-height:min(44svh,350px);
+  position:absolute; bottom:calc(100% + 6px); left:0; width:min(540px,90vw); max-height:min(44svh,350px);
   overflow:auto; overscroll-behavior:contain; padding:10px 14px; border-radius:18px;
-  background:#101e36fa; border:1px solid #badaff45; box-shadow:0 16px 45px #03081855;
+  color:#fff;background:#101e36fa; border:1px solid #badaff45; box-shadow:0 16px 45px #03081855;
 }
 #feedHistory .pulse-dock-item { display:flex; padding:10px 0; font-size:13px; border-bottom:1px solid #badaff22; overflow-wrap:anywhere; }
 #feedHistory .pulse-dock-item:hover { background:#ffffff0e; }
 .pulse-dock-item time { opacity:.78; font-size:11px; font-variant-numeric:tabular-nums; flex:none; }
-#pulseDockTrack .pulse-dock-item > span:last-child { overflow:hidden; text-overflow:ellipsis; }
-.feed-spark { position:absolute; left:32px; top:0; width:6px; height:6px; border-radius:50%; background:#fff6d4; box-shadow:0 0 14px 5px #ffc568; pointer-events:none; }
 @media(max-width:680px) {
-  #pulseDockTrack time, #pulseDockTrack .pd-room { display:none; }
-  #feedHistory { width:calc(100vw - 24px); }
   #feedHistory .pulse-dock-item { flex-wrap:wrap; }
   #feedHistory .pulse-dock-item > span:last-child { width:100%; }
 }
@@ -1234,7 +1228,7 @@ a.arch-planet:hover { transform: translateY(-2px); box-shadow: 0 7px 14px -7px c
 }
 .space-paused .pulse-dock-item, .space-paused .hp-eq i, .space-paused .pulse-dot { animation:none; }
 @media(prefers-reduced-motion:reduce) {
-  .theme-cycle svg, #stagePulseDock { transition:none; }
+  .theme-cycle svg { transition:none; }
   .pulse-dock-item,.hp-eq i,.pulse-dot { animation:none; }
 }
 
@@ -1467,11 +1461,11 @@ html:not(.night) .cosmos-scrim {
     linear-gradient(transparent 80%,#e6f2ff66);
 }
 html:not(.night) .cosmos-stage .stage-horizon { background: linear-gradient(transparent,#e6f2ff); }
-html:not(.night) :is(.stage-corner-left,.stage-visit-chip,.pulse-dock-track,#feedToggle,#wallCount,#wallLikeStatus,
+html:not(.night) :is(.stage-corner-left,.stage-visit-chip,#wallCount,#wallLikeStatus,
   .ring-num,.ring-of,.ring-hint,.ring-cap) {
   color: var(--sky-ink); text-shadow: none;
 }
-html:not(.night) :is(#stagePulseDock,#feedHistory) {
+html:not(.night) #feedHistory {
   color: var(--sky-ink); background: #ffffffde; border: var(--sky-rim);
   box-shadow: var(--sky-shadow); text-shadow: none;
 }
@@ -1480,7 +1474,7 @@ html:not(.night) #feedHistory { background:#f6fbff; }
 html:not(.night) .feed-tools { background:#f6fbff; color:var(--sky-ink); }
 html:not(.night) #feedHistory .pulse-dock-item:hover { background:#e4f1ff; }
 html:not(.night) #stagePulseDock .pulse-author b { --nnc-nick:linear-gradient(110deg,#934310,#6235ab); }
-html:not(.night) :is(.pulse-dock-tag,#pulseDockTrack .pd-room) { background: #d8eaff; }
+html:not(.night) #feedHistory .pd-room { background:#d8eaff; }
 html:not(.night) .orbit-track:not(.is-hot) { stroke: #ffffff8c; }
 html:not(.night) .orbit-track.is-hot { stroke: white; }
 html:not(.night) .cosmos-stage .star-node .star-orb {
@@ -1953,12 +1947,6 @@ html.night[data-festival="newyear"] .orbit-track.is-hot {
 html:not(.night)[data-festival="newyear"] .cosmos-stage {
   background: #e9eef6;
 }
-html:not(.night)[data-festival="newyear"] #orbitTools {
-  background-size:cover;
-  background-position:center 75%;
-  background-image: url("/assets/newyear-day-ea1409b8.webp");
-  opacity: 1;
-}
 html:not(.night)[data-festival="newyear"] .cosmos-scrim {
   background:
     radial-gradient(ellipse 46% 48% at top left, rgba(255, 253, 248, .68), transparent 70%),
@@ -2025,12 +2013,6 @@ html[data-festival="newyear"] .stage-festival-chip::before {
 }
 html.night[data-festival="newyear"] .stage-festival-chip::before {
   background: #e85647;
-}
-html[data-festival="newyear"] .stage-wishtree-cta {
-  border-color: rgba(236, 198, 128, .44);
-}
-html[data-festival="newyear"] .stage-wishtree-cta:hover {
-  border-color: rgba(246, 214, 152, .72);
 }
 html[data-festival="newyear"] .hp-progress {
   background: linear-gradient(90deg, #cf3628 0%, #d89b3c 100%);
@@ -2304,6 +2286,24 @@ html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
 #cosmosStage .pulse-dot::after {display:none}
 #cosmosStage :is(.stage-festival-chip,.stage-splash-replay) {pointer-events:auto;box-shadow:none}
 #cosmosStage.has-selection :is(.stage-festival-chip,.stage-splash-replay) {display:none}
+.stage-wishtree-cta {
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  gap:5px;min-height:clamp(44px,3.7vw,58px);padding:4px clamp(8px,1vw,16px) 4px 5px;
+  margin:4px 0 6px;border:2.5px solid #092777;border-radius:18px 23px 20px 17px;
+  background:#ffda65;color:#092777;box-shadow:0 3px 0 #092777,inset 0 3px 0 #fff5bc;
+  font:900 clamp(15px,1.32vw,22px)/1.15 var(--orbit-font);text-decoration:none;white-space:nowrap;
+  pointer-events:auto;transform:rotate(-2deg);
+}
+.stage-wishtree-cta svg {width:clamp(33px,3.3vw,50px);margin:-9px 0 -5px;transform:rotate(-7deg)}
+.stage-wishtree-cta .stage-livewall-arrow {font-size:1.05em}
+.stage-wishtree-cta:hover {background:#ffeb8d;transform:translateY(-2px)}
+.stage-wishtree-cta:focus-visible,#feedToggle:focus-visible {outline:3px solid var(--orbit-blue);outline-offset:5px}
+@media (min-width:861px) {
+  #cosmosStage.has-selection .stage-wishtree-cta {display:none}
+  #cosmosStage .stage-chips-row {gap:5px 6px}
+  #cosmosStage .stage-chips-row :is(.stage-festival-chip,.stage-splash-replay) {font-size:11px;padding-inline:6px}
+  .stage-wishtree-cta {margin-right:16%}
+}
 .orbit-cow {
   position:absolute;top:2%;right:1.9%;z-index:3;width:min(13vw,220px);height:auto;pointer-events:none;
   padding:0;border:0;background:none;color:var(--orbit-ink);
@@ -2348,7 +2348,7 @@ html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
   animation-duration:10.3s;animation-direction:alternate-reverse;
 }
 .sky-twinkle {width:clamp(22px,2.4vw,42px);animation-name:sky-glint;animation-duration:4.7s}
-.sky-twinkle-left {left:15%;top:46%}
+.sky-twinkle-left {left:15%;top:55%}
 .sky-twinkle-low {left:36%;bottom:7%;animation-duration:6.4s}
 .has-selection .sky-twinkle-left {visibility:hidden}
 @keyframes sky-bob {
@@ -2364,9 +2364,9 @@ html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
   0%,100% {opacity:.48;transform:scale(.76)}
   45% {opacity:1;transform:scale(1.05) rotate(10deg)}
 }
-.sky-milk {--sprite:0 0;width:clamp(40px,4.5vw,80px);left:8%;top:55%;animation-name:milk;animation-duration:18s}
+.sky-milk {--sprite:0 0;width:clamp(40px,4.5vw,80px);left:8%;top:62%;animation-name:milk;animation-duration:18s}
 .sky-ship {--sprite:50% 0;width:clamp(36px,3.7vw,68px);left:34%;top:5%;animation-name:takeoff;animation-duration:24s}
-.sky-peek {--sprite:100% 0;width:clamp(76px,8vw,146px);left:7%;bottom:0;animation-name:peek;animation-duration:26s}
+.sky-peek {--sprite:100% 0;width:clamp(76px,8vw,146px);left:11%;bottom:0;animation-name:peek;animation-duration:26s}
 .sky-comet {width:clamp(50px,6vw,100px);right:34%;top:2%;animation-name:comet;animation-duration:15s}
 .has-selection :is(.sky-milk,.sky-peek) {visibility:hidden}
 @keyframes milk {
@@ -2393,9 +2393,9 @@ html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
   .sky-saturn {left:7%;top:29%;width:clamp(37px,9vw,54px)}
   .sky-saucer {left:auto;right:6%;bottom:12%;width:clamp(43px,10vw,64px)}
   .sky-satellite,.sky-plane,.sky-twinkle-low {display:none}
-  .sky-twinkle-left {left:auto;right:12%;top:20%}
+  .sky-twinkle-left {left:auto;right:8%;top:29%}
   .sky-milk {left:53%;top:7%;width:36px}
-  .sky-peek {width:60px;left:2%}
+  .sky-peek {width:54px;left:28%}
   .sky-ship {left:26%;top:29%;width:30px}
   .sky-comet {right:38%;width:35px}
 
@@ -2500,7 +2500,7 @@ html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
   #starPopover .orbit-selected button {flex:none;width:clamp(27px,3vw,34px);padding:0}
 }
 .orbit-more a:hover,.orbit-home:hover {text-decoration:underline}
-.orbit-index,.orbit-recent,#orbitTools {
+.orbit-index,.orbit-recent {
   display:flex;align-items:center;padding-inline:var(--orbit-pad);gap:2vw;
   background:var(--orbit-paper);color:var(--orbit-ink);
 }
@@ -2522,9 +2522,6 @@ html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
 #recentClips a:hover img {transform:scale(1.035)}
 #recentClips svg {width:54px;height:54px;color:white;filter:drop-shadow(0 2px 6px #0007)}
 #recentClips strong {display:block;margin-top:9px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px}
-#orbitTools {justify-content:space-between;padding-block:16px;position:relative;z-index:14}
-#orbitTools .pulse-dock {position:relative;overflow:visible}
-#orbitTools .stage-wishtree-cta {flex:none}
 #mainStart {background:var(--orbit-paper)}
 @media (max-width:1100px) {
   #topBar .hp-link[data-hp=builders],#topBar .hp-link[data-hp=wall] {display:none}
@@ -2538,9 +2535,16 @@ html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
   #cosmosStage {--hero:clamp(620px,76svh,800px)}
   #cosmosStage .stage-corner-left {top:12px;left:4%;width:65%;max-width:none}
   .orbit-title {width:min(35vw,185px)}
-  .orbit-cow {width:min(25vw,148px);right:4%;top:8px}
+  .orbit-cow {width:min(23vw,140px);right:6%;top:6px}
   #cosmosStage .stage-chips-row {margin-top:0;gap:4px}
   #cosmosStage .stage-live-chip {font-size:16px}
+  #stagePulseDock {left:4%;bottom:0}
+  #feedToggle {padding:5px 3px;font-size:13px;min-height:40px}
+  #cosmosStage .stage-wishtree-cta {
+    position:absolute;right:-27vw;top:clamp(71px,21vw,126px);margin:0;
+    font-size:clamp(13px,3.8vw,18px);min-height:41px;gap:3px;padding:3px 8px 3px 4px;
+  }
+  .stage-wishtree-cta svg {width:clamp(29px,8vw,40px)}
   #cosmosStage .stage-corner-right {bottom:0;right:3%;gap:6px}
   #cosmosStage .stage-corner-right button,#cosmosStage #motionToggle.motion-pill {font-size:13px;min-height:40px}
   html:not(.night) #cosmosStage .cosmos-bg-img {background-color:#c2e7ff;background-size:100% auto;background-position:center bottom}
@@ -2571,15 +2575,12 @@ html[data-sky-phase=dusk] #cosmosStage .cosmos-bg-img {filter:hue-rotate(24deg)}
   .orbit-more {gap:12px}
   #starPopover .orbit-home,#starPopover .orbit-more {vertical-align:middle}
   #starPopover .orbit-action {vertical-align:middle}
-  #orbitTools #feedHistory {max-width:100%}
   .orbit-index {display:grid;grid-template-columns:1fr auto;gap:0;padding-block:10px}
   .orbit-index strong,.orbit-heading h2 {font-size:20px}
   .orbit-index .orbit-action {font-size:14px}
   #orbitNames {grid-row:2;grid-column:1/-1;gap:15px}
   #recentClips {display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x mandatory}
   #recentClips a {flex:none;width:78vw;scroll-snap-align:start}
-  #orbitTools {flex-wrap:wrap;gap:10px}
-  #orbitTools .pulse-dock {flex:1 0 100%;width:100%}
   #cosmosStage:fullscreen {overflow:auto}
   #cosmosStage:fullscreen #orreryWrap {min-height:390px}
   #cosmosStage:fullscreen .stage-corner-right {position:fixed}
@@ -3314,4 +3315,17 @@ html:not(.night) .stage-splash-replay:focus-visible {
   #worlds .ring-hud {padding:8px}
   #family .scroll-photo {padding:8px}
   #mainStart #supportWall h3 {font-size:19px}
+}
+
+@media (max-width:384px) {
+  #topBar .tb-right {gap:1px}
+  #topBar .tb-brand {gap:5px;font-size:17px}
+  #cosmosStage .stage-wishtree-cta {top:20vw;min-height:38px}
+  #cosmosStage .stage-wishtree-cta .stage-livewall-arrow {display:none}
+  #cosmosStage .stage-live-chip {margin-bottom:9px}
+}
+@media (max-width:340px) {
+  #topBar .tb-brand {font-size:15px}
+  #topBar .tb-logo {width:25px;height:25px}
+  #topBar #nnmLoginBtn {font-size:13px;padding-inline:4px}
 }

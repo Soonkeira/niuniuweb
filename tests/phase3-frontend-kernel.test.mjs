@@ -794,7 +794,7 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
   // (B) 30s background tick with identical payload -> 0 extra DOM writes on buildersList, claimRoster, wallFeed, cinemaStage, worldsShowcase
   const ids = [
     'cosmosStage', 'cosmosBgWrap', 'cosmosCanvas', 'orreryWrap', 'orreryNodes', 'starPopover', 'orbitPilot', 'orbitNames', 'recentClips', 'liveBubbleLayer',
-    'feedToggle', 'feedHistory', 'feedList', 'homeHighlights', 'highlightToggle', 'stagePulseDock', 'pulseDockTrack', 'feedLabel',
+    'feedToggle', 'feedHistory', 'feedList', 'homeHighlights', 'highlightToggle', 'stagePulseDock',
     'motionToggle', 'motionIcon', 'motionLabel', 'worldsShowcase', 'ringStage', 'ringRot', 'ringReadout', 'ringCaption',
     'builderSky', 'builderExpand', 'buildersList', 'buildersCountHint', 'claimProgressBadge', 'claimBarFill', 'claimRoster', 'wallFeed', 'wallCountHint',
     'cinemaStage', 'biliFilterRow', 'cinemaNowBadge', 'cinemaGalStrip', 'stageLiveSummary', 'mainStart', 'wqfStar', 'wqfNick',
@@ -974,12 +974,16 @@ test('cosmos.html + server.mjs wire __V_NN_CORE_JS__; cosmos.js calls reportVisi
   samplePayload.pulse.gifts = [gift, gift];
   pollFn();
   await new Promise(setImmediate);
-  assert.equal(elMap.get('feedLabel').textContent, '最近动态');
+  elMap.get('feedHistory').hidden = true;
+  elMap.get('feedToggle').onclick();
+  assert.equal(elMap.get('feedHistory').hidden, false);
   assert.equal(elMap.get('feedList').innerHTML.match(/<time>/g)?.length, 1);
   gift.ts = Date.now();
   pollFn();
   await new Promise(setImmediate);
-  assert.equal(elMap.get('feedLabel').textContent, '此刻现场');
+  assert.equal(elMap.get('feedList').innerHTML.match(/<time>/g)?.length, 1);
+  elMap.get('feedToggle').onclick();
+  assert.equal(elMap.get('feedHistory').hidden, true);
 
   let now = 1000;
   await t.test('avatar-as-planet nodes omit legacy surface/tag and toggle live state cleanly on 30s tick', async () => {

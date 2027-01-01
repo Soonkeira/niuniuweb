@@ -310,7 +310,7 @@ function bootCosmosVm({
     className: 'stage-lead',
     textContent: '点击星球，探索主播世界或直达直播间。',
   });
-  const wishTreeLabel = makeElement({ tagName: 'SPAN', textContent: '进入四时祈愿树' });
+  const wishTreeLabel = makeElement({ tagName: 'SPAN', textContent: '四时祈愿树' });
   const wishTreeArrow = makeElement({
     tagName: 'SPAN',
     className: 'stage-livewall-arrow',
@@ -319,8 +319,8 @@ function bootCosmosVm({
   });
   const wishTreeCta = makeElement({
     tagName: 'A',
-    className: 'stage-livewall-cta stage-wishtree-cta',
-    classList: makeClassList(['stage-livewall-cta', 'stage-wishtree-cta']),
+    className: 'stage-wishtree-cta',
+    classList: makeClassList(['stage-wishtree-cta']),
     querySelector(sel) {
       if (sel === '.stage-livewall-arrow') return wishTreeArrow;
       if (sel && sel.includes('span')) return wishTreeLabel;
@@ -711,7 +711,7 @@ test('New Year art-directed sky WebP assets, CSS wiring, and clean cosmos.html b
   const MAX_SKY_BYTES = 102400;
   for (const relPath of [
     'public/assets/newyear-night-1a67300c.webp',
-    'public/assets/newyear-day-ea1409b8.webp',
+    'public/assets/orbit-day-970d4d55.webp',
   ]) {
     const stat = fs.statSync(path.join(ROOT, relPath));
     assert.ok(
@@ -730,13 +730,8 @@ test('New Year art-directed sky WebP assets, CSS wiring, and clean cosmos.html b
     )),
     'home-pro.css must wire /assets/newyear-night-1a67300c.webp under html.night[data-festival="newyear"] .cosmos-bg-img',
   );
-  assert.ok(
-    rules.some((rule) => (
-      /html(?::not\(\s*\.night\s*\)\[data-festival=["']newyear["']\]|\[data-festival=["']newyear["']\]:not\(\s*\.night\s*\))[^,]*#orbitTools(?![a-zA-Z0-9_-])/.test(rule.selector)
-      && rule.body.includes('/assets/newyear-day-ea1409b8.webp')
-    )),
-    'home-pro.css must wire /assets/newyear-day-ea1409b8.webp under html:not(.night)[data-festival="newyear"] #orbitTools',
-  );
+  assert.doesNotMatch(css, /newyear-day-ea1409b8|#orbitTools/);
+  assert.ok(rules.some(rule => rule.selector.includes('.cosmos-bg-img') && rule.body.includes('/assets/orbit-day-970d4d55.webp')));
   assert.ok(
     rules.some((rule) => /\.stage-festival-chip\.is-opted-out(?![a-zA-Z0-9_-])/.test(rule.selector)),
     'home-pro.css must define .stage-festival-chip.is-opted-out',
@@ -765,6 +760,10 @@ test('New Year art-directed sky WebP assets, CSS wiring, and clean cosmos.html b
   }
 
   const html = readRepo('public/cosmos.html');
+  const stage = html.match(/<section[^>]*id="cosmosStage"[\s\S]*?<\/section>/)?.[0] || '';
+  assert.match(stage, /class="stage-wishtree-cta" href="\/wish-tree"/);
+  assert.match(stage, /id="feedToggle"[^>]*aria-controls="feedHistory"[\s\S]*?弹幕记录/);
+  assert.doesNotMatch(html, /id="(?:orbitTools|pulseDockTrack)"/);
   assert.doesNotMatch(html, /\bny-title-badge\b/, 'public/cosmos.html must not contain .ny-title-badge');
   assert.doesNotMatch(html, /\bid=["']nyBackdrop["']/, 'public/cosmos.html must not contain #nyBackdrop');
   assert.doesNotMatch(html, /\bid=["']nyFireworkBtn["']/, 'public/cosmos.html must not contain #nyFireworkBtn');
@@ -790,7 +789,7 @@ test('resolveNewYearNumber and ?festival=newyear preview override update year co
   assert.equal(preview.festivalChip.textContent, '2026 元旦');
   assert.equal(preview.festivalChip.getAttribute('aria-pressed'), 'true');
   assert.equal(preview.stageLead.textContent, '你好 2026，十颗星与你一起跨入新一年。');
-  assert.equal(preview.wishTreeLabel.textContent, '挂一枚新年心愿牌');
+  assert.equal(preview.wishTreeLabel.textContent, '新年祈愿树');
   assert.equal(preview.wqfContent.placeholder, '写下新年想对主播说的话…');
 
   const bogus = bootCosmosVm({ nowMs: ordinaryDay, locationSearch: '?festival=bogus' });
@@ -804,7 +803,7 @@ test('resolveNewYearNumber and ?festival=newyear preview override update year co
   assert.equal(bogus.festivalChip.hidden, true);
   assert.equal(bogus.festivalChip.textContent, '');
   assert.equal(bogus.stageLead.textContent, '点击星球，探索主播世界或直达直播间。');
-  assert.equal(bogus.wishTreeLabel.textContent, '进入四时祈愿树');
+  assert.equal(bogus.wishTreeLabel.textContent, '四时祈愿树');
   assert.equal(bogus.wqfContent.placeholder, '写下想对主播说的话…');
 });
 
@@ -824,7 +823,7 @@ test('#stageFestivalChip toggles opt-out state, persists nn-festival-optout, res
   assert.equal(run.festivalChip.textContent, '2027 元旦');
   assert.equal(run.festivalChip.getAttribute('aria-pressed'), 'true');
   assert.equal(run.stageLead.textContent, '你好 2027，十颗星与你一起跨入新一年。');
-  assert.equal(run.wishTreeLabel.textContent, '挂一枚新年心愿牌');
+  assert.equal(run.wishTreeLabel.textContent, '新年祈愿树');
   assert.equal(run.wqfContent.placeholder, '写下新年想对主播说的话…');
 
   const eventsBeforeOptOut = run.dispatchedEvents.filter((e) => e.type === 'cosmos:festival').length;
@@ -843,7 +842,7 @@ test('#stageFestivalChip toggles opt-out state, persists nn-festival-optout, res
   assert.equal(run.festivalChip.getAttribute('aria-pressed'), 'false');
   assert.equal(run.festivalChip.textContent, '开启 2027 元旦');
   assert.equal(run.stageLead.textContent, defaultLead);
-  assert.equal(run.wishTreeLabel.textContent, '进入四时祈愿树');
+  assert.equal(run.wishTreeLabel.textContent, '四时祈愿树');
   assert.equal(run.wqfContent.placeholder, '写下想对主播说的话…');
   assert.ok(
     run.dispatchedEvents.filter((e) => e.type === 'cosmos:festival').length > eventsBeforeOptOut,
@@ -865,7 +864,7 @@ test('#stageFestivalChip toggles opt-out state, persists nn-festival-optout, res
   assert.equal(run.festivalChip.getAttribute('aria-pressed'), 'true');
   assert.equal(run.festivalChip.textContent, '2027 元旦');
   assert.equal(run.stageLead.textContent, '你好 2027，十颗星与你一起跨入新一年。');
-  assert.equal(run.wishTreeLabel.textContent, '挂一枚新年心愿牌');
+  assert.equal(run.wishTreeLabel.textContent, '新年祈愿树');
   assert.equal(run.wqfContent.placeholder, '写下新年想对主播说的话…');
 
   // Fresh reload with nn-festival-optout=1 stays opted out
@@ -885,7 +884,7 @@ test('#stageFestivalChip toggles opt-out state, persists nn-festival-optout, res
   assert.equal(reloaded.festivalChip.getAttribute('aria-pressed'), 'false');
   assert.equal(reloaded.festivalChip.textContent, '开启 2027 元旦');
   assert.equal(reloaded.stageLead.textContent, defaultLead);
-  assert.equal(reloaded.wishTreeLabel.textContent, '进入四时祈愿树');
+  assert.equal(reloaded.wishTreeLabel.textContent, '四时祈愿树');
   assert.equal(reloaded.wqfContent.placeholder, '写下想对主播说的话…');
 
   // Explicit ?festival=newyear preview overrides persisted opt-out
