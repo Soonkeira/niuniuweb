@@ -486,11 +486,11 @@ const server = http.createServer(async (req, res) => {
       mockWish = {
         id,
         year,
-        serial: '0010',
-        code: `QY-${year}-0010`,
-        slot_index: 9,
+        serial: '0001',
+        code: `QY-${year}-0001`,
+        slot_index: 0,
         tree_no: 1,
-        local_slot: 9,
+        local_slot: 0,
         title_idx: titleIdx,
         title: titles[titleIdx],
         icon_idx: iconIdx,
@@ -554,13 +554,14 @@ const server = http.createServer(async (req, res) => {
     const year = normalizeWishYear(u.searchParams.get('year')) || getBeijingYear();
     const parsed = normalizeWishCode(u.searchParams.get('code'));
     const official = parsed ? projectOfficialWishes(parsed.year || year).find((w) => w.serial === parsed.serial) : null;
-    if (!official) {
+    const matched = official || (parsed && mockWish && mockWish.year === (parsed.year || year) && mockWish.serial === parsed.serial ? mockWish : null);
+    if (!matched) {
       res.writeHead(404, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ error: '暂时找不到这个心愿编号' }));
       return;
     }
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
-    res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, wish: official }));
+    res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, wish: matched }));
     return;
   }
 

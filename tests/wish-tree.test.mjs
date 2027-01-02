@@ -92,7 +92,7 @@ function makeMemoryWishDb({ members = [], hiddenUids = [] } = {}) {
         const year = Number(params[0]);
         const approvedOnly = sql.includes("status = 'approved'");
         const list = entries.filter((e) => e.year === year && (!approvedOnly || e.status === 'approved'));
-        const maxSlot = list.reduce((acc, e) => Math.max(acc, e.slot_index), 8);
+        const maxSlot = list.reduce((acc, e) => Math.max(acc, e.slot_index), -1);
         return { cnt: list.length, max_slot: maxSlot };
       }
       if (sql.includes('INSERT INTO wish_tree_entries')) {
@@ -277,27 +277,27 @@ test('wishTree service handles upsert, idempotent edit, privacy degradation, hid
 
   const service = createWishTreeService({ db, starBySlug, fetchImpl: fakeFetch });
 
-  // Initial snapshot has 9 official host wishes and 0 real wishes on tree 1
+  // Initial snapshot has 0 official host wishes and 0 real wishes on tree 1
   const s0 = await service.getTreeSnapshot(2027, 1, nowMs);
   assert.equal(s0.tree_no, 1);
   assert.equal(s0.tree_count, 1);
   assert.equal(s0.tree_capacity, 2000);
-  assert.equal(s0.official_count, OFFICIAL_HOST_WISHES.length);
+  assert.equal(s0.official_count, 0);
   assert.equal(s0.year_real_count, 0);
   assert.equal(s0.real_count, 0);
-  assert.equal(s0.wishes.length, 9);
+  assert.equal(s0.wishes.length, 0);
 
-  // Huya-bound member submits wish -> created, serial 0010, slot 9, tree 1, tier 'huya'
+  // Huya-bound member submits wish -> created, serial 0001, slot 0, tree 1, tier 'huya'
   const sub1 = normalizeWishSubmission(
     { year: 2027, title_idx: 0, icon_idx: 2, avatar_mode: 'huya', message: '今年一定顺顺利利' },
     { member: db.memberMap.get(10), nowMs }
   );
   const res1 = await service.upsertWish({ actorKey: 'm:10', input: sub1.value, ipHash: 'h1', nowMs });
   assert.equal(res1.created, true);
-  assert.equal(res1.wish.serial, '0010');
-  assert.equal(res1.wish.slot_index, 9);
+  assert.equal(res1.wish.serial, '0001');
+  assert.equal(res1.wish.slot_index, 0);
   assert.equal(res1.wish.tree_no, 1);
-  assert.equal(res1.wish.local_slot, 9);
+  assert.equal(res1.wish.local_slot, 0);
   assert.equal(res1.wish.tier, 'huya');
   assert.equal(res1.wish.resident_no, 'NN-000010');
   assert.equal(res1.wish.avatar_mode, 'huya');
@@ -311,8 +311,8 @@ test('wishTree service handles upsert, idempotent edit, privacy degradation, hid
   );
   const res1Edit = await service.upsertWish({ actorKey: 'm:10', input: sub1Edit.value, ipHash: 'h1', nowMs: nowMs + 1000 });
   assert.equal(res1Edit.created, false);
-  assert.equal(res1Edit.wish.serial, '0010');
-  assert.equal(res1Edit.wish.slot_index, 9);
+  assert.equal(res1Edit.wish.serial, '0001');
+  assert.equal(res1Edit.wish.slot_index, 0);
   assert.equal(res1Edit.wish.message, '更新后的心愿');
 
   // Avatar proxy resizes to 128x128 WebP and caches second read
@@ -390,15 +390,15 @@ test('wishTree scales seamlessly past 10,000 wishes via 2,000-slot trees and O(l
   assert.equal(created.wish.tree_no, 6);
   assert.equal(created.wish.local_slot, 6);
 
-  // Tree #1 snapshot returns 9 official + 1 Tree #1 user wish, while reporting tree_count=6 and year_real_count=3
+  // Tree #1 snapshot returns ONLY Tree #1 user wishes (no official seeds), while reporting tree_count=6 and year_real_count=3
   const t1 = await service.getTreeSnapshot(2027, 1, nowMs + 20);
   assert.equal(t1.tree_no, 1);
   assert.equal(t1.tree_count, 6);
   assert.equal(t1.year_real_count, 3);
   assert.equal(t1.real_count, 1);
-  assert.equal(t1.wishes.length, 10);
+  assert.equal(t1.wishes.length, 1);
 
-  // Tree #6 snapshot returns ONLY Tree #6 wishes (no official seeds repeated)
+  // Tree #6 snapshot returns ONLY Tree #6 wishes
   const t6 = await service.getTreeSnapshot(2027, 6, nowMs + 20);
   assert.equal(t6.tree_no, 6);
   assert.equal(t6.tree_count, 6);
@@ -408,7 +408,7 @@ test('wishTree scales seamlessly past 10,000 wishes via 2,000-slot trees and O(l
   assert.equal(t6.wishes[0].local_slot, 5);
   assert.equal(t6.wishes[1].local_slot, 6);
 
-  // Cross-tree lookup finds both Tree #6 user wishes and Tree #1 official wishes
+  // Cross-tree lookup finds Tree #6 and Tree #1 user wishes, and returns null for removed official seeds
   const found6 = await service.lookupWishByCode(2027, 'QY-2027-10006');
   assert.ok(found6);
   assert.equal(found6.tree_no, 6);
@@ -419,11 +419,12 @@ test('wishTree scales seamlessly past 10,000 wishes via 2,000-slot trees and O(l
   assert.ok(foundShort);
   assert.equal(foundShort.tree_no, 6);
 
-  const foundOfficial = await service.lookupWishByCode(2027, '0001');
-  assert.ok(foundOfficial);
-  assert.equal(foundOfficial.is_official, true);
-  assert.equal(foundOfficial.tree_no, 1);
+  const found1 = await service.lookupWishByCode(2027, '0010');
+  assert.ok(found1);
+  assert.equal(found1.is_official, false);
+  assert.equal(found1.tree_no, 1);
 
+  assert.equal(await service.lookupWishByCode(2027, '0001'), null);
   assert.equal(await service.lookupWishByCode(2027, '999999'), null);
 });
 
@@ -500,7 +501,7 @@ test('wish-tree static page, assets, server route, preview, Dockerfile, and admi
   const adminJs = fs.readFileSync(path.join(ROOT, 'public/assets/admin.js'), 'utf8');
   assert.match(adminJs, /\['wish', '祈愿树'/);
   const official = projectOfficialWishes(2027);
-  assert.equal(official.length, 9);
+  assert.equal(official.length, 0);
   assert.equal(projectPublicWish({
     id: 99, year: 2027, serial: '0099', slot_index: 98, title_idx: 0, icon_idx: 1,
     avatar_mode: 'preset', nick: '测试', message: '心愿', member_id: null, member_verified: 0,
@@ -584,14 +585,13 @@ test('cosmos.handleRequest dispatches /api/wish-tree and /api/wish-tree/lookup e
   assert.equal(rList.handled, true);
   assert.equal(rList.status, 200);
   assert.equal(rList.payload.ok, true);
-  assert.equal(rList.payload.official_count, 9);
+  assert.equal(rList.payload.official_count, 0);
+  assert.equal(rList.payload.wishes.length, 0);
   assert.equal(rList.headers['cache-control'], 'public, max-age=15');
 
-  const rLookup = await callRoute('GET', '/api/wish-tree/lookup?year=2027&code=0001');
-  assert.equal(rLookup.handled, true);
-  assert.equal(rLookup.status, 200);
-  assert.equal(rLookup.payload.wish.code, 'QY-2027-0001');
-  assert.equal(rLookup.payload.wish.tree_no, 1);
+  const rLookupEmpty = await callRoute('GET', '/api/wish-tree/lookup?year=2027&code=0001');
+  assert.equal(rLookupEmpty.handled, true);
+  assert.equal(rLookupEmpty.status, 404);
 
   const curYear = getBeijingYear();
   const rPost = await callRoute('POST', '/api/wish-tree/wish', {
@@ -600,6 +600,12 @@ test('cosmos.handleRequest dispatches /api/wish-tree and /api/wish-tree/lookup e
   assert.equal(rPost.handled, true);
   assert.equal(rPost.status, 201);
   assert.equal(rPost.payload.ok, true);
-  assert.equal(rPost.payload.wish.serial, '0010');
+  assert.equal(rPost.payload.wish.serial, '0001');
   assert.equal(rPost.payload.wish.tier, 'guest');
+
+  const rLookup = await callRoute('GET', `/api/wish-tree/lookup?year=${curYear}&code=0001`);
+  assert.equal(rLookup.handled, true);
+  assert.equal(rLookup.status, 200);
+  assert.equal(rLookup.payload.wish.code, `QY-${curYear}-0001`);
+  assert.equal(rLookup.payload.wish.tree_no, 1);
 });

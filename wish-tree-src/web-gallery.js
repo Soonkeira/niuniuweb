@@ -525,7 +525,9 @@ export function createWebGallery({
     tileOffset.needsUpdate = true
     customCellAttr.needsUpdate = true
     goldAttr.needsUpdate = true
-    for (const m of [icons, cord, redKnot, goldKnot]) m.computeBoundingSphere()
+    for (const m of [icons, cord, redKnot, goldKnot]) {
+      if (m.count > 0) m.computeBoundingSphere()
+    }
 
     if (personalWish) {
       personalWish = {

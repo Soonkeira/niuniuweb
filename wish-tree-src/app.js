@@ -466,11 +466,11 @@ async function create() {
     tree_no: 1,
     tree_count: 1,
     tree_capacity: 2000,
-    official_count: 9,
+    official_count: 0,
     year_real_count: 0,
-    year_total_count: 9,
+    year_total_count: 0,
     real_count: 0,
-    total_count: 9,
+    total_count: 0,
     wishes: [],
     me: null,
     viewer: { logged_in: false, huya_bound: false, has_huya_avatar: false, huya_nick: '', display_name: '', resident_no: '', me_avatar_url: '' },
@@ -968,7 +968,7 @@ async function create() {
         ? `${serverState.year} 年 · 共 ${yearReal} 愿 · 第 ${selectedTree}/${treeCount} 棵树`
         : `${serverState.year} 年 · 已汇聚 ${yearReal} 枚水友心愿`
     } else {
-      subtitleEl.textContent = `${serverState.year} 年 · 首批主播祝愿已挂上枝头`
+      subtitleEl.textContent = `${serverState.year} 年 · 快来挂上今年第一枚心愿`
     }
 
     const isCurYear = serverState.year === serverState.current_year

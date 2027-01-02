@@ -78,7 +78,7 @@ function surface(geo,px,pz){
     bed*=.64+dapple*.75;
     float caustic=1.-smoothstep(.016,.099,abs(.98-wind.b-eddy.b*.76));
     bed+=caustic*caustic*(.012+.061*(1.-deep))*vec3(.72,1.,.7);
-    vec2 shade=(local-vec2(.02,-.06))*vec2(3.3,8.6);
+    vec2 shade=(local-vec2(.02,-.05))*vec2(3.1,13.5);
     bed*=1.-.56*exp(-dot(shade,shade));
     float fresnel=.17+.67*pow(1.-max(0.,dot(eye,n)),3.);
     vec3 col=mix(bed,reflection,fresnel);
@@ -132,76 +132,89 @@ function koi(){
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals()
   append(g)
  }
- const cream=new T.Color(0xfff9e4),red=new T.Color(0xe6340c),gold=new T.Color(0xffb337)
- patch(32,16,(u,v)=>{
+ const cream=new T.Color(0xfffbf0),red=new T.Color(0xe83810),gold=new T.Color(0xffbe4a)
+ // Sleek Nishikigoi spindle profile (length ~0.62, max width ~0.115, graceful caudal taper).
+ patch(36,16,(u,v)=>{
   const a=v*tau,cs=Math.cos(a),sn=Math.sin(a)
-  const girth=.102*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.56)*(1.53-1.13*u)+.019*u**10+.016*(1-u)**23
-  const x=u*.552-.274,z=sn*girth,y=cs*girth*.89
-  const s=u+.029*Math.sin(a*5+u*25)+.022*Math.cos(a*3-u*11)
-  const mask=Math.min(Math.abs(s-.148)-.087+.031*(1-cs),Math.abs(s-.412+sn*.078)-.095,Math.abs(s-.698+cs*.073)-.077)
+  const nose=Math.pow(Math.max(0,Math.sin(Math.PI*Math.pow(u,.76))),.78)
+  const girth=.062*nose*(1.24-.66*u)+.009*u**10+.007*(1-u)**20
+  const x=u*.62-.30
+  const z=sn*girth*.92
+  const y=cs*girth*1.04
+  const s=u+.026*Math.sin(a*5+u*23)+.018*Math.cos(a*3-u*11)
+  const mask=Math.min(Math.abs(s-.15)-.082+.028*(1-cs),Math.abs(s-.42+sn*.068)-.092,Math.abs(s-.69+cs*.065)-.072)
   const col=cream.clone().lerp(red,1-T.MathUtils.smoothstep(mask,-.004,.009))
-  const gill=Math.abs(u-.239+.052*cs*cs)
-  col.multiplyScalar((.89+.11*cs)*(1-.36*Math.exp(-gill*gill*4600)*sn*sn))
+  const gill=Math.abs(u-.225+.045*cs*cs)
+  col.multiplyScalar((.90+.10*cs)*(1-.30*Math.exp(-gill*gill*4800)*sn*sn))
   return [x,y,z,col]
  },true)
- const mouth=new T.TorusGeometry(.016,.004,5,12).rotateY(Math.PI*.5).scale(1,.65,1).translate(-.274,0,0)
+ const mouth=new T.TorusGeometry(.0095,.0026,5,12).rotateY(Math.PI*.5).scale(1,.72,1).translate(-.30,0,0)
  append(mouth,0xe9a483)
- append(new T.SphereGeometry(.014,8,6).scale(.35,.62,1).translate(-.273,0,0),0x713e35)
+ append(new T.SphereGeometry(.0085,8,6).scale(.35,.68,1).translate(-.299,0,0),0x713e35)
  for(const side of [-1,1]){
   const spot=(x,y,z,r,col)=>append(new T.SphereGeometry(r,8,6).translate(x,y,z*side),col)
-  spot(-.191,.032,.075,.014,0xa47a46)
-  spot(-.194,.034,.079,.011,0x2a2120)
-  spot(-.198,.039,.085,.0037,0xfffded)
-  const points=[[-.26,.016,.021],[-.284,.015,.047],[-.266,.026,.085]].map(([x,y,z])=>V(x,y,z*side))
-  append(new T.TubeGeometry(new T.CatmullRomCurve3(points),6,.0024,4),0xdca459)
-  // Two lobes on the same vertical plane, with a slight twist along the rays.
-  patch(6,12,(u,v)=>{
-   const reach=.114+.092*v-.022*v**7
-   const x=.245+u*reach
-   const y=.009*u+side*(.023*v+u*(.088*v-.018*v**6))
-   const z=(y-.01)*(.18+.29*u)+.006*u*Math.sin(4*v)
-   const col=cream.clone().lerp(red,(1-u)**2*.84).lerp(gold,.14)
-   return [x,y,z,col.multiplyScalar(.83+.17*Math.cos(v*tau*8))]
+  spot(-.216,.021,.036,.0095,0xa47a46)
+  spot(-.218,.022,.039,.0074,0x2a2120)
+  spot(-.221,.025,.043,.0026,0xfffded)
+  // Short, delicate koi barbels swept neatly back along the jawline.
+  const points=[[-.288,-.003,.010],[-.294,-.006,.020],[-.276,-.005,.029]].map(([x,y,z])=>V(x,y,z*side))
+  append(new T.TubeGeometry(new T.CatmullRomCurve3(points),6,.0013,4),0xe2b26b)
+  // Long, flowing forked koi tail fin with silky V-fan flare visible from top-down and 3/4 views.
+  patch(8,14,(u,v)=>{
+   const flare=Math.sin(Math.PI*v)
+   const notch=1-.28*Math.exp(-Math.pow(v*2.6,2))
+   const reach=(.155+.085*v-.02*v**5)*notch
+   const x=.292+u*reach
+   const y=.004*u+side*(.012*v+u*(.058*v-.012*v**5))
+   const z=side*(.005+.058*u*Math.pow(v,.72)+.016*u*flare)+.012*u*u*Math.sin(v*5+side)
+   const col=cream.clone().lerp(red,(1-u)**1.8*.72).lerp(gold,.14)
+   return [x,y,z,col.multiplyScalar(.86+.14*Math.cos(v*tau*7))]
   })
-  for(const x0 of [-.089,.085]){
-   patch(6,8,(u,v)=>{
-    const l=x0<0?1:.63
-    const arc=u*(.81+.2*Math.sin(v*Math.PI))
-    const x=x0+l*(arc*(.093+.018*v)+.032*v)
-    const z=side*((x0<0?.066:.041)+l*.119*arc*(1-.76*v*v))
-    const c=cream.clone().lerp(gold,.4).lerp(red,.49*(1-u))
-    return [x,.002+.019*u+.005*Math.cos(v*5),z,c.multiplyScalar(.92+.13*Math.cos(v*tau*6))]
+  // Graceful swept-back wing-like pectoral and smaller pelvic fins.
+  for(const x0 of [-.125,.075]){
+   const isPec=x0<0
+   patch(7,9,(u,v)=>{
+    const l=isPec?1:.55
+    const arc=u*(.78+.22*Math.sin(v*Math.PI))
+    const sweep=isPec?.108:.068
+    const x=x0+l*(arc*(sweep+.035*v)+.042*v)
+    const baseZ=isPec?.036:.024
+    const spanZ=isPec?.112:.068
+    const z=side*(baseZ+spanZ*arc*(1-.68*v*v))
+    const c=cream.clone().lerp(gold,.28).lerp(red,(1-u)**1.6*(isPec?.42:.32))
+    return [x,-.006+.015*u-.006*v+.003*Math.cos(v*5),z,c.multiplyScalar(.93+.10*Math.cos(v*tau*6))]
    })
   }
  }
  patch(16,4,(u,v)=>{
-  const x=-.052+u*.244+v*.03
-  return [x,.07-.049*u+v*.044*Math.sin(Math.PI*Math.pow(u,.58)),.009*v*Math.sin(4*u),cream.clone().lerp(red,.66*(1-v))]
+  const x=-.065+u*.255+v*.028
+  return [x,.056-.036*u+v*.036*Math.sin(Math.PI*Math.pow(u,.58)),.007*v*Math.sin(4*u),cream.clone().lerp(red,.62*(1-v))]
  })
  const mesh=mergeGeometries(list)
  const fish=new T.Mesh(mesh,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:36,specular:0x626e62}))
  const p=mesh.attributes.position,n=mesh.attributes.normal
  const original=p.array.slice(),normal=n.array.slice()
  p.setUsage(T.DynamicDrawUsage);n.setUsage(T.DynamicDrawUsage)
- mesh.boundingSphere=new T.Sphere(V(),.57)
+ mesh.boundingSphere=new T.Sphere(V(),.62)
  // Repeated coordinates share one bending angle within each frame.
- const bands=Array.from({length:136},()=>({x:0,z:0,s:0,c:1}))
+ const bands=Array.from({length:160},()=>({x:0,z:0,s:0,c:1}))
  function swim(t){
   const beat=t*5.27+.73*Math.sin(t*1.96),drive=.69+.29*Math.cos(t*1.96)
   for(let i=0;i<bands.length;i++){
-   const b=bands[i],previous=bands[i-1],x=(i-52)*.006
-   const a=drive*(.105*Math.sin(beat-6*x)+Math.pow(Math.max(x,0)*2.12,1.33)*1.04*Math.sin(beat-8.8*x))
+   const b=bands[i],previous=bands[i-1],x=(i-56)*.006
+   const a=drive*(.095*Math.sin(beat-5.8*x)+Math.pow(Math.max(x,0)*1.95,1.35)*1.08*Math.sin(beat-8.4*x))
    b.s=Math.sin(a);b.c=Math.cos(a)
    b.x=previous?previous.x+.006*b.c:x
    b.z=previous?previous.z+.006*b.s:0
   }
-  const center=bands[52]
+  const center=bands[56]
   for(let k=0;k<original.length;k+=3){
-   const x=original[k],y=original[k+1],z=original[k+2],i=Math.floor(x/.006)+52
-   const b=bands[i],dx=x-(i-52)*.006
+   const x=original[k],y=original[k+1],z=original[k+2]
+   const i=clamp(Math.floor(x/.006)+56,0,bands.length-1)
+   const b=bands[i],dx=x-(i-56)*.006
    p.array[k]=b.x-center.x+dx*b.c-z*b.s
    p.array[k+2]=b.z-center.z+dx*b.s+z*b.c
-   p.array[k+1]=y+Math.max(0,Math.abs(z)-.096)*.16*Math.sin(beat*.65+z*3)
+   p.array[k+1]=y+Math.max(0,Math.abs(z)-.068)*.14*Math.sin(beat*.65+z*3)
    n.array[k]=normal[k]*b.c-normal[k+2]*b.s
    n.array[k+2]=normal[k]*b.s+normal[k+2]*b.c
   }

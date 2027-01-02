@@ -21,17 +21,7 @@ export const WISH_TREE_CAPACITY = 2000;
 export const WISH_MIN_YEAR = 2026;
 export const WISH_MAX_YEAR = 2035;
 
-export const OFFICIAL_HOST_WISHES = [
-  { id: -1, serial: '0001', slot_index: 0, title_idx: 0, icon_idx: 0, nick: 'Karsamzing苏弟', message: '新的一年，祝牛牛宇宙的兄弟姐妹们都能打得开心、吃得痛快！', home_star_slug: 'sudi' },
-  { id: -2, serial: '0002', slot_index: 1, title_idx: 7, icon_idx: 1, nick: 'DANK1NG', message: '把把五杀，天天好运，有空多来树下坐坐。', home_star_slug: 'dank1ng' },
-  { id: -3, serial: '0003', slot_index: 2, title_idx: 1, icon_idx: 2, nick: '了了【牛牛】', message: '知了们今年也要按时吃饭、早点睡觉，平平安安呀。', home_star_slug: 'liaoliao' },
-  { id: -4, serial: '0004', slot_index: 3, title_idx: 4, icon_idx: 3, nick: '乔乔乔大王', message: '希望今年每一天都能和小老虎一起闪闪发光！', home_star_slug: 'qiaoqiao' },
-  { id: -5, serial: '0005', slot_index: 4, title_idx: 5, icon_idx: 4, nick: '花生米【牛牛】', message: '米崽们新的一年顺顺利利，烦恼统统清空！', home_star_slug: 'huashengmi' },
-  { id: -6, serial: '0006', slot_index: 5, title_idx: 2, icon_idx: 5, nick: '小唯【牛牛】', message: '愿所有豆奶都能把喜欢的小卡和好心情一起收进口袋。', home_star_slug: 'xiaowei' },
-  { id: -7, serial: '0007', slot_index: 6, title_idx: 6, icon_idx: 6, nick: '邦邦【牛牛】', message: '慢下来也没关系，竹子管够，岁岁常安。', home_star_slug: 'bangbang' },
-  { id: -8, serial: '0008', slot_index: 7, title_idx: 3, icon_idx: 7, nick: '鲤鱼炫【牛牛】', message: '好运像锦鲤一样游到大家身边，山海终会相逢。', home_star_slug: 'liyuxuan' },
-  { id: -9, serial: '0009', slot_index: 8, title_idx: 7, icon_idx: 8, nick: '凯文KING【牛牛】', message: '红塑料凳已经摆好，扎啤满上，今年一起干杯！', home_star_slug: 'kevin' },
-];
+export const OFFICIAL_HOST_WISHES = [];
 
 const ALLOWED_AVATAR_HOSTS = [
   /\.msstatic\.com$/i,
@@ -344,7 +334,7 @@ export function createWishTreeService({
     const promise = (async () => {
       const [metaRow, yearRows] = await Promise.all([
         db.qGet(
-          `SELECT COUNT(*)::int AS cnt, COALESCE(MAX(slot_index), 8)::int AS max_slot
+          `SELECT COUNT(*)::int AS cnt, COALESCE(MAX(slot_index), -1)::int AS max_slot
            FROM wish_tree_entries
            WHERE year = ? AND status = 'approved'`,
           year
@@ -354,8 +344,9 @@ export function createWishTreeService({
         ),
       ]);
       const yearRealCount = Number(metaRow && metaRow.cnt) || 0;
-      const maxSlot = Math.max(OFFICIAL_HOST_WISHES.length - 1, Number(metaRow && metaRow.max_slot) || 8);
-      const treeCount = Math.max(1, treeNoFromSlot(maxSlot));
+      const rawMaxSlot = metaRow && metaRow.max_slot != null ? Number(metaRow.max_slot) : -1;
+      const maxSlot = Math.max(OFFICIAL_HOST_WISHES.length - 1, Number.isFinite(rawMaxSlot) ? rawMaxSlot : -1);
+      const treeCount = Math.max(1, treeNoFromSlot(Math.max(0, maxSlot)));
       const treeNo = Math.min(reqTree, treeCount);
       const slotLo = (treeNo - 1) * WISH_TREE_CAPACITY;
       const slotHi = treeNo * WISH_TREE_CAPACITY;
@@ -477,11 +468,12 @@ export function createWishTreeService({
       // Unlimited multi-tree allocation: serialize slot & serial cleanly per year.
       await tx.qRun("SELECT pg_advisory_xact_lock(hashtext('nncm:wish-tree:year'), ?)", year);
       const stats = await tx.qGet(
-        `SELECT COUNT(*)::int AS cnt, COALESCE(MAX(slot_index), 8)::int AS max_slot
+        `SELECT COUNT(*)::int AS cnt, COALESCE(MAX(slot_index), -1)::int AS max_slot
          FROM wish_tree_entries WHERE year = ?`,
         year
       );
-      const nextSlot = Math.max(OFFICIAL_HOST_WISHES.length, (Number(stats && stats.max_slot) || 8) + 1);
+      const rawMaxSlot = stats && stats.max_slot != null ? Number(stats.max_slot) : -1;
+      const nextSlot = Math.max(OFFICIAL_HOST_WISHES.length, (Number.isFinite(rawMaxSlot) ? rawMaxSlot : -1) + 1);
       const serial = formatWishSerial(year, nextSlot + 1);
       const inserted = await tx.qGet(
         `INSERT INTO wish_tree_entries (
