@@ -783,39 +783,98 @@ test('cloud-saved activities show non-blocking login reminders across header, ho
  assert.match(legacyApp,/\.form-panel :is\(h3,p\),\.wall-member-tip/);
 });
 
-test('new-year 2027 splash & card triggers strictly at 2026-12-31 00:00:00 UTC+8 using server Date header',()=>{
-  const snippet=app.slice(app.indexOf('  const NEW_YEAR_2027_ENABLED ='),app.indexOf('  function unmountNewYearHome()'));
+test('new-year 2027 splash & card honors UTC+8 2026-12-31..2027-01-03 window, localStorage cache-once, and auto-retire',async()=>{
+  const snippet=app.slice(
+    app.indexOf('  const NEW_YEAR_2027_ENABLED ='),
+    app.indexOf("  document.addEventListener('visibilitychange',syncNewYearVisibility);"),
+  );
   assert.match(app,/const r=await fetch\('\/api\/cosmos\/star\/xiaowei',\{cache:'no-store'[\s\S]{0,80}syncServerClock\(r\);/);
-  const makeHarness=(hostname='nncm.top',search='')=>{
-    let perfNow=1000, mounts=0, timers=[];
+
+  const makeStorage=(initial={},opts={})=>{
+    const map=new Map(Object.entries(initial));
+    return {
+      getItem:(k)=>{if(opts.throwGet)throw new Error('storage disabled');return map.has(k)?map.get(k):null;},
+      setItem:(k,v)=>{if(opts.throwSet)throw new Error('storage disabled');map.set(k,String(v));},
+      removeItem:(k)=>{map.delete(k);},
+      _map:map,
+    };
+  };
+
+  const makeHarness=(opts={})=>{
+    const {
+      hostname='nncm.top',
+      search='',
+      localStore=makeStorage(),
+      sessionStore=makeStorage(),
+      hidden=false,
+    }=opts;
+    let perfNow=1000, refreshes=0, destroys=0, activeDialog=null;
+    const timers=[], mountCalls=[], appended=[];
+    const fakeDocument={
+      hidden,
+      createElement:()=>{
+        const host={
+          isConnected:false,
+          shadowRoot:{querySelector:(sel)=>sel==='dialog[open]'?activeDialog:null},
+          remove(){host.isConnected=false;},
+        };
+        return host;
+      },
+      body:{append:(el)=>{el.isConnected=true;appended.push(el);}},
+    };
+    const fakeMod={
+      mountNewYear:(host,cssV,auto)=>{
+        mountCalls.push({host,cssV,auto});
+        return {destroy(){destroys++;}};
+      },
+    };
     const ctx={
       location:{hostname,search},
       URLSearchParams,
       Date,
       Number,
       Math,
-      document:{hidden:false},
+      Boolean,
+      encodeURIComponent,
+      cssVersion:'test-v',
+      document:fakeDocument,
       performance:{now:()=>perfNow},
+      localStorage:localStore,
+      sessionStorage:sessionStore,
       route:'home',
-      newYearHost:null,
+      refresh:()=>{refreshes++;},
       setTimeout:(fn,ms)=>{const id=timers.length+1;timers.push({id,fn,ms,cleared:false});return id;},
       clearTimeout:(id)=>{const t=timers.find(x=>x.id===id);if(t)t.cleared=true;},
-      mountNewYearHome:()=>{if(!ctx.isNewYearActive()){ctx.scheduleNewYearHome();return;}mounts++;},
+      __loadMod:()=>Promise.resolve(fakeMod),
     };
-    const api=vm.runInNewContext(snippet+'\n({NEW_YEAR_2027_START_MS,serverNowMs,isNewYearActive,syncServerClock,scheduleNewYearHome,clearNewYearTimer})',ctx);
-    Object.assign(ctx,api);
+    const patchedSnippet=snippet.replace(
+      "import('/stars/xiaowei/new-year-2027.js?v='+encodeURIComponent(cssVersion))",
+      '__loadMod()',
+    );
+    const api=vm.runInNewContext(
+      patchedSnippet+'\n({NEW_YEAR_2027_START_MS,NEW_YEAR_2027_END_MS,NEW_YEAR_SEEN_KEY,serverNowMs,isNewYearActive,hasSeenNewYearSplash,syncServerClock,scheduleNewYearHome,clearNewYearTimer,mountNewYearHome,unmountNewYearHome,retireNewYearHome,syncNewYearVisibility,getHost:()=>newYearHost})',
+      ctx,
+    );
     return {
       ...api,
+      document:fakeDocument,
+      localStore,
+      sessionStore,
       setPerf:(v)=>{perfNow=v;},
-      getMounts:()=>mounts,
+      setOpenDialog:(d)=>{activeDialog=d;},
+      getMountCalls:()=>mountCalls,
+      getDestroys:()=>destroys,
+      getRefreshes:()=>refreshes,
       getTimers:()=>timers,
       fakeResp:(dateHeader)=>({headers:{get:(k)=>k.toLowerCase()==='date'?dateHeader:null}}),
+      flush:()=>new Promise(r=>setImmediate(r)),
     };
   };
 
-  // Exact UTC+8 boundary: 2026-12-31 00:00:00 +08:00 === 2026-12-30T16:00:00.000Z
-  const prod=makeHarness('nncm.top','?newyear=1');
+  // 1) Exact UTC+8 window: [2026-12-31 00:00:00+08:00, 2027-01-04 00:00:00+08:00)
+  const prod=makeHarness({hostname:'nncm.top',search:'?newyear=1'});
   assert.equal(prod.NEW_YEAR_2027_START_MS,Date.UTC(2026,11,30,16,0,0));
+  assert.equal(prod.NEW_YEAR_2027_END_MS,Date.UTC(2027,0,3,16,0,0));
   // Fail-closed before server Date arrives; non-loopback ?newyear=1 cannot bypass gate
   assert.equal(prod.serverNowMs(),null);
   assert.equal(prod.isNewYearActive(),false);
@@ -823,28 +882,128 @@ test('new-year 2027 splash & card triggers strictly at 2026-12-31 00:00:00 UTC+8
   // 1 second before midnight UTC+8 (2026-12-30 15:59:59 GMT): stays closed & schedules rollover timer
   prod.syncServerClock(prod.fakeResp('Wed, 30 Dec 2026 15:59:59 GMT'));
   assert.equal(prod.isNewYearActive(),false);
-  assert.equal(prod.getMounts(),0);
+  assert.equal(prod.getHost(),null);
   assert.equal(prod.getTimers().length,1);
   assert.equal(prod.getTimers()[0].ms,1050);
 
-  // Monotonic clock advances 1s to exact 00:00:00 UTC+8 -> timer fires and unlocks
+  // Monotonic clock advances 1s to exact 2026-12-31 00:00:00 UTC+8 -> timer fires, unlocks, auto-opens & caches in localStorage
   prod.setPerf(2000);
   assert.equal(prod.isNewYearActive(),true);
   prod.getTimers()[0].fn();
-  assert.equal(prod.getMounts(),1);
+  await prod.flush();
+  assert.equal(prod.getMountCalls().length,1);
+  assert.equal(prod.getMountCalls()[0].auto,true);
+  assert.equal(prod.localStore.getItem('xiaowei.newYear.2027'),'1');
 
-  // Direct sync at or after 2026-12-31 00:00:00 +08:00 mounts immediately
-  const live=makeHarness('nncm.top','');
-  live.syncServerClock(live.fakeResp('Wed, 30 Dec 2026 16:00:00 GMT'));
-  assert.equal(live.isNewYearActive(),true);
-  assert.equal(live.getMounts(),1);
+  // 2) Subsequent visit / new session reads localStorage cache -> does NOT auto-open, still mounts replay entry
+  const revisit=makeHarness({localStore:prod.localStore,sessionStore:makeStorage()});
+  revisit.syncServerClock(revisit.fakeResp('Sat, 02 Jan 2027 09:30:00 GMT'));
+  await revisit.flush();
+  assert.equal(revisit.isNewYearActive(),true);
+  assert.equal(revisit.getMountCalls().length,1);
+  assert.equal(revisit.getMountCalls()[0].auto,false);
 
-  // Loopback preview (?newyear=1 on 127.0.0.1) works immediately before Dec 31
-  const local=makeHarness('127.0.0.1','?newyear=1');
+  // Clearing localStorage cache allows auto-open once again within the active window
+  revisit.localStore.removeItem('xiaowei.newYear.2027');
+  const cleared=makeHarness({localStore:revisit.localStore,sessionStore:makeStorage()});
+  cleared.syncServerClock(cleared.fakeResp('Sat, 02 Jan 2027 09:31:00 GMT'));
+  await cleared.flush();
+  assert.equal(cleared.getMountCalls().length,1);
+  assert.equal(cleared.getMountCalls()[0].auto,true);
+  assert.equal(cleared.localStore.getItem('xiaowei.newYear.2027'),'1');
+
+  // 3) Restricted localStorage throws -> falls back to sessionStorage / in-memory without crashing
+  const restrictedSession=makeStorage();
+  const restricted=makeHarness({
+    localStore:makeStorage({},{throwGet:true,throwSet:true}),
+    sessionStore:restrictedSession,
+  });
+  restricted.syncServerClock(restricted.fakeResp('Sat, 02 Jan 2027 10:00:00 GMT'));
+  await restricted.flush();
+  assert.equal(restricted.getMountCalls().length,1);
+  assert.equal(restricted.getMountCalls()[0].auto,true);
+  assert.equal(restrictedSession.getItem('xiaowei.newYear.2027'),'1');
+  restricted.unmountNewYearHome();
+  restricted.mountNewYearHome();
+  await restricted.flush();
+  assert.equal(restricted.getMountCalls().length,2);
+  assert.equal(restricted.getMountCalls()[1].auto,false);
+
+  // 4) Background tab does not import or prematurely write localStorage until visible
+  const bgStore=makeStorage();
+  const bg=makeHarness({localStore:bgStore,hidden:true});
+  bg.syncServerClock(bg.fakeResp('Sat, 02 Jan 2027 10:00:00 GMT'));
+  await bg.flush();
+  assert.equal(bg.getMountCalls().length,0);
+  assert.equal(bgStore.getItem('xiaowei.newYear.2027'),null);
+  bg.document.hidden=false;
+  bg.syncNewYearVisibility();
+  await bg.flush();
+  assert.equal(bg.getMountCalls().length,1);
+  assert.equal(bg.getMountCalls()[0].auto,true);
+  assert.equal(bgStore.getItem('xiaowei.newYear.2027'),'1');
+
+  // 5) End boundary: active at 2027-01-03 23:59:59+08:00 (15:59:59 GMT), auto-retires at 2027-01-04 00:00:00+08:00 (16:00:00 GMT)
+  const ending=makeHarness({localStore:makeStorage({'xiaowei.newYear.2027':'1'})});
+  ending.syncServerClock(ending.fakeResp('Sun, 03 Jan 2027 15:59:59 GMT'));
+  await ending.flush();
+  assert.equal(ending.isNewYearActive(),true);
+  assert.equal(ending.getMountCalls().length,1);
+  assert.equal(ending.getMountCalls()[0].auto,false);
+  const endTimer=ending.getTimers().at(-1);
+  assert.ok(endTimer && !endTimer.cleared,'end rollover timer scheduled');
+  assert.equal(endTimer.ms,1050);
+  // Advance 1s to 2027-01-04 00:00:00+08:00 with no dialog open -> unmounts immediately, schedules no new timer
+  ending.setPerf(2000);
+  assert.equal(ending.isNewYearActive(),false);
+  const timerCountBeforeEnd=ending.getTimers().length;
+  endTimer.fn();
+  assert.equal(ending.getHost(),null);
+  assert.equal(ending.getDestroys(),1);
+  assert.equal(ending.getTimers().length,timerCountBeforeEnd);
+
+  // 6) Crossing end boundary while a dialog is open preserves dialog until close, then retires
+  const reading=makeHarness({localStore:makeStorage({'xiaowei.newYear.2027':'1'})});
+  const closeListeners=[];
+  const mockDialog={
+    dataset:{},
+    addEventListener:(type,fn)=>{if(type==='close')closeListeners.push(fn);},
+  };
+  reading.syncServerClock(reading.fakeResp('Sun, 03 Jan 2027 15:59:59 GMT'));
+  await reading.flush();
+  reading.setOpenDialog(mockDialog);
+  reading.setPerf(2000);
+  reading.getTimers().at(-1).fn();
+  assert.notEqual(reading.getHost(),null,'keeps open dialog intact past midnight');
+  assert.equal(reading.getDestroys(),0);
+  assert.equal(closeListeners.length,1);
+  // Simulate user closing the dialog
+  reading.setOpenDialog(null);
+  closeListeners[0]();
+  reading.getTimers().at(-1).fn();
+  assert.equal(reading.getHost(),null);
+  assert.equal(reading.getDestroys(),1);
+
+  // 7) Direct sync at or after 2027-01-04 00:00:00+08:00: stays closed, no import, no timer, no extra refresh on visibility
+  const expired=makeHarness();
+  expired.syncServerClock(expired.fakeResp('Sun, 03 Jan 2027 16:00:00 GMT'));
+  await expired.flush();
+  assert.equal(expired.isNewYearActive(),false);
+  assert.equal(expired.getHost(),null);
+  assert.equal(expired.getMountCalls().length,0);
+  assert.equal(expired.getTimers().length,0);
+  expired.syncNewYearVisibility();
+  assert.equal(expired.getRefreshes(),0);
+  assert.equal(expired.getTimers().length,0);
+
+  // 8) Loopback preview (?newyear=1 on 127.0.0.1) still works outside the date window for local dev
+  const local=makeHarness({hostname:'127.0.0.1',search:'?newyear=1'});
   assert.equal(local.isNewYearActive(),true);
 
   // Verify dynamic import uses cssVersion (star-dir cache buster), hashed assets exist, and hardening guards hold
   assert.match(app,/import\('\/stars\/xiaowei\/new-year-2027\.js\?v='\+encodeURIComponent\(cssVersion\)\)/);
+  assert.match(app,/localStorage\.getItem\(NEW_YEAR_SEEN_KEY\)/);
+  assert.match(app,/localStorage\.setItem\(NEW_YEAR_SEEN_KEY,'1'\)/);
   const nyJs=read('stars/xiaowei/new-year-2027.js');
   const mAudio=nyJs.match(/"new-year-2027\.mp3":\s*"([^"]+)"/);
   assert.ok(mAudio,'new-year-2027.mp3 hashed mapping exists');
