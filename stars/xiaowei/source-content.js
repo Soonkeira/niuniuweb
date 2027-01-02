@@ -1519,6 +1519,24 @@ window.XiaoweiContent = Object.freeze({
   ],
   "dances": [
     {
+      "title": "嘟嘟嘟 · 厨神夺冠夜",
+      "bvid": "BV17z2DzrEsk",
+      "duration": "02:48",
+      "author_nick": "Alphabet_9999",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV17z2DzrEsk/",
+      "cover_url": "/api/bili-cover?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F3dede5a738cb8a071fe32b32a9df57cfd15acf4a.jpg"
+    },
+    {
+      "title": "嘟嘟嘟 · 鸡煲店睡衣",
+      "bvid": "BV1Ro21z9EGV",
+      "duration": "02:52",
+      "author_nick": "Alphabet_9999",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV1Ro21z9EGV/",
+      "cover_url": "/api/bili-cover?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F763a288dffe7d8e3b85ceb1d76495d1214696789.jpg"
+    },
+    {
       "title": "Tell Me",
       "bvid": "BV1HemozAEEd",
       "duration": "02:41",
